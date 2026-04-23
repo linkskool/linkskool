@@ -35,8 +35,8 @@ class StudyTopicActionsScreen extends StatefulWidget {
 
 class _StudyTopicActionsScreenState extends State<StudyTopicActionsScreen>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  final bool _showVideoCard = false;
-  final bool _showStudyTextCard = false;
+  final bool _showVideoCard = true;
+  final bool _showStudyTextCard = true;
 
   BannerAd? _bannerAd;
   bool _bannerAdLoaded = false;
