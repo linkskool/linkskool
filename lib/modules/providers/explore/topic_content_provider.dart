@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/services/explore/subject_topic_sevice.dart';
+import 'package:linkschool/modules/model/explore/study/study_topic_video_model.dart';
+import 'package:linkschool/modules/model/explore/study/topic_content_response.dart'
+    as study_content;
 
 class TopicContentProvider extends ChangeNotifier {
   final SubjectTopicsService _service;
@@ -35,4 +38,17 @@ class TopicContentProvider extends ChangeNotifier {
     loading = false;
     notifyListeners();
   }
+
+  Map<String, dynamic>? get topicContent =>
+      study_content.extractStudyTopicContent(content);
+
+  bool get hasStudyTextSections => study_content.hasStudyTextSections(content);
+
+  bool get hasStudyContent => study_content.hasStudyContent(content);
+
+  StudyTopicVideo? get firstStudyVideo =>
+      study_content.extractFirstStudyVideo(content);
+
+  String? get firstStudyVideoUrl =>
+      study_content.extractFirstStudyVideoUrl(content);
 }

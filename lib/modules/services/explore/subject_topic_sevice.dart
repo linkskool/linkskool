@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:linkschool/modules/model/explore/study/topic_model.dart';
 import 'package:linkschool/config/env_config.dart';
@@ -66,9 +65,6 @@ class SubjectTopicsService {
       if (response.statusCode != 200) {
         throw Exception("Failed: ${response.body}");
       }
-
-      debugPrint('[SubjectTopicsService] status: ${response.statusCode}');
-      debugPrint('[SubjectTopicsService] body: ${response.body}');
 
       return json.decode(response.body) as Map<String, dynamic>;
     } catch (e) {

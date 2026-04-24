@@ -7,6 +7,10 @@ import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
+import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_content_screen.dart';
+import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_video_screen.dart';
+import 'package:linkschool/modules/providers/explore/topic_content_provider.dart';
+import 'package:provider/provider.dart';
 
 class StudyTopicActionsScreen extends StatefulWidget {
   final String topicTitle;
@@ -35,9 +39,6 @@ class StudyTopicActionsScreen extends StatefulWidget {
 
 class _StudyTopicActionsScreenState extends State<StudyTopicActionsScreen>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  final bool _showVideoCard = true;
-  final bool _showStudyTextCard = true;
-
   BannerAd? _bannerAd;
   bool _bannerAdLoaded = false;
   int _bannerAdUnitIndex = 0;
@@ -194,159 +195,180 @@ class _StudyTopicActionsScreenState extends State<StudyTopicActionsScreen>
       ),
       body: Container(
         decoration: Constants.customStudyBoxDecoration(context),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: _fxController,
-                  builder: (context, _) {
-                    final t = _fxController.value;
-                    final pulseA = 1 + (math.sin(t * 2 * math.pi) * 0.05);
-                    final pulseB = 1 + (math.cos(t * 2 * math.pi) * 0.06);
+        child: Consumer<TopicContentProvider>(
+          builder: (context, topicContentProvider, _) {
+            final hasVideo = topicContentProvider.firstStudyVideo != null;
+            final hasStudyText = topicContentProvider.hasStudyContent;
 
-                    return Stack(
-                      children: [
-                        Positioned(
-                          top: -50,
-                          right: -30,
-                          child: Transform.scale(
-                            scale: pulseA,
-                            child: Container(
-                              width: 180,
-                              height: 180,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF4EA5FF)
-                                    .withValues(alpha: 0.11),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: -70,
-                          left: -45,
-                          child: Transform.scale(
-                            scale: pulseB,
-                            child: Container(
-                              width: 220,
-                              height: 220,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF2AC6A3)
-                                    .withValues(alpha: 0.09),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                        ),
-                        CustomPaint(
-                          painter: _LearningParticlesPainter(progress: t),
-                          size: Size.infinite,
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-            ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+            return Stack(
               children: [
-                _StaggeredReveal(
-                  animation: _headingIn,
-                  offsetY: 20,
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xFFECF3FF),
-                          Color(0xFFF8FBFF),
-                        ],
-                      ),
-                      border: Border.all(
-                        color: const Color(0xFFDCE8FF),
-                      ),
-                    ),
-                    child: Text(
-                      'Choose how you want to learn.',
-                      style: AppTextStyles.normal700(
-                        fontSize: 20,
-                        color: AppColors.textLight,
-                      ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: _fxController,
+                      builder: (context, _) {
+                        final t = _fxController.value;
+                        final pulseA = 1 + (math.sin(t * 2 * math.pi) * 0.05);
+                        final pulseB = 1 + (math.cos(t * 2 * math.pi) * 0.06);
+
+                        return Stack(
+                          children: [
+                            Positioned(
+                              top: -50,
+                              right: -30,
+                              child: Transform.scale(
+                                scale: pulseA,
+                                child: Container(
+                                  width: 180,
+                                  height: 180,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF4EA5FF)
+                                        .withValues(alpha: 0.11),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: -70,
+                              left: -45,
+                              child: Transform.scale(
+                                scale: pulseB,
+                                child: Container(
+                                  width: 220,
+                                  height: 220,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF2AC6A3)
+                                        .withValues(alpha: 0.09),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            CustomPaint(
+                              painter: _LearningParticlesPainter(progress: t),
+                              size: Size.infinite,
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
-                _StaggeredReveal(
-                  animation: _videoIn,
-                  offsetY: 28,
-                  child: _showVideoCard
-                      ? _TopicActionCard(
+                ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                  children: [
+                    _StaggeredReveal(
+                      animation: _headingIn,
+                      offsetY: 20,
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFFECF3FF),
+                              Color(0xFFF8FBFF),
+                            ],
+                          ),
+                          border: Border.all(
+                            color: const Color(0xFFDCE8FF),
+                          ),
+                        ),
+                        child: Text(
+                          'Choose how you want to learn.',
+                          style: AppTextStyles.normal700(
+                            fontSize: 20,
+                            color: AppColors.textLight,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (hasVideo || hasStudyText) const SizedBox(height: 18),
+                    if (hasVideo)
+                      _StaggeredReveal(
+                        animation: _videoIn,
+                        offsetY: 28,
+                        child: _TopicActionCard(
                           title: 'Video',
                           description: 'Watch quick concept videos',
                           icon: Icons.ondemand_video_rounded,
                           colorA: const Color(0xFF005EEA),
                           colorB: const Color(0xFF49A3FF),
                           onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                    'Video lessons will be available soon.'),
-                                behavior: SnackBarBehavior.floating,
+                            final studyVideo =
+                                topicContentProvider.firstStudyVideo;
+                            if (studyVideo == null) return;
+
+                            _isNavigatingAway = true;
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => StudyTopicVideoScreen(
+                                  video: studyVideo,
+                                ),
                               ),
-                            );
+                            ).then((_) {
+                              _isNavigatingAway = false;
+                            });
                           },
-                        )
-                      : const SizedBox.shrink(),
-                ),
-                if (_showVideoCard) const SizedBox(height: 14),
-                _StaggeredReveal(
-                  animation: _textIn,
-                  offsetY: 32,
-                  child: _showStudyTextCard
-                      ? _TopicActionCard(
+                        ),
+                      ),
+                    if (hasVideo && hasStudyText) const SizedBox(height: 14),
+                    if (hasStudyText)
+                      _StaggeredReveal(
+                        animation: _textIn,
+                        offsetY: 32,
+                        child: _TopicActionCard(
                           title: 'Study Text',
                           description: 'Read focused topic notes',
                           icon: Icons.menu_book_rounded,
                           colorA: const Color(0xFF067A66),
                           colorB: const Color(0xFF20C7A6),
                           onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                    'Study text for this topic is coming soon.'),
-                                behavior: SnackBarBehavior.floating,
+                            final response = topicContentProvider.content;
+                            if (response == null) return;
+
+                            _isNavigatingAway = true;
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => StudyTopicContentScreen(
+                                  response: response,
+                                  topicTitle: widget.topicTitle,
+                                ),
                               ),
-                            );
+                            ).then((_) {
+                              _isNavigatingAway = false;
+                            });
                           },
-                        )
-                      : const SizedBox.shrink(),
+                        ),
+                      ),
+                    if (hasStudyText) const SizedBox(height: 14),
+                    _StaggeredReveal(
+                      animation: _practiceIn,
+                      offsetY: 36,
+                      child: _TopicActionCard(
+                        title: 'Practice',
+                        description: 'Solve questions and improve speed',
+                        icon: Icons.fact_check_rounded,
+                        colorA: const Color(0xFFF57C00),
+                        colorB: const Color(0xFFFFB14A),
+                        onTap: () {
+                          _isNavigatingAway = true;
+                          widget.onPracticeTap();
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    _buildInlineBannerAd(),
+                  ],
                 ),
-                if (_showStudyTextCard) const SizedBox(height: 14),
-                _StaggeredReveal(
-                  animation: _practiceIn,
-                  offsetY: 36,
-                  child: _TopicActionCard(
-                    title: 'Practice',
-                    description: 'Solve questions and improve speed',
-                    icon: Icons.fact_check_rounded,
-                    colorA: const Color(0xFFF57C00),
-                    colorB: const Color(0xFFFFB14A),
-                    onTap: () {
-                      _isNavigatingAway = true;
-                      widget.onPracticeTap();
-                    },
-                  ),
-                ),
-                const SizedBox(height: 18),
-                _buildInlineBannerAd(),
               ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
