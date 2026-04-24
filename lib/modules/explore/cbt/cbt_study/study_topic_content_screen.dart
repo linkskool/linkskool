@@ -43,7 +43,6 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
   bool _isHandlingBackNavigation = false;
   bool _hasShownEntryInterstitial = false;
   bool _shouldShowAdOnResume = false;
-  int _lastRewardGateSectionCount = 0;
 
   @override
   void initState() {
@@ -154,17 +153,18 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
 
       await _showSectionCompletionInterstitial();
       if (!mounted) return;
-
-      final shouldContinue = await _maybePromptRewardGate();
-      if (!shouldContinue || !mounted) {
-        return;
-      }
     }
 
     final nextIndex = math.min(
       _controller.currentSectionIndex + 1,
       _controller.totalPages - 1,
     );
+
+    final shouldContinue = await _maybePromptRewardGate();
+    if (!shouldContinue || !mounted) {
+      return;
+    }
+
     await _goToPage(nextIndex);
   }
 
@@ -257,10 +257,8 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
   }
 
   Future<bool> _maybePromptRewardGate() async {
-    final completedSections = _controller.completedSectionQuizzes.length;
-    if (completedSections < 3 ||
-        completedSections % 3 != 0 ||
-        _lastRewardGateSectionCount == completedSections) {
+    final completedSections = _controller.currentSectionIndex + 1;
+    if (completedSections < 3 || completedSections % 3 != 0) {
       return true;
     }
 
@@ -270,7 +268,6 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     }
 
     if (!mounted) return true;
-    _lastRewardGateSectionCount = completedSections;
 
     final result = await showDialog<String>(
       context: context,
