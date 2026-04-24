@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
@@ -20,7 +21,8 @@ class StudyTopicVideoScreen extends StatefulWidget {
   State<StudyTopicVideoScreen> createState() => _StudyTopicVideoScreenState();
 }
 
-class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen> {
+class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen>
+    with WidgetsBindingObserver {
   YoutubePlayerController? _youtubeController;
   VideoPlayerController? _videoController;
   bool _isLoading = true;
@@ -30,30 +32,88 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen> {
   bool _isNavigatingAway = false;
   bool _isHandlingBackNavigation = false;
   bool _hasShownEntryInterstitial = false;
+  bool _didRestorePortrait = false;
+  bool _isDirectFullscreenOpen = false;
+  bool _shouldShowAdOnResume = false;
 
   @override
   void initState() {
     super.initState();
-    _initializePlayer();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _showEntryInterstitial();
+      _showEntryInterstitialThenInitialize();
     });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _youtubeController?.dispose();
     _videoController?.dispose();
+    _restorePortraitMode();
     super.dispose();
   }
 
-  Future<void> _showEntryInterstitial() async {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? false;
+
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _pausePlayback();
+      if (!_isNavigatingAway && isCurrentRoute) {
+        _shouldShowAdOnResume = true;
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      if (_shouldShowAdOnResume) {
+        _shouldShowAdOnResume = false;
+        if (!isCurrentRoute) return;
+        StudyAdManager.instance.showAppOpenIfEligible(context: context);
+      }
+    }
+  }
+
+  void _pausePlayback() {
+    _youtubeController?.pause();
+    _videoController?.pause();
+  }
+
+  Future<void> _showEntryInterstitialThenInitialize() async {
     if (_hasShownEntryInterstitial || _isNavigatingAway || !mounted) {
       return;
     }
 
     _hasShownEntryInterstitial = true;
+    _pausePlayback();
     await StudyAdManager.instance.showInterstitialIfEligible(context: context);
+    if (!mounted) return;
+    await _initializePlayer();
+  }
+
+  Future<void> _enterFullscreenMode() async {
+    _didRestorePortrait = false;
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    await SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.immersiveSticky,
+    );
+  }
+
+  Future<void> _restorePortraitMode() async {
+    if (_didRestorePortrait) return;
+    _didRestorePortrait = true;
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+    await SystemChrome.setEnabledSystemUIMode(
+      SystemUiMode.manual,
+      overlays: SystemUiOverlay.values,
+    );
   }
 
   Future<void> _initializePlayer() async {
@@ -125,19 +185,29 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen> {
     if (_isYouTube && _youtubeController != null) {
       return AspectRatio(
         aspectRatio: 16 / 9,
-        child: YoutubePlayer(
-          controller: _youtubeController!,
-          showVideoProgressIndicator: true,
-          progressColors: const ProgressBarColors(
-            playedColor: Color(0xFF005EEA),
-            handleColor: Color(0xFF005EEA),
+        child: YoutubePlayerBuilder(
+          onEnterFullScreen: _enterFullscreenMode,
+          onExitFullScreen: _restorePortraitMode,
+          player: YoutubePlayer(
+            controller: _youtubeController!,
+            showVideoProgressIndicator: true,
+            progressColors: const ProgressBarColors(
+              playedColor: Color(0xFF005EEA),
+              handleColor: Color(0xFF005EEA),
+            ),
+            onReady: () {},
           ),
+          builder: (context, player) => player,
         ),
       );
     }
 
     final controller = _videoController;
     if (controller == null || !controller.value.isInitialized) {
+      return const SizedBox.shrink();
+    }
+
+    if (_isDirectFullscreenOpen) {
       return const SizedBox.shrink();
     }
 
@@ -183,6 +253,19 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen> {
                       ? Icons.pause_rounded
                       : Icons.play_arrow_rounded,
                 ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: Material(
+              color: Colors.black54,
+              shape: const CircleBorder(),
+              child: IconButton(
+                onPressed: _openDirectFullscreen,
+                icon: const Icon(Icons.fullscreen, color: Colors.white),
+                tooltip: 'Fullscreen',
               ),
             ),
           ),
@@ -256,6 +339,8 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen> {
 
     _isHandlingBackNavigation = true;
     _isNavigatingAway = true;
+    _pausePlayback();
+    await _restorePortraitMode();
     if (mounted) {
       setState(() {
         _allowRoutePop = true;
@@ -272,6 +357,34 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen> {
       );
     } finally {
       _isHandlingBackNavigation = false;
+    }
+  }
+
+  Future<void> _openDirectFullscreen() async {
+    final controller = _videoController;
+    if (controller == null || !controller.value.isInitialized) return;
+
+    _isDirectFullscreenOpen = true;
+    if (mounted) {
+      setState(() {});
+    }
+
+    await _enterFullscreenMode();
+    if (!mounted) return;
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => _FullscreenVideoScreen(
+          controller: controller,
+          onExit: _restorePortraitMode,
+        ),
+      ),
+    );
+
+    if (mounted) {
+      _isDirectFullscreenOpen = false;
+      setState(() {});
+      await _restorePortraitMode();
     }
   }
 
@@ -336,6 +449,62 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen> {
         await _handleBackNavigation();
       },
       child: scaffold,
+    );
+  }
+}
+
+class _FullscreenVideoScreen extends StatelessWidget {
+  final VideoPlayerController controller;
+  final Future<void> Function() onExit;
+
+  const _FullscreenVideoScreen({
+    required this.controller,
+    required this.onExit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        await onExit();
+        if (context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Center(
+                child: AspectRatio(
+                  aspectRatio: controller.value.aspectRatio,
+                  child: VideoPlayer(controller),
+                ),
+              ),
+              Positioned(
+                top: 12,
+                left: 12,
+                child: Material(
+                  color: Colors.black54,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    onPressed: () async {
+                      await onExit();
+                      if (context.mounted) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

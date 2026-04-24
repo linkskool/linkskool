@@ -29,20 +29,22 @@ class StudyTopicContentScreen extends StatefulWidget {
       _StudyTopicContentScreenState();
 }
 
-class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
+class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
+    with WidgetsBindingObserver {
   late final StudyTopicLearningController _controller;
-  final CbtSubscriptionService _subscriptionService =
-      CbtSubscriptionService();
+  final CbtSubscriptionService _subscriptionService = CbtSubscriptionService();
   PageController? _pageController;
   bool _allowRoutePop = false;
   bool _isNavigatingAway = false;
   bool _isHandlingBackNavigation = false;
   bool _hasShownEntryInterstitial = false;
+  bool _shouldShowAdOnResume = false;
   int _lastRewardGateSectionCount = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = StudyTopicLearningController(response: widget.response);
     _controller.addListener(_handleControllerUpdate);
     _initialize();
@@ -69,10 +71,30 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_handleControllerUpdate);
     _controller.dispose();
     _pageController?.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? false;
+
+    if (state == AppLifecycleState.paused) {
+      if (!_isNavigatingAway && isCurrentRoute) {
+        _shouldShowAdOnResume = true;
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      if (_shouldShowAdOnResume) {
+        _shouldShowAdOnResume = false;
+        if (!isCurrentRoute) return;
+        StudyAdManager.instance.showAppOpenIfEligible(context: context);
+      }
+    }
   }
 
   Future<void> _goToPage(int index) async {
@@ -179,6 +201,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
 
     if (result == null || !mounted) return;
     await _controller.markFinalQuizCompleted(result);
+    if (!mounted) return;
     await StudyAdManager.instance.showInterstitialIfEligible(context: context);
   }
 
@@ -200,6 +223,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
       return true;
     }
 
+    if (!mounted) return true;
     _lastRewardGateSectionCount = completedSections;
 
     final shouldContinue = await showDialog<bool>(
@@ -533,7 +557,8 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
                       children: [
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: currentIndex > 0 ? _handlePrevious : null,
+                            onPressed:
+                                currentIndex > 0 ? _handlePrevious : null,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.eLearningBtnColor1,
                               side: const BorderSide(
@@ -566,7 +591,8 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
                                       : _controller.finalQuizCompleted
                                           ? 'Review Final Quiz'
                                           : 'Take Final Quiz')
-                                  : _controller.shouldTriggerQuizForCurrentSection()
+                                  : _controller
+                                          .shouldTriggerQuizForCurrentSection()
                                       ? 'Take Quiz'
                                       : 'Next',
                             ),
