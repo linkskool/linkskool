@@ -29,9 +29,6 @@ class SubjectTopicsService {
         },
       );
 
-      debugPrint('[SubjectTopicsService] status: ${response.statusCode}');
-      debugPrint('[SubjectTopicsService] body: ${response.body}');
-
       if (response.statusCode != 200) {
         throw Exception("Failed: ${response.body}");
       }
@@ -43,6 +40,39 @@ class SubjectTopicsService {
           .toList();
     } catch (e) {
       throw Exception("Error fetching Topics: $e");
+    }
+  }
+
+  Future<Map<String, dynamic>> fetchTopicContent({
+    required int topicId,
+  }) async {
+    try {
+      final apiKey = EnvConfig.apiKey;
+
+      if (apiKey.isEmpty) {
+        throw Exception("API KEY not found");
+      }
+
+      final url = "$_baseUrl/topics/$topicId/content";
+
+      final response = await http.get(
+        Uri.parse(url),
+        headers: {
+          "Accept": "application/json",
+          "X-API-KEY": apiKey,
+        },
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception("Failed: ${response.body}");
+      }
+
+      debugPrint('[SubjectTopicsService] status: ${response.statusCode}');
+      debugPrint('[SubjectTopicsService] body: ${response.body}');
+
+      return json.decode(response.body) as Map<String, dynamic>;
+    } catch (e) {
+      throw Exception("Error fetching Topic Content: $e");
     }
   }
 }

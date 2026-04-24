@@ -10,6 +10,7 @@ import 'package:linkschool/modules/explore/cbt/cbt_study/models/study_session_st
 import 'package:linkschool/modules/model/explore/home/subject_model.dart';
 import 'package:linkschool/modules/model/explore/study/topic_model.dart';
 import 'package:linkschool/modules/providers/explore/subject_topic_provider.dart';
+import 'package:linkschool/modules/providers/explore/topic_content_provider.dart';
 import 'package:linkschool/modules/services/study_history_service.dart';
 import 'package:linkschool/modules/widgets/network_dialog.dart';
 import 'package:provider/provider.dart';
@@ -232,6 +233,8 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
     setState(() {
       _selectedTopicId = topic.topicId;
     });
+
+    context.read<TopicContentProvider>().loadContent(topic.topicId);
 
     _isNavigatingAway = true;
     Navigator.push(
