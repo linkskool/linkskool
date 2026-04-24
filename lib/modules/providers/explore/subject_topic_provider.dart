@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/model/explore/study/topic_model.dart';
-
 import 'package:linkschool/modules/services/explore/subject_topic_sevice.dart';
 
 class SubjectTopicsProvider extends ChangeNotifier {
   final SubjectTopicsService _service;
 
-  SyllabusResponse? topicsData;
+  List<TopicCategory>? topicsData;
   bool loading = false;
   String? error;
 

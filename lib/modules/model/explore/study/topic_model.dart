@@ -1,66 +1,35 @@
-// Root response model
-class SyllabusResponse {
-  final int statusCode;
-  final bool success;
-  final String message;
-  final List<Syllabus> data;
-
-  SyllabusResponse({
-    required this.statusCode,
-    required this.success,
-    required this.message,
-    required this.data,
-  });
-
-  factory SyllabusResponse.fromJson(Map<String, dynamic> json) {
-    return SyllabusResponse(
-      statusCode: json['statusCode'],
-      success: json['success'],
-      message: json['message'],
-      data: (json['data'] as List)
-          .map((e) => Syllabus.fromJson(e))
-          .toList(),
-    );
-  }
-}
-
-// Syllabus model
-class Syllabus {
-  final int syllabusId;
-  final String syllabusName;
+class TopicCategory {
+  final int? categoryId;
+  final String? categoryName;
   final List<Topic> topics;
 
-  Syllabus({
-    required this.syllabusId,
-    required this.syllabusName,
+  TopicCategory({
+    this.categoryId,
+    this.categoryName,
     required this.topics,
   });
 
-  factory Syllabus.fromJson(Map<String, dynamic> json) {
-    return Syllabus(
-      syllabusId: json['syllabus_id'],
-      syllabusName: json['syllabus_name'],
+  factory TopicCategory.fromJson(Map<String, dynamic> json) {
+    return TopicCategory(
+      categoryId: json['category_id'] as int?,
+      categoryName: json['category_name'] as String?,
       topics: (json['topics'] as List)
-          .map((e) => Topic.fromJson(e))
+          .map((e) => Topic.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }
 }
 
-// Topic model
 class Topic {
   final int topicId;
   final String topicName;
 
-  Topic({
-    required this.topicId,
-    required this.topicName,
-  });
+  Topic({required this.topicId, required this.topicName});
 
   factory Topic.fromJson(Map<String, dynamic> json) {
     return Topic(
-      topicId: json['topic_id'],
-      topicName: json['topic_name'],
+      topicId: json['topic_id'] as int,
+      topicName: json['topic_name'] as String,
     );
   }
 }

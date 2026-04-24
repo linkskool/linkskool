@@ -33,8 +33,8 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
     with WidgetsBindingObserver {
   final StudyHistoryService _historyService = StudyHistoryService();
 
-  int? _selectedSyllabusId;
-  final Map<int, double> _syllabusCompletion = <int, double>{};
+  int? _selectedTopicId;
+  final Map<int, double> _topicCompletion = <int, double>{};
   bool _historyLoaded = false;
   bool _initialTopicsLoadPending = true;
   bool _isNavigatingAway = false;
@@ -130,35 +130,28 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
   }
 
   Future<void> _recalculateCompletion() async {
-    final topicsProvider = context.read<SubjectTopicsProvider>();
-    final syllabuses = topicsProvider.topicsData?.data ?? const <Syllabus>[];
-    if (syllabuses.isEmpty) return;
+    final categories =
+        context.read<SubjectTopicsProvider>().topicsData ?? const <TopicCategory>[];
+    if (categories.isEmpty) return;
 
     final history = await _subjectHistory();
-    final completionByTopic = _computeTopicCompletion(history);
+    final completionByKey = _computeTopicCompletion(history);
 
-    final syllabusCompletion = <int, double>{};
-    for (final syllabus in syllabuses) {
-      if (syllabus.topics.isEmpty) {
-        syllabusCompletion[syllabus.syllabusId] = 0;
-        continue;
-      }
-
-      final percentages = syllabus.topics.map((topic) {
+    final topicCompletion = <int, double>{};
+    for (final category in categories) {
+      for (final topic in category.topics) {
         final keyById = _topicKey(topicId: topic.topicId);
         final keyByName = _topicKey(topicName: topic.topicName);
-        return completionByTopic[keyById] ?? completionByTopic[keyByName] ?? 0;
-      }).toList(growable: false);
-
-      final total = percentages.fold<double>(0, (sum, value) => sum + value);
-      syllabusCompletion[syllabus.syllabusId] = total / percentages.length;
+        topicCompletion[topic.topicId] =
+            completionByKey[keyById] ?? completionByKey[keyByName] ?? 0;
+      }
     }
 
     if (!mounted) return;
     setState(() {
-      _syllabusCompletion
+      _topicCompletion
         ..clear()
-        ..addAll(syllabusCompletion);
+        ..addAll(topicCompletion);
     });
   }
 
@@ -205,24 +198,13 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
     if (topicId != null && topicId > 0) {
       return 'id:$topicId';
     }
-
     return 'name:${(topicName ?? '').trim().toUpperCase()}';
   }
 
-  int get _completedTopicsCount {
-    return _syllabusCompletion.values.where((value) => value >= 80).length;
-  }
+  int get _completedTopicsCount =>
+      _topicCompletion.values.where((v) => v >= 80).length;
 
-  Future<void> _startPracticeForSyllabus(Syllabus syllabus) async {
-    final topicIds = <int>[];
-    for (final topic in syllabus.topics) {
-      if (!topicIds.contains(topic.topicId)) {
-        topicIds.add(topic.topicId);
-      }
-    }
-
-    final topicNames = <String>[syllabus.syllabusName];
-
+  Future<void> _startPracticeForTopic(Topic topic) async {
     await StudyAdManager.instance.showIfEligible(
       context: context,
       trigger: CbtScopedAdTrigger.topicStart,
@@ -235,8 +217,8 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
       MaterialPageRoute(
         builder: (_) => CBTStudyScreen(
           subject: widget.subject.name,
-          topics: topicNames,
-          topicIds: topicIds,
+          topics: [topic.topicName],
+          topicIds: [topic.topicId],
           courseId: int.tryParse(widget.subject.id) ?? 0,
           examTypeId: widget.examTypeId,
         ),
@@ -246,9 +228,9 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
     });
   }
 
-  void _openTopicActions(Syllabus syllabus) {
+  void _openTopicActions(Topic topic) {
     setState(() {
-      _selectedSyllabusId = syllabus.syllabusId;
+      _selectedTopicId = topic.topicId;
     });
 
     _isNavigatingAway = true;
@@ -256,24 +238,121 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
       context,
       MaterialPageRoute(
         builder: (_) => StudyTopicActionsScreen(
-          topicTitle: syllabus.syllabusName,
+          topicTitle: topic.topicName,
           subject: widget.subject.name,
-          topics: <String>[syllabus.syllabusName],
-          topicIds: syllabus.topics
-              .map((topic) => topic.topicId)
-              .toSet()
-              .toList(growable: false),
+          topics: <String>[topic.topicName],
+          topicIds: [topic.topicId],
           courseId: int.tryParse(widget.subject.id) ?? 0,
           examTypeId: widget.examTypeId,
           onPracticeTap: () async {
             Navigator.pop(context);
-            await _startPracticeForSyllabus(syllabus);
+            await _startPracticeForTopic(topic);
           },
         ),
       ),
     ).then((_) {
       _isNavigatingAway = false;
     });
+  }
+
+  List<Object> _flattenItems(List<TopicCategory> categories) {
+    final items = <Object>[];
+    for (final category in categories) {
+      items.add(category);
+      items.addAll(category.topics);
+    }
+    return items;
+  }
+
+  List<Widget> _buildContentSlivers(List<TopicCategory> categories) {
+    final items = _flattenItems(categories);
+    final totalTopics = categories.fold<int>(0, (sum, c) => sum + c.topics.length);
+
+    return [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: _buildStatsCard(totalTopics: totalTopics),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        sliver: SliverList.builder(
+          itemCount: items.length,
+          itemBuilder: (context, index) {
+            final item = items[index];
+            if (item is TopicCategory) {
+              return _buildCategoryHeader(item);
+            } else if (item is Topic) {
+              return _buildTopicTile(item);
+            }
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildCategoryHeader(TopicCategory category) {
+    final name = (category.categoryName?.isNotEmpty ?? false)
+        ? category.categoryName!
+        : 'General';
+    final count = category.topics.length;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 20,
+            decoration: BoxDecoration(
+              color: AppColors.eLearningBtnColor1,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              name,
+              style: AppTextStyles.normal700(
+                fontSize: 14,
+                color: AppColors.textLight,
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppColors.eLearningBtnColor1.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '$count ${count == 1 ? "topic" : "topics"}',
+              style: AppTextStyles.normal500(
+                fontSize: 11,
+                color: AppColors.eLearningBtnColor1,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopicTile(Topic topic) {
+    final isSelected = _selectedTopicId == topic.topicId;
+    final completion = _topicCompletion[topic.topicId] ?? 0;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: _TopicTile(
+        title: topic.topicName,
+        completionPercent: completion,
+        selected: isSelected,
+        onTap: () => _openTopicActions(topic),
+      ),
+    );
   }
 
   @override
@@ -291,8 +370,8 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
         decoration: Constants.customStudyBoxDecoration(context),
         child: Consumer<SubjectTopicsProvider>(
           builder: (context, topicsProvider, _) {
-            final syllabuses =
-                topicsProvider.topicsData?.data ?? const <Syllabus>[];
+            final categories =
+                topicsProvider.topicsData ?? const <TopicCategory>[];
 
             return RefreshIndicator(
               color: AppColors.eLearningBtnColor1,
@@ -314,42 +393,13 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
                       hasScrollBody: false,
                       child: _buildErrorState(topicsProvider.error!),
                     )
-                  else if (syllabuses.isEmpty)
+                  else if (categories.isEmpty)
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: _buildEmptyState(),
                     )
-                  else ...[
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-                        child: _buildStatsCard(totalTopics: syllabuses.length),
-                      ),
-                    ),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      sliver: SliverList.builder(
-                        itemCount: syllabuses.length,
-                        itemBuilder: (context, index) {
-                          final syllabus = syllabuses[index];
-                          final isSelected =
-                              _selectedSyllabusId == syllabus.syllabusId;
-                          final completion =
-                              _syllabusCompletion[syllabus.syllabusId] ?? 0;
-
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _SyllabusTopicTile(
-                              title: syllabus.syllabusName,
-                              completionPercent: completion,
-                              selected: isSelected,
-                              onTap: () => _openTopicActions(syllabus),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
+                  else
+                    ..._buildContentSlivers(categories),
                 ],
               ),
             );
@@ -457,13 +507,13 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
   }
 }
 
-class _SyllabusTopicTile extends StatelessWidget {
+class _TopicTile extends StatelessWidget {
   final String title;
   final double completionPercent;
   final bool selected;
   final VoidCallback onTap;
 
-  const _SyllabusTopicTile({
+  const _TopicTile({
     required this.title,
     required this.completionPercent,
     required this.selected,
@@ -478,56 +528,58 @@ class _SyllabusTopicTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
-                  ? AppColors.eLearningBtnColor1.withValues(alpha: 0.35)
+                  ? AppColors.eLearningBtnColor1.withValues(alpha: 0.4)
                   : Colors.black.withValues(alpha: 0.06),
             ),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
           child: Row(
             children: [
-              Icon(
-                selected
-                    ? Icons.check_circle_rounded
-                    : Icons.radio_button_unchecked,
-                color: selected
-                    ? AppColors.eLearningBtnColor1
-                    : AppColors.text7Light,
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected
+                      ? AppColors.eLearningBtnColor1
+                      : AppColors.eLearningBtnColor1.withValues(alpha: 0.3),
+                ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   title,
                   style: AppTextStyles.normal600(
-                    fontSize: 15,
+                    fontSize: 14,
                     color: AppColors.textLight,
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               SizedBox(
-                width: 44,
-                height: 44,
+                width: 42,
+                height: 42,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     CircularProgressIndicator(
                       value: progressValue,
-                      strokeWidth: 5,
+                      strokeWidth: 4.5,
                       backgroundColor:
                           AppColors.eLearningBtnColor1.withValues(alpha: 0.12),
                       valueColor: AlwaysStoppedAnimation<Color>(
@@ -538,7 +590,7 @@ class _SyllabusTopicTile extends StatelessWidget {
                       child: Text(
                         '${percent.toStringAsFixed(0)}%',
                         style: AppTextStyles.normal600(
-                          fontSize: 10,
+                          fontSize: 9,
                           color: AppColors.textLight,
                         ),
                       ),
