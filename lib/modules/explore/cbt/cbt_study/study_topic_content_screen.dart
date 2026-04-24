@@ -152,6 +152,12 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
 
   Future<void> _closeStudyPage() async {
     if (!mounted) return;
+    final shouldResetProgress =
+        _controller.finalQuizCompleted || _controller.bundle.finalQuiz.isEmpty;
+    if (shouldResetProgress) {
+      await _controller.clearProgress();
+    }
+    if (!mounted) return;
     Navigator.of(context).pop();
   }
 
@@ -320,9 +326,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
                 Expanded(
                   child: PageView.builder(
                     controller: _pageController,
-                    physics: const BouncingScrollPhysics(
-                      parent: AlwaysScrollableScrollPhysics(),
-                    ),
+                    physics: const NeverScrollableScrollPhysics(),
                     onPageChanged: (index) {
                       _controller.goToSection(index);
                     },
@@ -1392,6 +1396,7 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
   int _currentIndex = 0;
   final Map<int, int> _answers = <int, int>{};
   bool _showSummary = false;
+  bool _presentingResultSheet = false;
 
   StudyTopicQuizQuestion get _currentQuestion =>
       widget.questions[_currentIndex];
@@ -1423,9 +1428,56 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
       return;
     }
 
+    if (!widget.isFinalQuiz) {
+      await _presentSectionQuizResultSheet();
+      return;
+    }
+
     setState(() {
       _showSummary = true;
     });
+  }
+
+  Future<void> _presentSectionQuizResultSheet() async {
+    if (_presentingResultSheet) return;
+    _presentingResultSheet = true;
+
+    final result = StudyTopicQuizResult(
+      quizKey: widget.quizKey,
+      isFinalQuiz: false,
+      correctCount: _correctCount,
+      totalQuestions: widget.questions.length,
+      answers: Map<int, int>.from(_answers),
+    );
+
+    final sheetResult = await showModalBottomSheet<StudyTopicQuizResult>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Material(
+            color: Colors.transparent,
+            child: _QuizSummarySheet(
+              title: 'Quiz Complete',
+              correctCount: result.correctCount,
+              totalQuestions: result.totalQuestions,
+              performanceLabel: _performanceLabel(),
+              buttonLabel: 'Close',
+              onClose: () => Navigator.of(sheetContext).pop(result),
+            ),
+          ),
+        );
+      },
+    );
+
+    _presentingResultSheet = false;
+    if (!mounted || sheetResult == null) return;
+    Navigator.of(context).pop(sheetResult);
   }
 
   void _finishQuiz() {
@@ -1464,7 +1516,8 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
       body: Container(
         decoration: Constants.customStudyBoxDecoration(context),
         child: SafeArea(
-          child: _showSummary
+          top: false,
+          child: widget.isFinalQuiz && _showSummary
               ? _QuizSummaryView(
                   title: widget.isFinalQuiz
                       ? 'Final Quiz Complete'
@@ -1472,12 +1525,18 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
                   correctCount: _correctCount,
                   totalQuestions: widget.questions.length,
                   performanceLabel: _performanceLabel(),
+                  buttonLabel: 'Continue',
                   onContinue: _finishQuiz,
                 )
-              : Column(
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
                   children: [
+                    const SizedBox(height: 2),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                      padding: const EdgeInsets.fromLTRB(0, 0, 0, 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1506,35 +1565,33 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
                         ],
                       ),
                     ),
-                    Expanded(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 280),
-                        transitionBuilder: (child, animation) {
-                          final offset = Tween<Offset>(
-                            begin: const Offset(0.08, 0),
-                            end: Offset.zero,
-                          ).animate(animation);
-                          return FadeTransition(
-                            opacity: animation,
-                            child:
-                                SlideTransition(position: offset, child: child),
-                          );
-                        },
-                        child: Padding(
-                          key: ValueKey(_currentIndex),
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                          child: _QuestionCard(
-                            question: _currentQuestion,
-                            selectedAnswer: _answers[_currentIndex],
-                            questionIndex: _currentIndex,
-                            totalQuestions: widget.questions.length,
-                            onSelect: _selectAnswer,
-                          ),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      transitionBuilder: (child, animation) {
+                        final offset = Tween<Offset>(
+                          begin: const Offset(0.08, 0),
+                          end: Offset.zero,
+                        ).animate(animation);
+                        return FadeTransition(
+                          opacity: animation,
+                          child:
+                              SlideTransition(position: offset, child: child),
+                        );
+                      },
+                      child: Padding(
+                        key: ValueKey(_currentIndex),
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: _QuestionCard(
+                          question: _currentQuestion,
+                          selectedAnswer: _answers[_currentIndex],
+                          questionIndex: _currentIndex,
+                          totalQuestions: widget.questions.length,
+                          onSelect: _selectAnswer,
                         ),
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      padding: const EdgeInsets.only(bottom: 16),
                       child: Row(
                         children: [
                           Expanded(
@@ -1609,80 +1666,143 @@ class _QuestionCard extends StatelessWidget {
     final isAnswered = selectedAnswer != null;
     final isCorrect = selectedAnswer == question.correctAnswerIndex;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _BloomChip(level: question.bloomLevel),
-            const SizedBox(height: 12),
-            Text(
-              question.questionText,
-              style: AppTextStyles.normal700(
-                fontSize: 18,
-                color: AppColors.textLight,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _BaseCard(
+          accent: const Color(0xFF005EEA),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  _BloomChip(level: question.bloomLevel),
+                  const Spacer(),
+                  Text(
+                    'Question ${questionIndex + 1} of $totalQuestions',
+                    style: AppTextStyles.normal600(
+                      fontSize: 12,
+                      color: AppColors.text7Light,
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 16),
-            ...question.options.asMap().entries.map((entry) {
-              final optionIndex = entry.key;
-              final option = entry.value;
-              final isSelected = selectedAnswer == optionIndex;
-              final showCorrect =
-                  isAnswered && optionIndex == question.correctAnswerIndex;
-              final showWrong = isAnswered &&
-                  isSelected &&
-                  optionIndex != question.correctAnswerIndex;
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _OptionCard(
-                  text: option.text,
-                  selected: isSelected,
-                  correct: showCorrect,
-                  wrong: showWrong,
-                  onTap: () => onSelect(optionIndex),
-                ),
-              );
-            }),
-            if (isAnswered) ...[
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: isCorrect
-                      ? const Color(0xFFEAF8F0)
-                      : const Color(0xFFFFEEF0),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Text(
-                  isCorrect
-                      ? 'Correct. ${question.explanation}'
-                      : 'Not quite. ${question.explanation}',
-                  style: AppTextStyles.normal500(
-                    fontSize: 13,
-                    color: isCorrect
-                        ? const Color(0xFF1A7F3B)
-                        : const Color(0xFFC62828),
-                  ).copyWith(height: 1.5),
+              const SizedBox(height: 12),
+              Text(
+                question.questionText,
+                style: AppTextStyles.normal700(
+                  fontSize: 18,
+                  color: AppColors.textLight,
                 ),
               ),
             ],
-          ],
+          ),
         ),
+        const SizedBox(height: 12),
+        _BaseCard(
+          accent: const Color(0xFF0F9D7A),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Choose one answer',
+                style: AppTextStyles.normal700(
+                  fontSize: 15,
+                  color: AppColors.textLight,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...question.options.asMap().entries.map((entry) {
+                final optionIndex = entry.key;
+                final option = entry.value;
+                final isSelected = selectedAnswer == optionIndex;
+                final showCorrect =
+                    isAnswered && optionIndex == question.correctAnswerIndex;
+                final showWrong = isAnswered &&
+                    isSelected &&
+                    optionIndex != question.correctAnswerIndex;
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _OptionCard(
+                    text: option.text,
+                    selected: isSelected,
+                    correct: showCorrect,
+                    wrong: showWrong,
+                    onTap: () => onSelect(optionIndex),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+        if (isAnswered) ...[
+          const SizedBox(height: 12),
+          _ExplanationCard(
+            isCorrect: isCorrect,
+            explanation: question.explanation,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ExplanationCard extends StatelessWidget {
+  final bool isCorrect;
+  final String explanation;
+
+  const _ExplanationCard({
+    required this.isCorrect,
+    required this.explanation,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _BaseCard(
+      accent: isCorrect ? const Color(0xFF4CAF50) : const Color(0xFFE57373),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color:
+                  isCorrect ? const Color(0xFFEAF8F0) : const Color(0xFFFFEEF0),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              isCorrect ? Icons.check_circle_rounded : Icons.info_rounded,
+              color:
+                  isCorrect ? const Color(0xFF1A7F3B) : const Color(0xFFC62828),
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isCorrect ? 'Correct answer' : 'Review the explanation',
+                  style: AppTextStyles.normal700(
+                    fontSize: 15,
+                    color: AppColors.textLight,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  explanation,
+                  style: AppTextStyles.normal500(
+                    fontSize: 13,
+                    color: AppColors.text7Light,
+                  ).copyWith(height: 1.5),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1804,6 +1924,7 @@ class _QuizSummaryView extends StatelessWidget {
   final int correctCount;
   final int totalQuestions;
   final String performanceLabel;
+  final String buttonLabel;
   final VoidCallback onContinue;
 
   const _QuizSummaryView({
@@ -1811,6 +1932,7 @@ class _QuizSummaryView extends StatelessWidget {
     required this.correctCount,
     required this.totalQuestions,
     required this.performanceLabel,
+    required this.buttonLabel,
     required this.onContinue,
   });
 
@@ -1887,8 +2009,61 @@ class _QuizSummaryView extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                child: const Text('Continue'),
+                child: Text(buttonLabel),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuizSummarySheet extends StatelessWidget {
+  final String title;
+  final int correctCount;
+  final int totalQuestions;
+  final String performanceLabel;
+  final String buttonLabel;
+  final VoidCallback onClose;
+
+  const _QuizSummarySheet({
+    required this.title,
+    required this.correctCount,
+    required this.totalQuestions,
+    required this.performanceLabel,
+    required this.buttonLabel,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 5,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD8E4F4),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+            const SizedBox(height: 16),
+            _QuizSummaryView(
+              title: title,
+              correctCount: correctCount,
+              totalQuestions: totalQuestions,
+              performanceLabel: performanceLabel,
+              buttonLabel: buttonLabel,
+              onContinue: onClose,
             ),
           ],
         ),

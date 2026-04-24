@@ -171,6 +171,16 @@ class StudyTopicLearningController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> clearProgress() async {
+    _currentSectionIndex = 0;
+    _completedSectionQuizzes.clear();
+    _answersByQuizKey.clear();
+    _scoresByQuizKey.clear();
+    _finalQuizCompleted = false;
+    await _store.clear(_topicKey);
+    notifyListeners();
+  }
+
   Map<int, int> answersForQuiz(String quizKey) {
     return Map<int, int>.unmodifiable(_answersByQuizKey[quizKey] ?? const {});
   }
