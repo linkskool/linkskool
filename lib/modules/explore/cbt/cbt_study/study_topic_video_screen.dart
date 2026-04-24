@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
+import 'package:linkschool/modules/explore/cbt/back_navigation_interstitial_helper.dart';
+import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
 import 'package:linkschool/modules/model/explore/study/study_topic_video_model.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
@@ -24,11 +26,18 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen> {
   bool _isLoading = true;
   bool _isYouTube = false;
   String? _error;
+  bool _allowRoutePop = false;
+  bool _isNavigatingAway = false;
+  bool _isHandlingBackNavigation = false;
+  bool _hasShownEntryInterstitial = false;
 
   @override
   void initState() {
     super.initState();
     _initializePlayer();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showEntryInterstitial();
+    });
   }
 
   @override
@@ -36,6 +45,15 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen> {
     _youtubeController?.dispose();
     _videoController?.dispose();
     super.dispose();
+  }
+
+  Future<void> _showEntryInterstitial() async {
+    if (_hasShownEntryInterstitial || _isNavigatingAway || !mounted) {
+      return;
+    }
+
+    _hasShownEntryInterstitial = true;
+    await StudyAdManager.instance.showInterstitialIfEligible(context: context);
   }
 
   Future<void> _initializePlayer() async {
@@ -208,19 +226,63 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen> {
     );
   }
 
+  AppBar _buildAppBar() {
+    final displayTitle = widget.video.title.isNotEmpty
+        ? widget.video.title
+        : (widget.video.topicName ?? '');
+
+    return AppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back, color: Colors.black),
+        onPressed: _handleBackNavigation,
+      ),
+      title: Text(
+        displayTitle,
+        style: AppTextStyles.normal600(
+          fontSize: 18,
+          color: AppColors.primaryLight,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleBackNavigation() async {
+    if (_isHandlingBackNavigation || _isNavigatingAway) return;
+    if (StudyAdManager.instance.isPresentingFullscreenAd) {
+      return;
+    }
+
+    _isHandlingBackNavigation = true;
+    _isNavigatingAway = true;
+    if (mounted) {
+      setState(() {
+        _allowRoutePop = true;
+      });
+    }
+
+    try {
+      await popThenShowInterstitial(
+        popNavigation: () => Navigator.of(context).pop(),
+        showInterstitial: (targetContext) =>
+            StudyAdManager.instance.showInterstitialIfEligible(
+          context: targetContext,
+        ),
+      );
+    } finally {
+      _isHandlingBackNavigation = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final displayTitle = widget.video.title.isNotEmpty
         ? widget.video.title
         : (widget.video.topicName ?? '');
 
-    return Scaffold(
-      appBar: Constants.customAppBar(
-        context: context,
-        showBackButton: true,
-        title: displayTitle,
-        showBackgroundIllustration: false,
-      ),
+    final scaffold = Scaffold(
+      appBar: _buildAppBar(),
       body: Container(
         decoration: Constants.customStudyBoxDecoration(context),
         child: SafeArea(
@@ -265,6 +327,15 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen> {
                     ),
         ),
       ),
+    );
+
+    return PopScope(
+      canPop: _allowRoutePop,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop || _allowRoutePop) return;
+        await _handleBackNavigation();
+      },
+      child: scaffold,
     );
   }
 }

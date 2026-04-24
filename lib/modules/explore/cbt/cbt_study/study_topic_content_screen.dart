@@ -3,12 +3,16 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
+import 'package:linkschool/modules/common/ads/cbt_scoped_ad_manager.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
+import 'package:linkschool/modules/explore/cbt/back_navigation_interstitial_helper.dart';
+import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_video_screen.dart';
 import 'package:linkschool/modules/model/explore/study/study_topic_content_models.dart';
 import 'package:linkschool/modules/model/explore/study/study_topic_video_model.dart';
 import 'package:linkschool/modules/providers/explore/study_topic_learning_controller.dart';
+import 'package:linkschool/modules/services/cbt_subscription_service.dart';
 
 class StudyTopicContentScreen extends StatefulWidget {
   final Map<String, dynamic> response;
@@ -27,7 +31,14 @@ class StudyTopicContentScreen extends StatefulWidget {
 
 class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
   late final StudyTopicLearningController _controller;
+  final CbtSubscriptionService _subscriptionService =
+      CbtSubscriptionService();
   PageController? _pageController;
+  bool _allowRoutePop = false;
+  bool _isNavigatingAway = false;
+  bool _isHandlingBackNavigation = false;
+  bool _hasShownEntryInterstitial = false;
+  int _lastRewardGateSectionCount = 0;
 
   @override
   void initState() {
@@ -35,6 +46,9 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
     _controller = StudyTopicLearningController(response: widget.response);
     _controller.addListener(_handleControllerUpdate);
     _initialize();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showEntryInterstitial();
+    });
   }
 
   Future<void> _initialize() async {
@@ -75,6 +89,15 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
     await _controller.goToSection(target);
   }
 
+  Future<void> _showEntryInterstitial() async {
+    if (_hasShownEntryInterstitial || _isNavigatingAway || !mounted) {
+      return;
+    }
+
+    _hasShownEntryInterstitial = true;
+    await StudyAdManager.instance.showInterstitialIfEligible(context: context);
+  }
+
   Future<void> _handleNext() async {
     if (!_controller.initialized || _controller.loading) return;
 
@@ -100,6 +123,14 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
       if (result == null || !mounted) return;
       await _controller.markSectionQuizCompleted(
           section: section, result: result);
+
+      await _showSectionCompletionInterstitial();
+      if (!mounted) return;
+
+      final shouldContinue = await _maybePromptRewardGate();
+      if (!shouldContinue || !mounted) {
+        return;
+      }
     }
 
     final nextIndex = math.min(
@@ -148,6 +179,95 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
 
     if (result == null || !mounted) return;
     await _controller.markFinalQuizCompleted(result);
+    await StudyAdManager.instance.showInterstitialIfEligible(context: context);
+  }
+
+  Future<void> _showSectionCompletionInterstitial() async {
+    if (!mounted) return;
+    await StudyAdManager.instance.showInterstitialIfEligible(context: context);
+  }
+
+  Future<bool> _maybePromptRewardGate() async {
+    final completedSections = _controller.completedSectionQuizzes.length;
+    if (completedSections < 3 ||
+        completedSections % 3 != 0 ||
+        _lastRewardGateSectionCount == completedSections) {
+      return true;
+    }
+
+    final tier = await StudyAdManager.instance.getTier(context);
+    if (tier != CbtScopedAdTier.continueWithAds) {
+      return true;
+    }
+
+    _lastRewardGateSectionCount = completedSections;
+
+    final shouldContinue = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Continue Lesson',
+          style: AppTextStyles.normal700(
+            fontSize: 20,
+            color: AppColors.text4Light,
+          ),
+        ),
+        content: Text(
+          'Watch a rewarded ad to continue after this section. If you skip it, the lesson will close.',
+          style: AppTextStyles.normal400(
+            fontSize: 14,
+            color: AppColors.text7Light,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(
+              'Close Lesson',
+              style: AppTextStyles.normal600(
+                fontSize: 14,
+                color: Colors.redAccent,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.eLearningBtnColor1,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: Text(
+              'Watch Reward Ad',
+              style: AppTextStyles.normal600(
+                fontSize: 14,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldContinue != true || !mounted) {
+      await _closeStudyPage();
+      return false;
+    }
+
+    final rewarded = await StudyAdManager.instance.showRewardedForPaywall(
+      context: context,
+    );
+    if (!rewarded || !mounted) {
+      await _closeStudyPage();
+      return false;
+    }
+
+    await _subscriptionService.setAdMode('continue_with_ads');
+
+    return true;
   }
 
   Future<void> _closeStudyPage() async {
@@ -158,19 +278,73 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
       await _controller.clearProgress();
     }
     if (!mounted) return;
-    Navigator.of(context).pop();
+    _isNavigatingAway = true;
+    if (mounted) {
+      setState(() {
+        _allowRoutePop = true;
+      });
+    }
+    await popThenShowInterstitial(
+      popNavigation: () => Navigator.of(context).pop(),
+      showInterstitial: (targetContext) =>
+          StudyAdManager.instance.showInterstitialIfEligible(
+        context: targetContext,
+      ),
+    );
+  }
+
+  Future<void> _handleBackNavigation() async {
+    if (_isHandlingBackNavigation || _isNavigatingAway) return;
+    if (StudyAdManager.instance.isPresentingFullscreenAd) {
+      return;
+    }
+
+    _isHandlingBackNavigation = true;
+    _isNavigatingAway = true;
+    if (mounted) {
+      setState(() {
+        _allowRoutePop = true;
+      });
+    }
+
+    try {
+      await popThenShowInterstitial(
+        popNavigation: () => Navigator.of(context).pop(),
+        showInterstitial: (targetContext) =>
+            StudyAdManager.instance.showInterstitialIfEligible(
+          context: targetContext,
+        ),
+      );
+    } finally {
+      _isHandlingBackNavigation = false;
+    }
+  }
+
+  AppBar _buildAppBar() {
+    return AppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back, color: Colors.black),
+        onPressed: _handleBackNavigation,
+      ),
+      title: Text(
+        widget.topicTitle,
+        style: AppTextStyles.normal600(
+          fontSize: 18,
+          color: AppColors.primaryLight,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final Widget scaffold;
+
     if (_controller.error != null) {
-      return Scaffold(
-        appBar: Constants.customAppBar(
-          context: context,
-          showBackButton: true,
-          title: widget.topicTitle,
-          showBackgroundIllustration: false,
-        ),
+      scaffold = Scaffold(
+        appBar: _buildAppBar(),
         body: Container(
           decoration: Constants.customStudyBoxDecoration(context),
           child: Center(
@@ -204,221 +378,218 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen> {
           ),
         ),
       );
-    }
-
-    if (!_controller.initialized ||
+    } else if (!_controller.initialized ||
         _controller.loading ||
         _pageController == null) {
-      return Scaffold(
-        appBar: Constants.customAppBar(
-          context: context,
-          showBackButton: true,
-          title: widget.topicTitle,
-          showBackgroundIllustration: false,
-        ),
+      scaffold = Scaffold(
+        appBar: _buildAppBar(),
         body: Container(
           decoration: Constants.customStudyBoxDecoration(context),
           child: const Center(child: CircularProgressIndicator()),
         ),
       );
-    }
+    } else {
+      final bundle = _controller.bundle;
+      final sectionCount = bundle.sections.length;
+      final currentIndex = _controller.currentSectionIndex;
+      final isCompletionPage = _controller.showingCompletionPage;
+      final hasLessonVideo = bundle.lessonVideo != null;
+      final progress = sectionCount == 0
+          ? 1.0
+          : (currentIndex.clamp(0, sectionCount)) / sectionCount;
 
-    final bundle = _controller.bundle;
-    final sectionCount = bundle.sections.length;
-    final currentIndex = _controller.currentSectionIndex;
-    final isCompletionPage = _controller.showingCompletionPage;
-    final hasLessonVideo = bundle.lessonVideo != null;
-    final progress = sectionCount == 0
-        ? 1.0
-        : (currentIndex.clamp(0, sectionCount)) / sectionCount;
-
-    return Scaffold(
-      appBar: Constants.customAppBar(
-        context: context,
-        showBackButton: true,
-        title: widget.topicTitle,
-        showBackgroundIllustration: false,
-      ),
-      body: Container(
-        decoration: Constants.customStudyBoxDecoration(context),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, _) {
-                    final t = DateTime.now().millisecondsSinceEpoch / 1000.0;
-                    final pulseA =
-                        1 + (math.sin(t * 2 * math.pi * 0.12) * 0.05);
-                    final pulseB = 1 + (math.cos(t * 2 * math.pi * 0.1) * 0.06);
-                    return Stack(
-                      children: [
-                        Positioned(
-                          top: -50,
-                          right: -30,
-                          child: Transform.scale(
-                            scale: pulseA,
-                            child: Container(
-                              width: 180,
-                              height: 180,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF4EA5FF)
-                                    .withValues(alpha: 0.11),
-                                shape: BoxShape.circle,
+      scaffold = Scaffold(
+        appBar: _buildAppBar(),
+        body: Container(
+          decoration: Constants.customStudyBoxDecoration(context),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, _) {
+                      final t = DateTime.now().millisecondsSinceEpoch / 1000.0;
+                      final pulseA =
+                          1 + (math.sin(t * 2 * math.pi * 0.12) * 0.05);
+                      final pulseB =
+                          1 + (math.cos(t * 2 * math.pi * 0.1) * 0.06);
+                      return Stack(
+                        children: [
+                          Positioned(
+                            top: -50,
+                            right: -30,
+                            child: Transform.scale(
+                              scale: pulseA,
+                              child: Container(
+                                width: 180,
+                                height: 180,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF4EA5FF)
+                                      .withValues(alpha: 0.11),
+                                  shape: BoxShape.circle,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        Positioned(
-                          bottom: -70,
-                          left: -45,
-                          child: Transform.scale(
-                            scale: pulseB,
-                            child: Container(
-                              width: 220,
-                              height: 220,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF2AC6A3)
-                                    .withValues(alpha: 0.09),
-                                shape: BoxShape.circle,
+                          Positioned(
+                            bottom: -70,
+                            left: -45,
+                            child: Transform.scale(
+                              scale: pulseB,
+                              child: Container(
+                                width: 220,
+                                height: 220,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF2AC6A3)
+                                      .withValues(alpha: 0.09),
+                                  shape: BoxShape.circle,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-            Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: LinearProgressIndicator(
-                          minHeight: 8,
-                          value: progress.clamp(0.0, 1.0),
-                          backgroundColor: const Color(0xFFE6EEF9),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            Color(0xFF005EEA),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        isCompletionPage
-                            ? 'Completion'
-                            : 'Section ${currentIndex + 1} of ${sectionCount == 0 ? 1 : sectionCount}',
-                        style: AppTextStyles.normal600(
-                          fontSize: 13,
-                          color: AppColors.text7Light,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: PageView.builder(
-                    controller: _pageController,
-                    physics: const NeverScrollableScrollPhysics(),
-                    onPageChanged: (index) {
-                      _controller.goToSection(index);
-                    },
-                    itemCount: _controller.totalPages,
-                    itemBuilder: (context, index) {
-                      if (index >= sectionCount) {
-                        final finalQuizScore =
-                            _controller.scoreForQuiz(_controller.finalQuizKey);
-                        return _StudyCompletionPage(
-                          topicTitle: bundle.topicName.isNotEmpty
-                              ? bundle.topicName
-                              : widget.topicTitle,
-                          finalQuizCompleted: _controller.finalQuizCompleted,
-                          finalQuizScore: finalQuizScore,
-                          finalQuizTotal: bundle.finalQuiz.length,
-                          performanceLabel: finalQuizScore != null
-                              ? _controller.performanceLabelForScore(
-                                  finalQuizScore,
-                                  bundle.finalQuiz.length,
-                                )
-                              : '',
-                          onTakeFinalQuiz: _openFinalQuiz,
-                          onClose: _closeStudyPage,
-                        );
-                      }
-
-                      final section = bundle.sections[index];
-                      return _StudyTopicSectionPage(
-                        section: section,
-                        sectionNumber: index + 1,
-                        totalSections: sectionCount,
-                        categoryName: bundle.categoryName,
-                        lessonVideo: bundle.lessonVideo,
-                        onVideoTap: hasLessonVideo ? _openLessonVideo : null,
+                        ],
                       );
                     },
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: currentIndex > 0 ? _handlePrevious : null,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.eLearningBtnColor1,
-                            side: const BorderSide(
-                              color: Color(0xFFB9CCEB),
+              ),
+              Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: LinearProgressIndicator(
+                            minHeight: 8,
+                            value: progress.clamp(0.0, 1.0),
+                            backgroundColor: const Color(0xFFE6EEF9),
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              Color(0xFF005EEA),
                             ),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          child: const Text('Previous'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: _handleNext,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.eLearningBtnColor1,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          child: Text(
-                            isCompletionPage
-                                ? (bundle.finalQuiz.isEmpty
-                                    ? 'Finish'
-                                    : _controller.finalQuizCompleted
-                                        ? 'Review Final Quiz'
-                                        : 'Take Final Quiz')
-                                : _controller
-                                        .shouldTriggerQuizForCurrentSection()
-                                    ? 'Take Quiz'
-                                    : 'Next',
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          isCompletionPage
+                              ? 'Completion'
+                              : 'Section ${currentIndex + 1} of ${sectionCount == 0 ? 1 : sectionCount}',
+                          style: AppTextStyles.normal600(
+                            fontSize: 13,
+                            color: AppColors.text7Light,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _pageController,
+                      physics: const NeverScrollableScrollPhysics(),
+                      onPageChanged: (index) {
+                        _controller.goToSection(index);
+                      },
+                      itemCount: _controller.totalPages,
+                      itemBuilder: (context, index) {
+                        if (index >= sectionCount) {
+                          final finalQuizScore = _controller
+                              .scoreForQuiz(_controller.finalQuizKey);
+                          return _StudyCompletionPage(
+                            topicTitle: bundle.topicName.isNotEmpty
+                                ? bundle.topicName
+                                : widget.topicTitle,
+                            finalQuizCompleted: _controller.finalQuizCompleted,
+                            finalQuizScore: finalQuizScore,
+                            finalQuizTotal: bundle.finalQuiz.length,
+                            performanceLabel: finalQuizScore != null
+                                ? _controller.performanceLabelForScore(
+                                    finalQuizScore,
+                                    bundle.finalQuiz.length,
+                                  )
+                                : '',
+                            onTakeFinalQuiz: _openFinalQuiz,
+                            onClose: _closeStudyPage,
+                          );
+                        }
+
+                        final section = bundle.sections[index];
+                        return _StudyTopicSectionPage(
+                          section: section,
+                          sectionNumber: index + 1,
+                          totalSections: sectionCount,
+                          categoryName: bundle.categoryName,
+                          lessonVideo: bundle.lessonVideo,
+                          onVideoTap: hasLessonVideo ? _openLessonVideo : null,
+                        );
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: currentIndex > 0 ? _handlePrevious : null,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.eLearningBtnColor1,
+                              side: const BorderSide(
+                                color: Color(0xFFB9CCEB),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: const Text('Previous'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: _handleNext,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.eLearningBtnColor1,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: Text(
+                              isCompletionPage
+                                  ? (bundle.finalQuiz.isEmpty
+                                      ? 'Finish'
+                                      : _controller.finalQuizCompleted
+                                          ? 'Review Final Quiz'
+                                          : 'Take Final Quiz')
+                                  : _controller.shouldTriggerQuizForCurrentSection()
+                                      ? 'Take Quiz'
+                                      : 'Next',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
+      );
+    }
+
+    return PopScope(
+      canPop: _allowRoutePop,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop || _allowRoutePop) return;
+        await _handleBackNavigation();
+      },
+      child: scaffold,
     );
   }
 }
@@ -1528,15 +1699,11 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
                   buttonLabel: 'Continue',
                   onContinue: _finishQuiz,
                 )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  physics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: 2),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(0, 0, 0, 10),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1565,33 +1732,40 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
                         ],
                       ),
                     ),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 280),
-                      transitionBuilder: (child, animation) {
-                        final offset = Tween<Offset>(
-                          begin: const Offset(0.08, 0),
-                          end: Offset.zero,
-                        ).animate(animation);
-                        return FadeTransition(
-                          opacity: animation,
-                          child:
-                              SlideTransition(position: offset, child: child),
-                        );
-                      },
-                      child: Padding(
-                        key: ValueKey(_currentIndex),
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: _QuestionCard(
-                          question: _currentQuestion,
-                          selectedAnswer: _answers[_currentIndex],
-                          questionIndex: _currentIndex,
-                          totalQuestions: widget.questions.length,
-                          onSelect: _selectAnswer,
+                    Expanded(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 280),
+                        transitionBuilder: (child, animation) {
+                          final offset = Tween<Offset>(
+                            begin: const Offset(0.08, 0),
+                            end: Offset.zero,
+                          ).animate(animation);
+                          return FadeTransition(
+                            opacity: animation,
+                            child:
+                                SlideTransition(position: offset, child: child),
+                          );
+                        },
+                        child: ListView(
+                          key: ValueKey(_currentIndex),
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          physics: const BouncingScrollPhysics(
+                            parent: AlwaysScrollableScrollPhysics(),
+                          ),
+                          children: [
+                            _QuestionCard(
+                              question: _currentQuestion,
+                              selectedAnswer: _answers[_currentIndex],
+                              questionIndex: _currentIndex,
+                              totalQuestions: widget.questions.length,
+                              onSelect: _selectAnswer,
+                            ),
+                          ],
                         ),
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       child: Row(
                         children: [
                           Expanded(
