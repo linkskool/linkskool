@@ -416,26 +416,24 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen>
               : _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : ListView(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.zero,
                       children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            color: Colors.black,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: _buildPlayer(),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          displayTitle,
-                          style: AppTextStyles.normal700(
-                            fontSize: 20,
-                            color: AppColors.textLight,
+                        _buildPlayer(),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                          child: Text(
+                            displayTitle,
+                            style: AppTextStyles.normal700(
+                              fontSize: 20,
+                              color: AppColors.textLight,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 8),
-                        _buildDetails(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: _buildDetails(),
+                        ),
                       ],
                     ),
         ),

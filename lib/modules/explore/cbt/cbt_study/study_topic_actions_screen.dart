@@ -327,20 +327,31 @@ class _StudyTopicActionsScreenState extends State<StudyTopicActionsScreen>
                           icon: Icons.menu_book_rounded,
                           colorA: const Color(0xFF067A66),
                           colorB: const Color(0xFF20C7A6),
-                          onTap: () {
+                          onTap: () async {
                             final response = topicContentProvider.content;
                             if (response == null) return;
 
+                            final navigator = Navigator.of(context);
                             _isNavigatingAway = true;
-                            Navigator.push(
-                              context,
+                            await StudyAdManager.instance
+                                .showInterstitialIfEligible(
+                              context: context,
+                            );
+                            if (!mounted) {
+                              _isNavigatingAway = false;
+                              return;
+                            }
+                            navigator
+                                .push(
                               MaterialPageRoute(
                                 builder: (_) => StudyTopicContentScreen(
                                   response: response,
                                   topicTitle: widget.topicTitle,
+                                  showEntryInterstitialOnOpen: false,
                                 ),
                               ),
-                            ).then((_) {
+                            )
+                                .then((_) {
                               _isNavigatingAway = false;
                             });
                           },

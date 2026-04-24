@@ -9,6 +9,8 @@ import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/explore/cbt/back_navigation_interstitial_helper.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_video_screen.dart';
+import 'package:linkschool/modules/explore/cbt/cbt_plans_screen.dart';
+import 'package:linkschool/modules/explore/cbt/widgets/cbt_continue_ads_dialog.dart';
 import 'package:linkschool/modules/model/explore/study/study_topic_content_models.dart';
 import 'package:linkschool/modules/model/explore/study/study_topic_video_model.dart';
 import 'package:linkschool/modules/providers/explore/study_topic_learning_controller.dart';
@@ -17,11 +19,13 @@ import 'package:linkschool/modules/services/cbt_subscription_service.dart';
 class StudyTopicContentScreen extends StatefulWidget {
   final Map<String, dynamic> response;
   final String topicTitle;
+  final bool showEntryInterstitialOnOpen;
 
   const StudyTopicContentScreen({
     super.key,
     required this.response,
     required this.topicTitle,
+    this.showEntryInterstitialOnOpen = true,
   });
 
   @override
@@ -48,9 +52,11 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     _controller = StudyTopicLearningController(response: widget.response);
     _controller.addListener(_handleControllerUpdate);
     _initialize();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _showEntryInterstitial();
-    });
+    if (widget.showEntryInterstitialOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _showEntryInterstitial();
+      });
+    }
   }
 
   Future<void> _initialize() async {
@@ -210,6 +216,46 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     await StudyAdManager.instance.showInterstitialIfEligible(context: context);
   }
 
+  Future<bool> _showStudyRewardedPaywall() {
+    final currentContext = context;
+    return StudyAdManager.instance.showRewardedForPaywall(
+      context: currentContext,
+    );
+  }
+
+  Future<bool> _confirmEndStudySession() async {
+    if (!_controller.initialized ||
+        _controller.loading ||
+        _controller.showingCompletionPage) {
+      return true;
+    }
+
+    if (!mounted) return false;
+
+    final shouldEnd = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('End study session?'),
+        content: const Text(
+          'Your progress will be saved. Do you want to continue studying or end this session now?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Continue'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('End'),
+          ),
+        ],
+      ),
+    );
+
+    return shouldEnd ?? false;
+  }
+
   Future<bool> _maybePromptRewardGate() async {
     final completedSections = _controller.completedSectionQuizzes.length;
     if (completedSections < 3 ||
@@ -226,72 +272,58 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     if (!mounted) return true;
     _lastRewardGateSectionCount = completedSections;
 
-    final shouldContinue = await showDialog<bool>(
+    final result = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(
-          'Continue Lesson',
-          style: AppTextStyles.normal700(
-            fontSize: 20,
-            color: AppColors.text4Light,
-          ),
-        ),
-        content: Text(
-          'Watch a rewarded ad to continue after this section. If you skip it, the lesson will close.',
-          style: AppTextStyles.normal400(
-            fontSize: 14,
-            color: AppColors.text7Light,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(
-              'Close Lesson',
-              style: AppTextStyles.normal600(
-                fontSize: 14,
-                color: Colors.redAccent,
+      builder: (dialogContext) => CbtContinueAdsDialog(
+        title: 'Continue Lesson',
+        message:
+            'Choose how to keep going after this section. You can pay, watch ads, or close the lesson now.',
+        submitLabel: 'Close Lesson',
+        onWatchAds: () async {
+          final rewarded = await StudyAdManager.instance.showRewardedForPaywall(
+            context: context,
+          );
+          if (!rewarded) return false;
+
+          await _subscriptionService.setAdMode('continue_with_ads');
+          return true;
+        },
+        onSubscribe: () async {
+          final planResult = await Navigator.of(context).push<Object?>(
+            MaterialPageRoute(
+              builder: (_) => CbtPlansScreen(
+                showTrialButton: false,
+                preferTrialLabel: false,
               ),
             ),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.eLearningBtnColor1,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: Text(
-              'Watch Reward Ad',
-              style: AppTextStyles.normal600(
-                fontSize: 14,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
+          );
+
+          if (!mounted) return false;
+
+          if (planResult == 'continue_ads') {
+            await _subscriptionService.setAdMode('continue_with_ads');
+            final rewarded = await _showStudyRewardedPaywall();
+            return rewarded;
+          }
+
+          if (planResult == true) {
+            return true;
+          }
+
+          return false;
+        },
+        onSubmitTest: () {
+          Navigator.of(dialogContext).pop('close');
+        },
       ),
     );
 
-    if (shouldContinue != true || !mounted) {
+    if (result == 'close' || result == null || !mounted) {
       await _closeStudyPage();
       return false;
     }
-
-    final rewarded = await StudyAdManager.instance.showRewardedForPaywall(
-      context: context,
-    );
-    if (!rewarded || !mounted) {
-      await _closeStudyPage();
-      return false;
-    }
-
-    await _subscriptionService.setAdMode('continue_with_ads');
-
-    return true;
+    return result == 'ads' || result == 'subscribe';
   }
 
   Future<void> _closeStudyPage() async {
@@ -325,6 +357,13 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
 
     _isHandlingBackNavigation = true;
     _isNavigatingAway = true;
+    final shouldEndStudy = await _confirmEndStudySession();
+    if (!shouldEndStudy || !mounted) {
+      _isHandlingBackNavigation = false;
+      _isNavigatingAway = false;
+      return;
+    }
+
     if (mounted) {
       setState(() {
         _allowRoutePop = true;
