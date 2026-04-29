@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:linkschool/config/env_config.dart';
+import 'package:linkschool/modules/common/ads/cbt_scoped_ad_manager.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
+import 'package:linkschool/modules/explore/cbt/cbt_study/cbt_study_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_content_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_video_screen.dart';
@@ -169,6 +171,7 @@ class _StudyTopicActionsScreenState extends State<StudyTopicActionsScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
     final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? false;
 
     if (state == AppLifecycleState.paused) {
@@ -182,6 +185,42 @@ class _StudyTopicActionsScreenState extends State<StudyTopicActionsScreen>
         StudyAdManager.instance.showAppOpenIfEligible(context: context);
       }
     }
+  }
+
+  bool get _hasPracticeConfig =>
+      widget.subject != null &&
+      widget.topics != null &&
+      widget.topicIds != null &&
+      widget.courseId != null &&
+      widget.examTypeId != null;
+
+  Future<void> _openPractice() async {
+    if (_isNavigatingAway) return;
+
+    if (!_hasPracticeConfig) {
+      _isNavigatingAway = true;
+      widget.onPracticeTap();
+      return;
+    }
+
+    _isNavigatingAway = true;
+    await StudyAdManager.instance.showIfEligible(
+      context: context,
+      trigger: CbtScopedAdTrigger.topicStart,
+    );
+    if (!mounted) return;
+
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => CBTStudyScreen(
+          subject: widget.subject!,
+          topics: widget.topics!,
+          topicIds: widget.topicIds!,
+          courseId: widget.courseId!,
+          examTypeId: widget.examTypeId!,
+        ),
+      ),
+    );
   }
 
   @override
@@ -328,32 +367,23 @@ class _StudyTopicActionsScreenState extends State<StudyTopicActionsScreen>
                           colorA: const Color(0xFF067A66),
                           colorB: const Color(0xFF20C7A6),
                           onTap: () async {
+                            if (_isNavigatingAway) return;
                             final response = topicContentProvider.content;
                             if (response == null) return;
 
                             final navigator = Navigator.of(context);
                             _isNavigatingAway = true;
-                            await StudyAdManager.instance
-                                .showInterstitialIfEligible(
-                              context: context,
-                            );
-                            if (!mounted) {
-                              _isNavigatingAway = false;
-                              return;
-                            }
-                            navigator
-                                .push(
+                            await navigator.push(
                               MaterialPageRoute(
                                 builder: (_) => StudyTopicContentScreen(
                                   response: response,
                                   topicTitle: widget.topicTitle,
-                                  showEntryInterstitialOnOpen: false,
                                 ),
                               ),
-                            )
-                                .then((_) {
+                            );
+                            if (mounted) {
                               _isNavigatingAway = false;
-                            });
+                            }
                           },
                         ),
                       ),
@@ -367,10 +397,7 @@ class _StudyTopicActionsScreenState extends State<StudyTopicActionsScreen>
                         icon: Icons.fact_check_rounded,
                         colorA: const Color(0xFFF57C00),
                         colorB: const Color(0xFFFFB14A),
-                        onTap: () {
-                          _isNavigatingAway = true;
-                          widget.onPracticeTap();
-                        },
+                        onTap: _openPractice,
                       ),
                     ),
                     const SizedBox(height: 18),

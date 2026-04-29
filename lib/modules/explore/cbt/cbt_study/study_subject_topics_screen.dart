@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
-import 'package:linkschool/modules/common/ads/cbt_scoped_ad_manager.dart';
-import 'package:linkschool/modules/explore/cbt/cbt_study/cbt_study_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_actions_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/models/study_session_stats.dart';
@@ -94,10 +92,11 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
         examTypeId: widget.examTypeId,
       );
     } finally {
-      if (!mounted) return;
-      setState(() {
-        _initialTopicsLoadPending = false;
-      });
+      if (mounted) {
+        setState(() {
+          _initialTopicsLoadPending = false;
+        });
+      }
     }
 
     if (!mounted) return;
@@ -131,8 +130,8 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
   }
 
   Future<void> _recalculateCompletion() async {
-    final categories =
-        context.read<SubjectTopicsProvider>().topicsData ?? const <TopicCategory>[];
+    final categories = context.read<SubjectTopicsProvider>().topicsData ??
+        const <TopicCategory>[];
     if (categories.isEmpty) return;
 
     final history = await _subjectHistory();
@@ -205,30 +204,6 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
   int get _completedTopicsCount =>
       _topicCompletion.values.where((v) => v >= 80).length;
 
-  Future<void> _startPracticeForTopic(Topic topic) async {
-    await StudyAdManager.instance.showIfEligible(
-      context: context,
-      trigger: CbtScopedAdTrigger.topicStart,
-    );
-    if (!mounted) return;
-
-    _isNavigatingAway = true;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CBTStudyScreen(
-          subject: widget.subject.name,
-          topics: [topic.topicName],
-          topicIds: [topic.topicId],
-          courseId: int.tryParse(widget.subject.id) ?? 0,
-          examTypeId: widget.examTypeId,
-        ),
-      ),
-    ).then((_) {
-      _isNavigatingAway = false;
-    });
-  }
-
   void _openTopicActions(Topic topic) {
     setState(() {
       _selectedTopicId = topic.topicId;
@@ -247,10 +222,7 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
           topicIds: [topic.topicId],
           courseId: int.tryParse(widget.subject.id) ?? 0,
           examTypeId: widget.examTypeId,
-          onPracticeTap: () async {
-            Navigator.pop(context);
-            await _startPracticeForTopic(topic);
-          },
+          onPracticeTap: () {},
         ),
       ),
     ).then((_) {
@@ -269,7 +241,8 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
 
   List<Widget> _buildContentSlivers(List<TopicCategory> categories) {
     final items = _flattenItems(categories);
-    final totalTopics = categories.fold<int>(0, (sum, c) => sum + c.topics.length);
+    final totalTopics =
+        categories.fold<int>(0, (sum, c) => sum + c.topics.length);
 
     return [
       SliverToBoxAdapter(

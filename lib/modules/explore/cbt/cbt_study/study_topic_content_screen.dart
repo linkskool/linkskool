@@ -187,7 +187,12 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     if (!_controller.initialized || _controller.loading) return;
 
     if (_controller.showingCompletionPage) {
-      await _openFinalQuiz();
+      if (_controller.finalQuizCompleted ||
+          _controller.bundle.finalQuiz.isEmpty) {
+        await _retakeTopic();
+      } else {
+        await _openFinalQuiz();
+      }
       return;
     }
 
@@ -295,6 +300,12 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     await _controller.markFinalQuizCompleted(result);
     if (!mounted) return;
     await StudyAdManager.instance.showInterstitialIfEligible(context: context);
+  }
+
+  Future<void> _retakeTopic() async {
+    await _controller.clearProgress();
+    if (!mounted) return;
+    await _goToFlatPage(0);
   }
 
   Future<void> _showSectionCompletionInterstitial() async {
@@ -608,8 +619,11 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
 
   String _nextButtonLabel() {
     if (_controller.showingCompletionPage) {
-      if (_controller.bundle.finalQuiz.isEmpty) return 'Finish';
-      return _controller.finalQuizCompleted ? 'Done' : 'Take Final Quiz';
+      if (_controller.bundle.finalQuiz.isEmpty ||
+          _controller.finalQuizCompleted) {
+        return 'Retake Topic';
+      }
+      return 'Take Final Quiz';
     }
 
     final flatIdx = _currentFlatIndex;
