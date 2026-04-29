@@ -144,3 +144,48 @@ class StudyTopicLearningStore {
     await prefs.remove(keyForTopic(topicKey));
   }
 }
+
+class StudyTopicCompletionStore {
+  static const String _completionKey = 'study_topic_completion_rates';
+
+  String keyForTopic({int? topicId, String? topicName}) {
+    if (topicId != null && topicId > 0) {
+      return 'id:$topicId';
+    }
+    return 'name:${(topicName ?? '').trim().toUpperCase()}';
+  }
+
+  Future<void> saveCompletion({
+    required int? topicId,
+    required String topicName,
+    required double completionPercent,
+  }) async {
+    final key = keyForTopic(topicId: topicId, topicName: topicName);
+    if (key == 'name:') return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final completions = await loadCompletions();
+    completions[key] = completionPercent.clamp(0, 100).toDouble();
+    await prefs.setString(_completionKey, json.encode(completions));
+  }
+
+  Future<Map<String, double>> loadCompletions() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_completionKey);
+    if (raw == null || raw.isEmpty) return <String, double>{};
+
+    try {
+      final decoded = json.decode(raw);
+      if (decoded is! Map) return <String, double>{};
+
+      final completions = <String, double>{};
+      decoded.forEach((key, value) {
+        final percent = value is num ? value.toDouble() : 0.0;
+        completions[key.toString()] = percent.clamp(0, 100).toDouble();
+      });
+      return completions;
+    } catch (_) {
+      return <String, double>{};
+    }
+  }
+}

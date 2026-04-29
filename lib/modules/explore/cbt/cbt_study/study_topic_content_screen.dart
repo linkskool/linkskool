@@ -5,6 +5,7 @@ import 'package:linkschool/modules/common/ads/cbt_scoped_ad_manager.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/explore/cbt/back_navigation_interstitial_helper.dart';
+import 'package:linkschool/modules/explore/cbt/cbt_study/cbt_study_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_video_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_plans_screen.dart';
@@ -13,6 +14,7 @@ import 'package:linkschool/modules/model/explore/study/study_topic_content_model
 import 'package:linkschool/modules/model/explore/study/study_topic_video_model.dart';
 import 'package:linkschool/modules/providers/explore/study_topic_learning_controller.dart';
 import 'package:linkschool/modules/services/cbt_subscription_service.dart';
+import 'package:linkschool/modules/services/explore/study_topic_learning_store.dart';
 
 // ---------------------------------------------------------------------------
 // Flat page descriptor — one entry per subsection across all sections
@@ -32,12 +34,22 @@ class StudyTopicContentScreen extends StatefulWidget {
   final Map<String, dynamic> response;
   final String topicTitle;
   final bool showEntryInterstitialOnOpen;
+  final String? subject;
+  final List<String>? topics;
+  final List<int>? topicIds;
+  final int? courseId;
+  final int? examTypeId;
 
   const StudyTopicContentScreen({
     super.key,
     required this.response,
     required this.topicTitle,
     this.showEntryInterstitialOnOpen = true,
+    this.subject,
+    this.topics,
+    this.topicIds,
+    this.courseId,
+    this.examTypeId,
   });
 
   @override
@@ -49,6 +61,8 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     with WidgetsBindingObserver {
   late final StudyTopicLearningController _controller;
   final CbtSubscriptionService _subscriptionService = CbtSubscriptionService();
+  final StudyTopicCompletionStore _completionStore =
+      StudyTopicCompletionStore();
   PageController? _pageController;
   List<_FlatPageEntry> _flatPages = [];
   bool _allowRoutePop = false;
@@ -77,6 +91,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
 
     _buildFlatPages();
     _pageController = PageController(initialPage: _currentFlatIndex);
+    await _persistTopicCompletion(flatIndex: _currentFlatIndex);
     setState(() {});
   }
 
@@ -175,6 +190,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
         subsectionIndex: 0,
       );
     }
+    await _persistTopicCompletion(flatIndex: flatIndex);
   }
 
   Future<void> _showEntryInterstitial() async {
@@ -189,7 +205,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     if (_controller.showingCompletionPage) {
       if (_controller.finalQuizCompleted ||
           _controller.bundle.finalQuiz.isEmpty) {
-        await _retakeTopic();
+        await _openPractice();
       } else {
         await _openFinalQuiz();
       }
@@ -298,14 +314,79 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
 
     if (result == null || !mounted) return;
     await _controller.markFinalQuizCompleted(result);
+    await _persistTopicCompletion(flatIndex: _flatPages.length);
+    if (!mounted) return;
+    await _goToFlatPage(_flatPages.length);
     if (!mounted) return;
     await StudyAdManager.instance.showInterstitialIfEligible(context: context);
+    if (!mounted) return;
+    await _goToFlatPage(_flatPages.length);
   }
 
-  Future<void> _retakeTopic() async {
-    await _controller.clearProgress();
-    if (!mounted) return;
-    await _goToFlatPage(0);
+  bool get _hasPracticeConfig =>
+      widget.subject != null &&
+      widget.topics != null &&
+      widget.topicIds != null &&
+      widget.courseId != null &&
+      widget.examTypeId != null;
+
+  Future<void> _openPractice() async {
+    if (!_hasPracticeConfig) return;
+
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => CBTStudyScreen(
+          subject: widget.subject!,
+          topics: widget.topics!,
+          topicIds: widget.topicIds!,
+          courseId: widget.courseId!,
+          examTypeId: widget.examTypeId!,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _persistTopicCompletion({int? flatIndex}) async {
+    if (!_controller.initialized || _controller.loading) return;
+
+    final bundle = _controller.bundle;
+    final topicId = bundle.topicId ??
+        (widget.topicIds != null && widget.topicIds!.length == 1
+            ? widget.topicIds!.first
+            : null);
+    final topicName = bundle.topicName.isNotEmpty
+        ? bundle.topicName
+        : (widget.topics != null && widget.topics!.isNotEmpty
+            ? widget.topics!.first
+            : widget.topicTitle);
+
+    await _completionStore.saveCompletion(
+      topicId: topicId,
+      topicName: topicName,
+      completionPercent: _topicCompletionPercent(flatIndex: flatIndex),
+    );
+  }
+
+  double _topicCompletionPercent({int? flatIndex}) {
+    if (_controller.finalQuizCompleted) return 100;
+
+    final bundle = _controller.bundle;
+    if (bundle.finalQuiz.isEmpty && _controller.showingCompletionPage) {
+      return 100;
+    }
+
+    final totalContentPages = _flatPages.length;
+    if (totalContentPages == 0) return 0;
+
+    final index = (flatIndex ?? _currentFlatIndex).clamp(0, totalContentPages);
+    final viewedPages = _controller.showingCompletionPage
+        ? totalContentPages
+        : (index + 1).clamp(0, totalContentPages);
+    final contentWeight = bundle.finalQuiz.isEmpty ? 100.0 : 90.0;
+
+    return (viewedPages / totalContentPages * contentWeight)
+        .clamp(0, 100)
+        .toDouble();
   }
 
   Future<void> _showSectionCompletionInterstitial() async {
@@ -496,9 +577,6 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
   Widget _buildProgressHeader({
     required int sectionIndex,
     required int sectionCount,
-    required String categoryName,
-    required String sectionTitle,
-    required String subsectionTitle,
     required double progress,
     required int subsectionIndex,
     required int totalSubsections,
@@ -546,69 +624,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              // Category badge
-              if (categoryName.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEEF3FF),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: const Color(0xFFB9CCEB)),
-                    ),
-                    child: Text(
-                      categoryName.toUpperCase(),
-                      style: AppTextStyles.normal700(
-                        fontSize: 10,
-                        color: AppColors.eLearningBtnColor1,
-                      ).copyWith(letterSpacing: 1.0),
-                    ),
-                  ),
-                ),
-              // Section title — large and bold, primary context anchor
-              if (sectionTitle.isNotEmpty)
-                Text(
-                  sectionTitle,
-                  style: AppTextStyles.normal700(
-                    fontSize: 22,
-                    color: AppColors.textLight,
-                  ).copyWith(
-                    fontWeight: FontWeight.w800,
-                    height: 1.25,
-                  ),
-                ),
-              // Subsection title — supporting context
-              if (subsectionTitle.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color:
-                            AppColors.eLearningBtnColor1.withValues(alpha: 0.6),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        subsectionTitle,
-                        style: AppTextStyles.normal500(
-                          fontSize: 14,
-                          color: AppColors.text7Light,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
             ],
           ),
         ),
@@ -621,7 +637,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     if (_controller.showingCompletionPage) {
       if (_controller.bundle.finalQuiz.isEmpty ||
           _controller.finalQuizCompleted) {
-        return 'Retake Topic';
+        return 'Practice';
       }
       return 'Take Final Quiz';
     }
@@ -710,13 +726,8 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
 
       final currentSection = _controller.currentSection;
       final sectionIdx = _controller.currentSectionIndex;
-      final sectionTitle = currentSection?.title ?? '';
       final subIdx = _controller.currentSubsectionIndex;
       final subsections = currentSection?.subsections ?? [];
-      final subsectionTitle =
-          (subsections.isNotEmpty && subIdx < subsections.length)
-              ? subsections[subIdx].title
-              : '';
 
       scaffold = Scaffold(
         appBar: _buildAppBar(hasVideo: hasLessonVideo && !isCompletionPage),
@@ -766,9 +777,6 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
                     _buildProgressHeader(
                       sectionIndex: sectionIdx,
                       sectionCount: sectionCount,
-                      categoryName: bundle.categoryName,
-                      sectionTitle: sectionTitle,
-                      subsectionTitle: subsectionTitle,
                       progress: progress,
                       subsectionIndex: subIdx,
                       totalSubsections: subsections.length,
@@ -852,7 +860,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
 
                         if (p.subsectionIndex < 0 ||
                             section.subsections.isEmpty) {
-                          return _EmptySectionPage(section: section);
+                          return _EmptySectionPage(sectionTitle: section.title);
                         }
 
                         final subsection =
@@ -860,6 +868,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
                         return _SubsectionPage(
                           key: PageStorageKey(
                               '${section.sectionKey}_${p.subsectionIndex}'),
+                          sectionTitle: section.title,
                           subsection: subsection,
                         );
                       },
@@ -932,9 +941,14 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
 // ---------------------------------------------------------------------------
 
 class _SubsectionPage extends StatefulWidget {
+  final String sectionTitle;
   final StudyTopicSubsection subsection;
 
-  const _SubsectionPage({super.key, required this.subsection});
+  const _SubsectionPage({
+    super.key,
+    required this.sectionTitle,
+    required this.subsection,
+  });
 
   @override
   State<_SubsectionPage> createState() => _SubsectionPageState();
@@ -951,7 +965,12 @@ class _SubsectionPageState extends State<_SubsectionPage>
 
     final sub = widget.subsection;
     var animIndex = 0;
-    final items = <Widget>[];
+    final items = <Widget>[
+      _LearningTitleHeader(
+        sectionTitle: widget.sectionTitle,
+        subsectionTitle: sub.title,
+      ),
+    ];
 
     for (final card in sub.cards) {
       items.add(_SectionEntrance(
@@ -967,7 +986,7 @@ class _SubsectionPageState extends State<_SubsectionPage>
       ));
     }
 
-    if (items.isEmpty) {
+    if (sub.cards.isEmpty && sub.media.isEmpty) {
       items.add(
         Center(
           child: Padding(
@@ -983,7 +1002,7 @@ class _SubsectionPageState extends State<_SubsectionPage>
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       physics:
           const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       children: items,
@@ -1008,41 +1027,101 @@ class _SubsectionPageState extends State<_SubsectionPage>
   }
 }
 
+class _LearningTitleHeader extends StatelessWidget {
+  final String sectionTitle;
+  final String subsectionTitle;
+
+  const _LearningTitleHeader({
+    required this.sectionTitle,
+    required this.subsectionTitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (sectionTitle.isEmpty && subsectionTitle.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (sectionTitle.isNotEmpty)
+            Text(
+              sectionTitle,
+              style: AppTextStyles.normal700(
+                fontSize: 22,
+                color: AppColors.textLight,
+              ).copyWith(
+                fontWeight: FontWeight.w800,
+                height: 1.25,
+              ),
+            ),
+          if (subsectionTitle.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: AppColors.eLearningBtnColor1.withValues(alpha: 0.65),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    subsectionTitle,
+                    style: AppTextStyles.normal700(
+                      fontSize: 18,
+                      color: AppColors.textLight,
+                    ).copyWith(
+                      fontWeight: FontWeight.w700,
+                      height: 1.32,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Empty section page (section with no subsections)
 // ---------------------------------------------------------------------------
 
 class _EmptySectionPage extends StatelessWidget {
-  final StudyTopicSection section;
-  const _EmptySectionPage({required this.section});
+  final String sectionTitle;
+  const _EmptySectionPage({required this.sectionTitle});
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.book_outlined, size: 48, color: Color(0xFF005EEA)),
-            const SizedBox(height: 16),
-            if (section.title.isNotEmpty)
-              Text(
-                section.title,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.normal700(
-                    fontSize: 20, color: AppColors.textLight),
-              ),
-            const SizedBox(height: 8),
-            Text(
-              'No content for this section.',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.normal500(
-                  fontSize: 15, color: AppColors.text7Light),
-            ),
-          ],
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      physics:
+          const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      children: [
+        _LearningTitleHeader(
+          sectionTitle: sectionTitle,
+          subsectionTitle: '',
         ),
-      ),
+        const SizedBox(height: 64),
+        const Icon(Icons.book_outlined, size: 48, color: Color(0xFF005EEA)),
+        const SizedBox(height: 16),
+        Text(
+          'No content for this section.',
+          textAlign: TextAlign.center,
+          style: AppTextStyles.normal500(
+              fontSize: 15, color: AppColors.text7Light),
+        ),
+      ],
     );
   }
 }
@@ -1929,6 +2008,7 @@ class StudyTopicQuizScreen extends StatefulWidget {
 class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
   int _currentIndex = 0;
   final Map<int, int> _answers = <int, int>{};
+  final Map<int, List<int>> _optionOrderByQuestion = <int, List<int>>{};
   bool _showSummary = false;
 
   StudyTopicQuizQuestion get _currentQuestion =>
@@ -1947,6 +2027,16 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
   void _selectAnswer(int answerIndex) {
     setState(() {
       _answers[_currentIndex] = answerIndex;
+    });
+  }
+
+  List<int> _optionOrderForQuestion(int questionIndex) {
+    return _optionOrderByQuestion.putIfAbsent(questionIndex, () {
+      final question = widget.questions[questionIndex];
+      final order =
+          List<int>.generate(question.options.length, (index) => index);
+      order.shuffle();
+      return order;
     });
   }
 
@@ -2064,6 +2154,8 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
                             _QuestionCard(
                               question: _currentQuestion,
                               selectedAnswer: _answers[_currentIndex],
+                              optionOrder:
+                                  _optionOrderForQuestion(_currentIndex),
                               questionIndex: _currentIndex,
                               totalQuestions: widget.questions.length,
                               onSelect: _selectAnswer,
@@ -2366,6 +2458,7 @@ class _StatColumn extends StatelessWidget {
 class _QuestionCard extends StatelessWidget {
   final StudyTopicQuizQuestion question;
   final int? selectedAnswer;
+  final List<int> optionOrder;
   final int questionIndex;
   final int totalQuestions;
   final ValueChanged<int> onSelect;
@@ -2373,6 +2466,7 @@ class _QuestionCard extends StatelessWidget {
   const _QuestionCard({
     required this.question,
     required this.selectedAnswer,
+    required this.optionOrder,
     required this.questionIndex,
     required this.totalQuestions,
     required this.onSelect,
@@ -2423,9 +2517,8 @@ class _QuestionCard extends StatelessWidget {
                     fontSize: 13, color: AppColors.text7Light),
               ),
               const SizedBox(height: 12),
-              ...question.options.asMap().entries.map((entry) {
-                final optionIndex = entry.key;
-                final option = entry.value;
+              ...optionOrder.map((optionIndex) {
+                final option = question.options[optionIndex];
                 final isSelected = selectedAnswer == optionIndex;
                 final showCorrect =
                     isAnswered && optionIndex == question.correctAnswerIndex;

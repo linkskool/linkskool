@@ -9,6 +9,7 @@ import 'package:linkschool/modules/model/explore/home/subject_model.dart';
 import 'package:linkschool/modules/model/explore/study/topic_model.dart';
 import 'package:linkschool/modules/providers/explore/subject_topic_provider.dart';
 import 'package:linkschool/modules/providers/explore/topic_content_provider.dart';
+import 'package:linkschool/modules/services/explore/study_topic_learning_store.dart';
 import 'package:linkschool/modules/services/study_history_service.dart';
 import 'package:linkschool/modules/widgets/network_dialog.dart';
 import 'package:provider/provider.dart';
@@ -31,6 +32,8 @@ class StudySubjectTopicsScreen extends StatefulWidget {
 class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
     with WidgetsBindingObserver {
   final StudyHistoryService _historyService = StudyHistoryService();
+  final StudyTopicCompletionStore _completionStore =
+      StudyTopicCompletionStore();
 
   int? _selectedTopicId;
   final Map<int, double> _topicCompletion = <int, double>{};
@@ -136,14 +139,21 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
 
     final history = await _subjectHistory();
     final completionByKey = _computeTopicCompletion(history);
+    final studyContentCompletion = await _completionStore.loadCompletions();
 
     final topicCompletion = <int, double>{};
     for (final category in categories) {
       for (final topic in category.topics) {
         final keyById = _topicKey(topicId: topic.topicId);
         final keyByName = _topicKey(topicName: topic.topicName);
-        topicCompletion[topic.topicId] =
+        final practiceCompletion =
             completionByKey[keyById] ?? completionByKey[keyByName] ?? 0;
+        final contentCompletion = studyContentCompletion[keyById] ??
+            studyContentCompletion[keyByName] ??
+            0;
+        topicCompletion[topic.topicId] = practiceCompletion > contentCompletion
+            ? practiceCompletion
+            : contentCompletion;
       }
     }
 
@@ -227,6 +237,7 @@ class _StudySubjectTopicsScreenState extends State<StudySubjectTopicsScreen>
       ),
     ).then((_) {
       _isNavigatingAway = false;
+      _recalculateCompletion();
     });
   }
 

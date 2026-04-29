@@ -76,7 +76,7 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen>
     _bannerAd?.dispose();
     _bannerAd = BannerAd(
       adUnitId: ids[_bannerAdUnitIndex],
-      size: AdSize.banner,
+      size: AdSize.mediumRectangle,
       request: const AdRequest(),
       listener: BannerAdListener(
         onAdLoaded: (ad) {
@@ -136,24 +136,23 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen>
     _videoController?.pause();
   }
 
-  Widget _buildBottomBannerAd() {
+  Widget _buildBannerAd() {
     final ad = _bannerAd;
     if (!_bannerAdLoaded || ad == null) {
       return const SizedBox.shrink();
     }
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        width: double.infinity,
-        color: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        alignment: Alignment.center,
-        child: SizedBox(
-          width: ad.size.width.toDouble(),
-          height: ad.size.height.toDouble(),
-          child: AdWidget(ad: ad),
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      alignment: Alignment.center,
+      child: SizedBox.fromSize(
+        size: Size(
+          ad.size.width.toDouble(),
+          ad.size.height.toDouble(),
         ),
+        child: AdWidget(ad: ad),
       ),
     );
   }
@@ -455,7 +454,6 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen>
 
     final scaffold = Scaffold(
       appBar: _buildAppBar(),
-      bottomNavigationBar: _buildBottomBannerAd(),
       body: Container(
         decoration: Constants.customStudyBoxDecoration(context),
         child: SafeArea(
@@ -494,6 +492,9 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen>
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: _buildDetails(),
                         ),
+                        const SizedBox(height: 12),
+                        _buildBannerAd(),
+                        const SizedBox(height: 16),
                       ],
                     ),
         ),

@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:linkschool/config/env_config.dart';
-import 'package:linkschool/modules/common/ads/cbt_scoped_ad_manager.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
@@ -204,12 +203,6 @@ class _StudyTopicActionsScreenState extends State<StudyTopicActionsScreen>
     }
 
     _isNavigatingAway = true;
-    await StudyAdManager.instance.showIfEligible(
-      context: context,
-      trigger: CbtScopedAdTrigger.topicStart,
-    );
-    if (!mounted) return;
-
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => CBTStudyScreen(
@@ -378,6 +371,11 @@ class _StudyTopicActionsScreenState extends State<StudyTopicActionsScreen>
                                 builder: (_) => StudyTopicContentScreen(
                                   response: response,
                                   topicTitle: widget.topicTitle,
+                                  subject: widget.subject,
+                                  topics: widget.topics,
+                                  topicIds: widget.topicIds,
+                                  courseId: widget.courseId,
+                                  examTypeId: widget.examTypeId,
                                 ),
                               ),
                             );
