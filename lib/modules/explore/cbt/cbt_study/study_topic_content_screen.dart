@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
@@ -15,6 +13,20 @@ import 'package:linkschool/modules/model/explore/study/study_topic_content_model
 import 'package:linkschool/modules/model/explore/study/study_topic_video_model.dart';
 import 'package:linkschool/modules/providers/explore/study_topic_learning_controller.dart';
 import 'package:linkschool/modules/services/cbt_subscription_service.dart';
+
+// ---------------------------------------------------------------------------
+// Flat page descriptor — one entry per subsection across all sections
+// ---------------------------------------------------------------------------
+
+class _FlatPageEntry {
+  final int sectionIndex;
+  final int subsectionIndex; // -1 when section has no subsections
+  const _FlatPageEntry(this.sectionIndex, this.subsectionIndex);
+}
+
+// ---------------------------------------------------------------------------
+// Main screen
+// ---------------------------------------------------------------------------
 
 class StudyTopicContentScreen extends StatefulWidget {
   final Map<String, dynamic> response;
@@ -38,6 +50,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
   late final StudyTopicLearningController _controller;
   final CbtSubscriptionService _subscriptionService = CbtSubscriptionService();
   PageController? _pageController;
+  List<_FlatPageEntry> _flatPages = [];
   bool _allowRoutePop = false;
   bool _isNavigatingAway = false;
   bool _isHandlingBackNavigation = false;
@@ -62,16 +75,52 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     await _controller.initialize();
     if (!mounted) return;
 
-    _pageController = PageController(
-      initialPage: _controller.currentSectionIndex,
-    );
+    _buildFlatPages();
+    _pageController = PageController(initialPage: _currentFlatIndex);
     setState(() {});
   }
 
-  void _handleControllerUpdate() {
-    if (mounted) {
-      setState(() {});
+  void _buildFlatPages() {
+    _flatPages = [];
+    if (!_controller.initialized) return;
+    final bundle = _controller.bundle;
+    for (int sIdx = 0; sIdx < bundle.sections.length; sIdx++) {
+      final section = bundle.sections[sIdx];
+      if (section.subsections.isEmpty) {
+        _flatPages.add(_FlatPageEntry(sIdx, -1));
+      } else {
+        for (int subIdx = 0; subIdx < section.subsections.length; subIdx++) {
+          _flatPages.add(_FlatPageEntry(sIdx, subIdx));
+        }
+      }
     }
+  }
+
+  int get _totalFlatPages => _flatPages.length + 1; // +1 for completion page
+
+  int get _currentFlatIndex {
+    if (!_controller.initialized || _controller.loading) return 0;
+    if (_controller.showingCompletionPage) return _flatPages.length;
+
+    final sIdx = _controller.currentSectionIndex;
+    final subIdx = _controller.currentSubsectionIndex;
+
+    for (int i = 0; i < _flatPages.length; i++) {
+      final p = _flatPages[i];
+      if (p.sectionIndex == sIdx &&
+          (p.subsectionIndex == subIdx || p.subsectionIndex == -1)) {
+        return i;
+      }
+    }
+    // Fallback: first page of current section
+    for (int i = 0; i < _flatPages.length; i++) {
+      if (_flatPages[i].sectionIndex == sIdx) return i;
+    }
+    return 0;
+  }
+
+  void _handleControllerUpdate() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -86,13 +135,10 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-
     final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? false;
 
     if (state == AppLifecycleState.paused) {
-      if (!_isNavigatingAway && isCurrentRoute) {
-        _shouldShowAdOnResume = true;
-      }
+      if (!_isNavigatingAway && isCurrentRoute) _shouldShowAdOnResume = true;
     } else if (state == AppLifecycleState.resumed) {
       if (_shouldShowAdOnResume) {
         _shouldShowAdOnResume = false;
@@ -102,25 +148,37 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     }
   }
 
-  Future<void> _goToPage(int index) async {
+  Future<void> _goToFlatPage(int flatIndex) async {
     if (_pageController == null) return;
-    final pageCount = _controller.totalPages;
-    if (pageCount <= 0) return;
+    final total = _totalFlatPages;
+    if (total <= 0) return;
 
-    final target = index.clamp(0, pageCount - 1);
+    final target = flatIndex.clamp(0, total - 1);
     await _pageController!.animateToPage(
       target,
       duration: const Duration(milliseconds: 360),
       curve: Curves.easeOutCubic,
     );
-    await _controller.goToSection(target);
+    await _syncControllerToFlatIndex(target);
+  }
+
+  Future<void> _syncControllerToFlatIndex(int flatIndex) async {
+    if (flatIndex < _flatPages.length) {
+      final p = _flatPages[flatIndex];
+      await _controller.goToSection(
+        p.sectionIndex,
+        subsectionIndex: p.subsectionIndex < 0 ? 0 : p.subsectionIndex,
+      );
+    } else {
+      await _controller.goToSection(
+        _controller.bundle.sections.length,
+        subsectionIndex: 0,
+      );
+    }
   }
 
   Future<void> _showEntryInterstitial() async {
-    if (_hasShownEntryInterstitial || _isNavigatingAway || !mounted) {
-      return;
-    }
-
+    if (_hasShownEntryInterstitial || _isNavigatingAway || !mounted) return;
     _hasShownEntryInterstitial = true;
     await StudyAdManager.instance.showInterstitialIfEligible(context: context);
   }
@@ -133,14 +191,34 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
       return;
     }
 
-    final section = _controller.currentSection;
-    if (section != null && _controller.shouldTriggerQuizForCurrentSection()) {
+    final flatIdx = _currentFlatIndex;
+    if (flatIdx >= _flatPages.length) return;
+
+    final entry = _flatPages[flatIdx];
+    final section = _controller.bundle.sections[entry.sectionIndex];
+
+    // Is there another subsection of the same section immediately after this?
+    final nextFlatIdx = flatIdx + 1;
+    final hasNextInSameSection = nextFlatIdx < _flatPages.length &&
+        _flatPages[nextFlatIdx].sectionIndex == entry.sectionIndex;
+
+    if (hasNextInSameSection) {
+      await _goToFlatPage(nextFlatIdx);
+      return;
+    }
+
+    // This is the last subsection of the section — check for pending quiz
+    final sectionQuizKey = _controller.quizKeyForSection(section);
+    final quizPending = section.quiz.isNotEmpty &&
+        !_controller.completedSectionQuizzes.contains(sectionQuizKey);
+
+    if (quizPending) {
       final result = await Navigator.push<StudyTopicQuizResult>(
         context,
         MaterialPageRoute(
           builder: (_) => StudyTopicQuizScreen(
             title: section.title.isNotEmpty ? section.title : widget.topicTitle,
-            quizKey: _controller.quizKeyForSection(section),
+            quizKey: sectionQuizKey,
             questions: section.quiz,
             isFinalQuiz: false,
           ),
@@ -150,38 +228,46 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
       if (result == null || !mounted) return;
       await _controller.markSectionQuizCompleted(
           section: section, result: result);
-
       await _showSectionCompletionInterstitial();
       if (!mounted) return;
     }
 
-    final nextIndex = math.min(
-      _controller.currentSectionIndex + 1,
-      _controller.totalPages - 1,
-    );
+    await _advanceToNextSection(fromSectionIndex: entry.sectionIndex);
+  }
 
-    final shouldContinue = await _maybePromptRewardGate();
-    if (!shouldContinue || !mounted) {
-      return;
+  Future<void> _advanceToNextSection({required int fromSectionIndex}) async {
+    final shouldContinue =
+        await _maybePromptRewardGate(completedSectionIndex: fromSectionIndex);
+    if (!shouldContinue || !mounted) return;
+
+    final nextSectionIndex = fromSectionIndex + 1;
+
+    if (nextSectionIndex >= _controller.bundle.sections.length) {
+      await _goToFlatPage(_flatPages.length);
+    } else {
+      final nextFlatIdx =
+          _flatPages.indexWhere((p) => p.sectionIndex == nextSectionIndex);
+      await _goToFlatPage(nextFlatIdx >= 0 ? nextFlatIdx : _flatPages.length);
     }
-
-    await _goToPage(nextIndex);
   }
 
   Future<void> _handlePrevious() async {
     if (!_controller.initialized || _controller.loading) return;
-    final previousIndex = math.max(_controller.currentSectionIndex - 1, 0);
-    await _goToPage(previousIndex);
+    final prevFlatIndex = _currentFlatIndex - 1;
+    if (prevFlatIndex >= 0) {
+      await _goToFlatPage(prevFlatIndex);
+    }
   }
 
   Future<void> _openLessonVideo() async {
     final video = _controller.bundle.lessonVideo;
     if (video == null) return;
-
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => StudyTopicVideoScreen(video: video),
+        builder: (_) => StudyTopicVideoScreen(
+          video: video,
+        ),
       ),
     );
   }
@@ -197,7 +283,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
       context,
       MaterialPageRoute(
         builder: (_) => StudyTopicQuizScreen(
-          title: 'Final Quiz',
+          title: widget.topicTitle,
           quizKey: _controller.finalQuizKey,
           questions: finalQuiz,
           isFinalQuiz: true,
@@ -217,10 +303,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
   }
 
   Future<bool> _showStudyRewardedPaywall() {
-    final currentContext = context;
-    return StudyAdManager.instance.showRewardedForPaywall(
-      context: currentContext,
-    );
+    return StudyAdManager.instance.showRewardedForPaywall(context: context);
   }
 
   Future<bool> _confirmEndStudySession() async {
@@ -229,25 +312,31 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
         _controller.showingCompletionPage) {
       return true;
     }
-
     if (!mounted) return false;
 
     final shouldEnd = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('End study session?'),
         content: const Text(
-          'Your progress will be saved. Do you want to continue studying or end this session now?',
+          'Your progress will be saved. Do you want to continue studying or end this session?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Continue'),
+            child: const Text('Keep studying'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('End'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.eLearningBtnColor1,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+            child: const Text('End session'),
           ),
         ],
       ),
@@ -256,17 +345,13 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     return shouldEnd ?? false;
   }
 
-  Future<bool> _maybePromptRewardGate() async {
-    final completedSections = _controller.currentSectionIndex + 1;
-    if (completedSections < 3 || completedSections % 3 != 0) {
-      return true;
-    }
+  Future<bool> _maybePromptRewardGate(
+      {required int completedSectionIndex}) async {
+    final completedSections = completedSectionIndex + 1;
+    if (completedSections < 3 || completedSections % 3 != 0) return true;
 
     final tier = await StudyAdManager.instance.getTier(context);
-    if (tier != CbtScopedAdTier.continueWithAds) {
-      return true;
-    }
-
+    if (tier != CbtScopedAdTier.continueWithAds) return true;
     if (!mounted) return true;
 
     final result = await showDialog<String>(
@@ -278,11 +363,9 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
             'Choose how to keep going after this section. You can pay, watch ads, or close the lesson now.',
         submitLabel: 'Close Lesson',
         onWatchAds: () async {
-          final rewarded = await StudyAdManager.instance.showRewardedForPaywall(
-            context: context,
-          );
+          final rewarded = await StudyAdManager.instance
+              .showRewardedForPaywall(context: context);
           if (!rewarded) return false;
-
           await _subscriptionService.setAdMode('continue_with_ads');
           return true;
         },
@@ -295,24 +378,15 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
               ),
             ),
           );
-
           if (!mounted) return false;
-
           if (planResult == 'continue_ads') {
             await _subscriptionService.setAdMode('continue_with_ads');
-            final rewarded = await _showStudyRewardedPaywall();
-            return rewarded;
+            return await _showStudyRewardedPaywall();
           }
-
-          if (planResult == true) {
-            return true;
-          }
-
+          if (planResult == true) return true;
           return false;
         },
-        onSubmitTest: () {
-          Navigator.of(dialogContext).pop('close');
-        },
+        onSubmitTest: () => Navigator.of(dialogContext).pop('close'),
       ),
     );
 
@@ -327,9 +401,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     if (!mounted) return;
     final shouldResetProgress =
         _controller.finalQuizCompleted || _controller.bundle.finalQuiz.isEmpty;
-    if (shouldResetProgress) {
-      await _controller.clearProgress();
-    }
+    if (shouldResetProgress) await _controller.clearProgress();
     if (!mounted) return;
     _isNavigatingAway = true;
     if (mounted) {
@@ -348,9 +420,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
 
   Future<void> _handleBackNavigation() async {
     if (_isHandlingBackNavigation || _isNavigatingAway) return;
-    if (StudyAdManager.instance.isPresentingFullscreenAd) {
-      return;
-    }
+    if (StudyAdManager.instance.isPresentingFullscreenAd) return;
 
     _isHandlingBackNavigation = true;
     _isNavigatingAway = true;
@@ -366,7 +436,6 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
         _allowRoutePop = true;
       });
     }
-
     try {
       await popThenShowInterstitial(
         popNavigation: () => Navigator.of(context).pop(),
@@ -380,7 +449,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     }
   }
 
-  AppBar _buildAppBar() {
+  AppBar _buildAppBar({bool hasVideo = false}) {
     return AppBar(
       backgroundColor: Colors.white,
       elevation: 0,
@@ -391,11 +460,180 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
       title: Text(
         widget.topicTitle,
         style: AppTextStyles.normal600(
-          fontSize: 18,
+          fontSize: 16,
           color: AppColors.primaryLight,
         ),
       ),
+      actions: [
+        if (hasVideo)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              icon: const Icon(
+                Icons.play_circle_outline_rounded,
+                color: Color(0xFF005EEA),
+                size: 26,
+              ),
+              onPressed: _openLessonVideo,
+              tooltip: 'Watch lesson video',
+            ),
+          ),
+      ],
     );
+  }
+
+  Widget _buildProgressHeader({
+    required int sectionIndex,
+    required int sectionCount,
+    required String categoryName,
+    required String sectionTitle,
+    required String subsectionTitle,
+    required double progress,
+    required int subsectionIndex,
+    required int totalSubsections,
+  }) {
+    final stepLabel = totalSubsections > 1
+        ? '  ·  Step ${subsectionIndex + 1} of $totalSubsections'
+        : '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Progress bar
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  minHeight: 5,
+                  value: progress.clamp(0.0, 1.0),
+                  backgroundColor: const Color(0xFFE6EEF9),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    Color(0xFF005EEA),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Section ${sectionIndex + 1} of $sectionCount$stepLabel',
+                    style: AppTextStyles.normal600(
+                      fontSize: 11,
+                      color: AppColors.text7Light,
+                    ),
+                  ),
+                  Text(
+                    '${(progress * 100).round()}%',
+                    style: AppTextStyles.normal700(
+                      fontSize: 11,
+                      color: AppColors.eLearningBtnColor1,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              // Category badge
+              if (categoryName.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEEF3FF),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0xFFB9CCEB)),
+                    ),
+                    child: Text(
+                      categoryName.toUpperCase(),
+                      style: AppTextStyles.normal700(
+                        fontSize: 10,
+                        color: AppColors.eLearningBtnColor1,
+                      ).copyWith(letterSpacing: 1.0),
+                    ),
+                  ),
+                ),
+              // Section title — large and bold, primary context anchor
+              if (sectionTitle.isNotEmpty)
+                Text(
+                  sectionTitle,
+                  style: AppTextStyles.normal700(
+                    fontSize: 22,
+                    color: AppColors.textLight,
+                  ).copyWith(
+                    fontWeight: FontWeight.w800,
+                    height: 1.25,
+                  ),
+                ),
+              // Subsection title — supporting context
+              if (subsectionTitle.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color:
+                            AppColors.eLearningBtnColor1.withValues(alpha: 0.6),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        subsectionTitle,
+                        style: AppTextStyles.normal500(
+                          fontSize: 14,
+                          color: AppColors.text7Light,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+        const Divider(height: 1, thickness: 1, color: Color(0xFFEDF1F9)),
+      ],
+    );
+  }
+
+  String _nextButtonLabel() {
+    if (_controller.showingCompletionPage) {
+      if (_controller.bundle.finalQuiz.isEmpty) return 'Finish';
+      return _controller.finalQuizCompleted ? 'Done' : 'Take Final Quiz';
+    }
+
+    final flatIdx = _currentFlatIndex;
+    if (flatIdx >= _flatPages.length) return 'Next';
+
+    final entry = _flatPages[flatIdx];
+    final section = _controller.bundle.sections[entry.sectionIndex];
+
+    final nextFlatIdx = flatIdx + 1;
+    final hasNextInSameSection = nextFlatIdx < _flatPages.length &&
+        _flatPages[nextFlatIdx].sectionIndex == entry.sectionIndex;
+
+    if (hasNextInSameSection) return 'Next';
+
+    // Last subsection of this section
+    final sectionQuizKey = _controller.quizKeyForSection(section);
+    final quizPending = section.quiz.isNotEmpty &&
+        !_controller.completedSectionQuizzes.contains(sectionQuizKey);
+
+    if (quizPending) return 'Take Section Quiz';
+
+    final isLastSection =
+        entry.sectionIndex >= _controller.bundle.sections.length - 1;
+    return isLastSection ? 'Finish' : 'Next Section';
   }
 
   @override
@@ -419,18 +657,14 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
                     'Could not load study content',
                     textAlign: TextAlign.center,
                     style: AppTextStyles.normal700(
-                      fontSize: 18,
-                      color: AppColors.textLight,
-                    ),
+                        fontSize: 18, color: AppColors.textLight),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     _controller.error!,
                     textAlign: TextAlign.center,
                     style: AppTextStyles.normal500(
-                      fontSize: 13,
-                      color: AppColors.text7Light,
-                    ),
+                        fontSize: 13, color: AppColors.text7Light),
                   ),
                 ],
               ),
@@ -451,116 +685,140 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
     } else {
       final bundle = _controller.bundle;
       final sectionCount = bundle.sections.length;
-      final currentIndex = _controller.currentSectionIndex;
+      final currentFlatIdx = _currentFlatIndex;
       final isCompletionPage = _controller.showingCompletionPage;
       final hasLessonVideo = bundle.lessonVideo != null;
-      final progress = sectionCount == 0
+
+      final totalContentFlat = _flatPages.length;
+      final progress = totalContentFlat == 0
           ? 1.0
-          : (currentIndex.clamp(0, sectionCount)) / sectionCount;
+          : (currentFlatIdx / totalContentFlat).clamp(0.0, 1.0);
+
+      final currentSection = _controller.currentSection;
+      final sectionIdx = _controller.currentSectionIndex;
+      final sectionTitle = currentSection?.title ?? '';
+      final subIdx = _controller.currentSubsectionIndex;
+      final subsections = currentSection?.subsections ?? [];
+      final subsectionTitle =
+          (subsections.isNotEmpty && subIdx < subsections.length)
+              ? subsections[subIdx].title
+              : '';
 
       scaffold = Scaffold(
-        appBar: _buildAppBar(),
+        appBar: _buildAppBar(hasVideo: hasLessonVideo && !isCompletionPage),
         body: Container(
           decoration: Constants.customStudyBoxDecoration(context),
           child: Stack(
             children: [
+              // Subtle background orbs
               Positioned.fill(
                 child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: _controller,
-                    builder: (context, _) {
-                      final t = DateTime.now().millisecondsSinceEpoch / 1000.0;
-                      final pulseA =
-                          1 + (math.sin(t * 2 * math.pi * 0.12) * 0.05);
-                      final pulseB =
-                          1 + (math.cos(t * 2 * math.pi * 0.1) * 0.06);
-                      return Stack(
-                        children: [
-                          Positioned(
-                            top: -50,
-                            right: -30,
-                            child: Transform.scale(
-                              scale: pulseA,
-                              child: Container(
-                                width: 180,
-                                height: 180,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF4EA5FF)
-                                      .withValues(alpha: 0.11),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        top: -50,
+                        right: -30,
+                        child: Container(
+                          width: 180,
+                          height: 180,
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFF4EA5FF).withValues(alpha: 0.08),
+                            shape: BoxShape.circle,
                           ),
-                          Positioned(
-                            bottom: -70,
-                            left: -45,
-                            child: Transform.scale(
-                              scale: pulseB,
-                              child: Container(
-                                width: 220,
-                                height: 220,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF2AC6A3)
-                                      .withValues(alpha: 0.09),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: -70,
+                        left: -45,
+                        child: Container(
+                          width: 220,
+                          height: 220,
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFF2AC6A3).withValues(alpha: 0.07),
+                            shape: BoxShape.circle,
                           ),
-                        ],
-                      );
-                    },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
               Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: LinearProgressIndicator(
-                            minHeight: 8,
-                            value: progress.clamp(0.0, 1.0),
-                            backgroundColor: const Color(0xFFE6EEF9),
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              Color(0xFF005EEA),
+                  // Compact progress + section/subsection header
+                  if (!isCompletionPage)
+                    _buildProgressHeader(
+                      sectionIndex: sectionIdx,
+                      sectionCount: sectionCount,
+                      categoryName: bundle.categoryName,
+                      sectionTitle: sectionTitle,
+                      subsectionTitle: subsectionTitle,
+                      progress: progress,
+                      subsectionIndex: subIdx,
+                      totalSubsections: subsections.length,
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: Column(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: const LinearProgressIndicator(
+                              minHeight: 5,
+                              value: 1.0,
+                              backgroundColor: Color(0xFFE6EEF9),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                  Color(0xFF005EEA)),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          isCompletionPage
-                              ? 'Completion'
-                              : 'Section ${currentIndex + 1} of ${sectionCount == 0 ? 1 : sectionCount}',
-                          style: AppTextStyles.normal600(
-                            fontSize: 13,
-                            color: AppColors.text7Light,
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'All sections complete',
+                              style: AppTextStyles.normal600(
+                                fontSize: 11,
+                                color: AppColors.text7Light,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 10),
+                        ],
+                      ),
                     ),
-                  ),
+                  // Paginated subsection view
                   Expanded(
                     child: PageView.builder(
                       controller: _pageController,
                       physics: const NeverScrollableScrollPhysics(),
-                      onPageChanged: (index) {
-                        _controller.goToSection(index);
+                      onPageChanged: (flatIndex) {
+                        if (flatIndex < _flatPages.length) {
+                          final p = _flatPages[flatIndex];
+                          _controller.goToSection(
+                            p.sectionIndex,
+                            subsectionIndex:
+                                p.subsectionIndex < 0 ? 0 : p.subsectionIndex,
+                          );
+                        } else {
+                          _controller.goToSection(
+                            _controller.bundle.sections.length,
+                            subsectionIndex: 0,
+                          );
+                        }
                       },
-                      itemCount: _controller.totalPages,
-                      itemBuilder: (context, index) {
-                        if (index >= sectionCount) {
+                      itemCount: _totalFlatPages,
+                      itemBuilder: (context, flatIndex) {
+                        if (flatIndex >= _flatPages.length) {
                           final finalQuizScore = _controller
                               .scoreForQuiz(_controller.finalQuizKey);
                           return _StudyCompletionPage(
                             topicTitle: bundle.topicName.isNotEmpty
                                 ? bundle.topicName
                                 : widget.topicTitle,
+                            sectionCount: sectionCount,
                             finalQuizCompleted: _controller.finalQuizCompleted,
                             finalQuizScore: finalQuizScore,
                             finalQuizTotal: bundle.finalQuiz.length,
@@ -575,41 +833,51 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
                           );
                         }
 
-                        final section = bundle.sections[index];
-                        return _StudyTopicSectionPage(
-                          section: section,
-                          sectionNumber: index + 1,
-                          totalSections: sectionCount,
-                          categoryName: bundle.categoryName,
-                          lessonVideo: bundle.lessonVideo,
-                          onVideoTap: hasLessonVideo ? _openLessonVideo : null,
+                        final p = _flatPages[flatIndex];
+                        final section = bundle.sections[p.sectionIndex];
+
+                        if (p.subsectionIndex < 0 ||
+                            section.subsections.isEmpty) {
+                          return _EmptySectionPage(section: section);
+                        }
+
+                        final subsection =
+                            section.subsections[p.subsectionIndex];
+                        return _SubsectionPage(
+                          key: PageStorageKey(
+                              '${section.sectionKey}_${p.subsectionIndex}'),
+                          subsection: subsection,
                         );
                       },
                     ),
                   ),
+                  // Navigation buttons
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                     child: Row(
                       children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed:
-                                currentIndex > 0 ? _handlePrevious : null,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.eLearningBtnColor1,
-                              side: const BorderSide(
-                                color: Color(0xFFB9CCEB),
+                        if (!isCompletionPage && currentFlatIdx > 0) ...[
+                          Expanded(
+                            flex: 2,
+                            child: OutlinedButton(
+                              onPressed: _handlePrevious,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.eLearningBtnColor1,
+                                side:
+                                    const BorderSide(color: Color(0xFFB9CCEB)),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
                               ),
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
+                              child: const Text('Previous'),
                             ),
-                            child: const Text('Previous'),
                           ),
-                        ),
-                        const SizedBox(width: 12),
+                          const SizedBox(width: 12),
+                        ],
                         Expanded(
+                          flex: 3,
                           child: ElevatedButton(
                             onPressed: _handleNext,
                             style: ElevatedButton.styleFrom(
@@ -620,18 +888,7 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
                                 borderRadius: BorderRadius.circular(16),
                               ),
                             ),
-                            child: Text(
-                              isCompletionPage
-                                  ? (bundle.finalQuiz.isEmpty
-                                      ? 'Finish'
-                                      : _controller.finalQuizCompleted
-                                          ? 'Review Final Quiz'
-                                          : 'Take Final Quiz')
-                                  : _controller
-                                          .shouldTriggerQuizForCurrentSection()
-                                      ? 'Take Quiz'
-                                      : 'Next',
-                            ),
+                            child: Text(_nextButtonLabel()),
                           ),
                         ),
                       ],
@@ -656,64 +913,20 @@ class _StudyTopicContentScreenState extends State<StudyTopicContentScreen>
   }
 }
 
-class _Badge extends StatelessWidget {
-  final String label;
-  final IconData icon;
+// ---------------------------------------------------------------------------
+// Single-subsection page — renders cards and media for ONE subsection
+// ---------------------------------------------------------------------------
 
-  const _Badge({
-    required this.label,
-    required this.icon,
-  });
+class _SubsectionPage extends StatefulWidget {
+  final StudyTopicSubsection subsection;
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEAF3FF),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0xFFD4E5FF)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: AppColors.eLearningBtnColor1),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: AppTextStyles.normal600(
-              fontSize: 11,
-              color: AppColors.eLearningBtnColor1,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StudyTopicSectionPage extends StatefulWidget {
-  final StudyTopicSection section;
-  final int sectionNumber;
-  final int totalSections;
-  final String categoryName;
-  final StudyTopicVideo? lessonVideo;
-  final VoidCallback? onVideoTap;
-
-  const _StudyTopicSectionPage({
-    required this.section,
-    required this.sectionNumber,
-    required this.totalSections,
-    required this.categoryName,
-    required this.lessonVideo,
-    required this.onVideoTap,
-  });
+  const _SubsectionPage({super.key, required this.subsection});
 
   @override
-  State<_StudyTopicSectionPage> createState() => _StudyTopicSectionPageState();
+  State<_SubsectionPage> createState() => _SubsectionPageState();
 }
 
-class _StudyTopicSectionPageState extends State<_StudyTopicSectionPage>
+class _SubsectionPageState extends State<_SubsectionPage>
     with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
@@ -721,36 +934,45 @@ class _StudyTopicSectionPageState extends State<_StudyTopicSectionPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return ListView(
-      key: PageStorageKey(widget.section.sectionKey),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      physics: const BouncingScrollPhysics(
-        parent: AlwaysScrollableScrollPhysics(),
-      ),
-      children: [
-        _StudySectionTitle(
-          section: widget.section,
-          sectionNumber: widget.sectionNumber,
-          totalSections: widget.totalSections,
-          categoryName: widget.categoryName,
-          lessonVideo: widget.lessonVideo,
-          onVideoTap: widget.onVideoTap,
+
+    final sub = widget.subsection;
+    var animIndex = 0;
+    final items = <Widget>[];
+
+    for (final card in sub.cards) {
+      items.add(_SectionEntrance(
+        index: animIndex++,
+        child: _renderCard(card),
+      ));
+    }
+
+    for (final asset in sub.media) {
+      items.add(_SectionEntrance(
+        index: animIndex++,
+        child: _MediaAssetCard(asset: asset),
+      ));
+    }
+
+    if (items.isEmpty) {
+      items.add(
+        Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text(
+              'No content available.',
+              style: AppTextStyles.normal500(
+                  fontSize: 15, color: AppColors.text7Light),
+            ),
+          ),
         ),
-        const SizedBox(height: 12),
-        ...widget.section.cards.asMap().entries.map((entry) {
-          return _SectionEntrance(
-            index: entry.key,
-            child: _renderCard(entry.value),
-          );
-        }),
-        if (widget.section.media.isNotEmpty) const SizedBox(height: 12),
-        ...widget.section.media.asMap().entries.map((entry) {
-          return _SectionEntrance(
-            index: widget.section.cards.length + entry.key,
-            child: _MediaAssetCard(asset: entry.value),
-          );
-        }),
-      ],
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      physics:
+          const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      children: items,
     );
   }
 
@@ -772,121 +994,68 @@ class _StudyTopicSectionPageState extends State<_StudyTopicSectionPage>
   }
 }
 
-class _StudySectionTitle extends StatelessWidget {
-  final StudyTopicSection section;
-  final int sectionNumber;
-  final int totalSections;
-  final String categoryName;
-  final StudyTopicVideo? lessonVideo;
-  final VoidCallback? onVideoTap;
+// ---------------------------------------------------------------------------
+// Empty section page (section with no subsections)
+// ---------------------------------------------------------------------------
 
-  const _StudySectionTitle({
-    required this.section,
-    required this.sectionNumber,
-    required this.totalSections,
-    required this.categoryName,
-    required this.lessonVideo,
-    required this.onVideoTap,
-  });
+class _EmptySectionPage extends StatelessWidget {
+  final StudyTopicSection section;
+  const _EmptySectionPage({required this.section});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.book_outlined, size: 48, color: Color(0xFF005EEA)),
+            const SizedBox(height: 16),
+            if (section.title.isNotEmpty)
               Text(
-                'Section $sectionNumber of $totalSections',
-                style: AppTextStyles.normal600(
-                  fontSize: 12,
-                  color: AppColors.eLearningBtnColor1,
-                ),
+                section.title,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.normal700(
+                    fontSize: 20, color: AppColors.textLight),
               ),
-              const Spacer(),
-              if (categoryName.isNotEmpty)
-                _Badge(label: categoryName, icon: Icons.local_offer_rounded),
-            ],
-          ),
-          const SizedBox(height: 6),
-          if (section.title.isNotEmpty)
+            const SizedBox(height: 8),
             Text(
-              section.title,
-              style: AppTextStyles.normal700(
-                fontSize: 18,
-                color: AppColors.textLight,
-              ),
-            ),
-          const SizedBox(height: 8),
-          Text(
-            'Swipe horizontally to move between sections, or use the buttons below.',
-            style: AppTextStyles.normal500(
-              fontSize: 13,
-              color: AppColors.text7Light,
-            ),
-          ),
-          if (lessonVideo != null && onVideoTap != null) ...[
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: onVideoTap,
-                icon: const Icon(Icons.play_circle_outline_rounded),
-                label: const Text('Open lesson video'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.eLearningBtnColor1,
-                  side: const BorderSide(color: Color(0xFFB9CCEB)),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ),
+              'No content for this section.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.normal500(
+                  fontSize: 15, color: AppColors.text7Light),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
+// ---------------------------------------------------------------------------
+// Animated entrance wrapper
+// ---------------------------------------------------------------------------
+
 class _SectionEntrance extends StatelessWidget {
   final int index;
   final Widget child;
 
-  const _SectionEntrance({
-    required this.index,
-    required this.child,
-  });
+  const _SectionEntrance({required this.index, required this.child});
 
   @override
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 280 + (index * 80)),
+      duration: Duration(milliseconds: 280 + (index * 60).clamp(0, 600)),
       curve: Curves.easeOutCubic,
-      builder: (context, value, child) {
-        return Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset(0, (1 - value) * 14),
-            child: child,
-          ),
-        );
-      },
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 14),
+          child: child,
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: child,
@@ -895,9 +1064,12 @@ class _SectionEntrance extends StatelessWidget {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Card widgets
+// ---------------------------------------------------------------------------
+
 class _TextCard extends StatelessWidget {
   final StudyTopicCardBlock card;
-
   const _TextCard({required this.card});
 
   @override
@@ -913,10 +1085,8 @@ class _TextCard extends StatelessWidget {
             Text(
               card.body,
               style: AppTextStyles.normal500(
-                fontSize: 15,
-                color: AppColors.textLight,
-                // ignore: deprecated_member_use
-              ).copyWith(height: 1.6),
+                      fontSize: 16, color: AppColors.textLight)
+                  .copyWith(height: 1.65),
             ),
           ],
         ],
@@ -927,7 +1097,6 @@ class _TextCard extends StatelessWidget {
 
 class _HighlightCard extends StatelessWidget {
   final StudyTopicCardBlock card;
-
   const _HighlightCard({required this.card});
 
   @override
@@ -937,10 +1106,7 @@ class _HighlightCard extends StatelessWidget {
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          Color(0xFFF3ECFF),
-          Color(0xFFFFFFFF),
-        ],
+        colors: [Color(0xFFF3ECFF), Color(0xFFFFFFFF)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -951,9 +1117,8 @@ class _HighlightCard extends StatelessWidget {
             Text(
               card.body,
               style: AppTextStyles.normal600(
-                fontSize: 15,
-                color: AppColors.textLight,
-              ).copyWith(height: 1.6),
+                      fontSize: 16, color: AppColors.textLight)
+                  .copyWith(height: 1.65),
             ),
           ],
         ],
@@ -964,7 +1129,6 @@ class _HighlightCard extends StatelessWidget {
 
 class _ListCard extends StatelessWidget {
   final StudyTopicCardBlock card;
-
   const _ListCard({required this.card});
 
   @override
@@ -980,17 +1144,14 @@ class _ListCard extends StatelessWidget {
           ...card.items.asMap().entries.map((entry) {
             return TweenAnimationBuilder<double>(
               tween: Tween(begin: 0, end: 1),
-              duration: Duration(milliseconds: 260 + (entry.key * 60)),
+              duration:
+                  Duration(milliseconds: 260 + (entry.key * 60).clamp(0, 400)),
               curve: Curves.easeOut,
-              builder: (context, value, child) {
-                return Opacity(
-                  opacity: value,
-                  child: Transform.translate(
-                    offset: Offset(0, (1 - value) * 10),
-                    child: child,
-                  ),
-                );
-              },
+              builder: (context, value, child) => Opacity(
+                opacity: value,
+                child: Transform.translate(
+                    offset: Offset(0, (1 - value) * 8), child: child),
+              ),
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: _BulletLine(text: entry.value),
@@ -1005,7 +1166,6 @@ class _ListCard extends StatelessWidget {
 
 class _PairsCard extends StatelessWidget {
   final StudyTopicCardBlock card;
-
   const _PairsCard({required this.card});
 
   @override
@@ -1033,17 +1193,14 @@ class _PairsCard extends StatelessWidget {
                     Text(
                       pair.term,
                       style: AppTextStyles.normal700(
-                        fontSize: 14,
-                        color: AppColors.textLight,
-                      ),
+                          fontSize: 15, color: AppColors.textLight),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       pair.description,
                       style: AppTextStyles.normal500(
-                        fontSize: 13,
-                        color: AppColors.text7Light,
-                      ).copyWith(height: 1.5),
+                              fontSize: 14, color: AppColors.text7Light)
+                          .copyWith(height: 1.6),
                     ),
                   ],
                 ),
@@ -1058,7 +1215,6 @@ class _PairsCard extends StatelessWidget {
 
 class _WorkedExampleCard extends StatelessWidget {
   final StudyTopicCardBlock card;
-
   const _WorkedExampleCard({required this.card});
 
   @override
@@ -1068,10 +1224,7 @@ class _WorkedExampleCard extends StatelessWidget {
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          Color(0xFFF4F8FF),
-          Color(0xFFFFFFFF),
-        ],
+        colors: [Color(0xFFF4F8FF), Color(0xFFFFFFFF)],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1082,9 +1235,8 @@ class _WorkedExampleCard extends StatelessWidget {
             Text(
               card.body,
               style: AppTextStyles.normal500(
-                fontSize: 15,
-                color: AppColors.textLight,
-              ).copyWith(height: 1.6),
+                      fontSize: 16, color: AppColors.textLight)
+                  .copyWith(height: 1.65),
             ),
           ],
           if (card.items.isNotEmpty) ...[
@@ -1106,10 +1258,9 @@ class _WorkedExampleCard extends StatelessWidget {
                       child: Text(
                         '${entry.key + 1}',
                         style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -1117,9 +1268,8 @@ class _WorkedExampleCard extends StatelessWidget {
                       child: Text(
                         entry.value,
                         style: AppTextStyles.normal500(
-                          fontSize: 14,
-                          color: AppColors.textLight,
-                        ).copyWith(height: 1.5),
+                                fontSize: 15, color: AppColors.textLight)
+                            .copyWith(height: 1.6),
                       ),
                     ),
                   ],
@@ -1135,7 +1285,6 @@ class _WorkedExampleCard extends StatelessWidget {
 
 class _MediaAssetCard extends StatelessWidget {
   final StudyTopicMediaAsset asset;
-
   const _MediaAssetCard({required this.asset});
 
   @override
@@ -1167,17 +1316,13 @@ class _MediaAssetCard extends StatelessWidget {
                             placeholder: (context, _) => Container(
                               color: const Color(0xFFEAF1FB),
                               child: const Center(
-                                child: CircularProgressIndicator(),
-                              ),
+                                  child: CircularProgressIndicator()),
                             ),
                             errorWidget: (context, _, __) => Container(
                               color: const Color(0xFFEAF1FB),
                               child: const Center(
-                                child: Icon(
-                                  Icons.play_circle_fill_rounded,
-                                  color: Color(0xFF005EEA),
-                                  size: 48,
-                                ),
+                                child: Icon(Icons.play_circle_fill_rounded,
+                                    color: Color(0xFF005EEA), size: 48),
                               ),
                             ),
                           )
@@ -1187,17 +1332,13 @@ class _MediaAssetCard extends StatelessWidget {
                             placeholder: (context, _) => Container(
                               color: const Color(0xFFEAF1FB),
                               child: const Center(
-                                child: CircularProgressIndicator(),
-                              ),
+                                  child: CircularProgressIndicator()),
                             ),
                             errorWidget: (context, _, __) => Container(
                               color: const Color(0xFFEAF1FB),
                               child: const Center(
-                                child: Icon(
-                                  Icons.broken_image_rounded,
-                                  color: Colors.grey,
-                                  size: 42,
-                                ),
+                                child: Icon(Icons.broken_image_rounded,
+                                    color: Colors.grey, size: 42),
                               ),
                             ),
                           ),
@@ -1210,11 +1351,8 @@ class _MediaAssetCard extends StatelessWidget {
                         color: Colors.black.withValues(alpha: 0.35),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        Icons.play_arrow_rounded,
-                        color: Colors.white,
-                        size: 40,
-                      ),
+                      child: const Icon(Icons.play_arrow_rounded,
+                          color: Colors.white, size: 40),
                     ),
                 ],
               ),
@@ -1253,12 +1391,13 @@ class _MediaAssetCard extends StatelessWidget {
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => StudyTopicVideoScreen(video: video),
+          builder: (_) => StudyTopicVideoScreen(
+            video: video,
+          ),
         ),
       );
       return;
     }
-
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -1269,14 +1408,14 @@ class _MediaAssetCard extends StatelessWidget {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Shared small widgets
+// ---------------------------------------------------------------------------
+
 class _MediaChip extends StatelessWidget {
   final String label;
   final IconData icon;
-
-  const _MediaChip({
-    required this.label,
-    required this.icon,
-  });
+  const _MediaChip({required this.label, required this.icon});
 
   @override
   Widget build(BuildContext context) {
@@ -1291,13 +1430,9 @@ class _MediaChip extends StatelessWidget {
         children: [
           Icon(icon, size: 15, color: AppColors.eLearningBtnColor1),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: AppTextStyles.normal600(
-              fontSize: 12,
-              color: AppColors.textLight,
-            ),
-          ),
+          Text(label,
+              style: AppTextStyles.normal600(
+                  fontSize: 12, color: AppColors.textLight)),
         ],
       ),
     );
@@ -1306,7 +1441,6 @@ class _MediaChip extends StatelessWidget {
 
 class _BulletLine extends StatelessWidget {
   final String text;
-
   const _BulletLine({required this.text});
 
   @override
@@ -1315,22 +1449,21 @@ class _BulletLine extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 9,
-          height: 9,
-          margin: const EdgeInsets.only(top: 7),
+          width: 7,
+          height: 7,
+          margin: const EdgeInsets.only(top: 9),
           decoration: const BoxDecoration(
-            color: Color(0xFF005EEA),
+            color: Color(0xFF0F9D7A),
             shape: BoxShape.circle,
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Expanded(
           child: Text(
             text,
             style: AppTextStyles.normal500(
-              fontSize: 14,
-              color: AppColors.textLight,
-            ).copyWith(height: 1.6),
+                    fontSize: 15, color: AppColors.textLight)
+                .copyWith(height: 1.65),
           ),
         ),
       ],
@@ -1341,33 +1474,27 @@ class _BulletLine extends StatelessWidget {
 class _CardTitle extends StatelessWidget {
   final String title;
   final IconData icon;
-
-  const _CardTitle({
-    required this.title,
-    required this.icon,
-  });
+  const _CardTitle({required this.title, required this.icon});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         Container(
-          width: 40,
-          height: 40,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
             color: const Color(0xFFF5F8FF),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: AppColors.eLearningBtnColor1, size: 24),
+          child: Icon(icon, color: AppColors.eLearningBtnColor1, size: 22),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             title,
             style: AppTextStyles.normal700(
-              fontSize: 16,
-              color: AppColors.textLight,
-            ),
+                fontSize: 16, color: AppColors.textLight),
           ),
         ),
       ],
@@ -1393,15 +1520,13 @@ class _BaseCard extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: gradient,
         color: gradient == null ? Colors.white : null,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: accent.withValues(alpha: 0.18),
-        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: accent.withValues(alpha: 0.15)),
         boxShadow: [
           BoxShadow(
-            color: accent.withValues(alpha: 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: accent.withValues(alpha: 0.07),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -1410,8 +1535,13 @@ class _BaseCard extends StatelessWidget {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Completion page
+// ---------------------------------------------------------------------------
+
 class _StudyCompletionPage extends StatelessWidget {
   final String topicTitle;
+  final int sectionCount;
   final bool finalQuizCompleted;
   final int? finalQuizScore;
   final int finalQuizTotal;
@@ -1421,6 +1551,7 @@ class _StudyCompletionPage extends StatelessWidget {
 
   const _StudyCompletionPage({
     required this.topicTitle,
+    required this.sectionCount,
     required this.finalQuizCompleted,
     required this.finalQuizScore,
     required this.finalQuizTotal,
@@ -1431,81 +1562,93 @@ class _StudyCompletionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scorePercent = (finalQuizScore != null && finalQuizTotal > 0)
+        ? ((finalQuizScore! / finalQuizTotal) * 100).round()
+        : null;
+    final perfColor = _colorForLabel(performanceLabel);
+
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(28),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF0E6BFF),
-                    Color(0xFF44B1FF),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.85, end: 1.0),
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.easeOutBack,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF0E6BFF), Color(0xFF44B1FF)],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0E6BFF).withValues(alpha: 0.22),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
                   ],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0E6BFF).withValues(alpha: 0.24),
-                    blurRadius: 24,
-                    offset: const Offset(0, 12),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0.9, end: 1.0),
-                    duration: const Duration(milliseconds: 700),
-                    curve: Curves.easeOutBack,
-                    builder: (context, value, child) {
-                      return Transform.scale(scale: value, child: child);
-                    },
-                    child: Container(
-                      width: 92,
-                      height: 92,
+                child: Column(
+                  children: [
+                    Container(
+                      width: 80,
+                      height: 80,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
+                        color: Colors.white.withValues(alpha: 0.2),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        Icons.emoji_events_rounded,
-                        color: Colors.white,
-                        size: 44,
+                      child: const Icon(Icons.emoji_events_rounded,
+                          color: Colors.white, size: 44),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Topic Complete!',
+                      style: AppTextStyles.normal700(
+                          fontSize: 24, color: Colors.white),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      topicTitle,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.normal500(
+                        fontSize: 14,
+                        color: Colors.white.withValues(alpha: 0.88),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Congratulations! You’ve completed this topic',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.normal700(
-                      fontSize: 22,
-                      color: Colors.white,
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$sectionCount ${sectionCount == 1 ? 'section' : 'sections'} studied',
+                        style: AppTextStyles.normal600(
+                          fontSize: 13,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    topicTitle,
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.normal500(
-                      fontSize: 14,
-                      color: Colors.white.withValues(alpha: 0.92),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 16),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(22),
@@ -1513,72 +1656,213 @@ class _StudyCompletionPage extends StatelessWidget {
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 16,
-                    offset: const Offset(0, 8),
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    finalQuizCompleted
-                        ? 'Final quiz completed'
-                        : 'Ready for the final quiz',
-                    style: AppTextStyles.normal700(
-                      fontSize: 16,
-                      color: AppColors.textLight,
+              child: finalQuizCompleted && finalQuizScore != null
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: perfColor.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(Icons.workspace_premium_rounded,
+                                  color: perfColor, size: 22),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Final Quiz',
+                                    style: AppTextStyles.normal700(
+                                        fontSize: 15,
+                                        color: AppColors.textLight),
+                                  ),
+                                  Text(
+                                    'Completed',
+                                    style: AppTextStyles.normal500(
+                                        fontSize: 12,
+                                        color: AppColors.text7Light),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: perfColor.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '$scorePercent%',
+                                style: AppTextStyles.normal700(
+                                    fontSize: 15, color: perfColor),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEEF3FB),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: (finalQuizScore! / finalQuizTotal)
+                                .clamp(0.0, 1.0),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: perfColor,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '$finalQuizScore / $finalQuizTotal correct',
+                              style: AppTextStyles.normal500(
+                                  fontSize: 12, color: AppColors.text7Light),
+                            ),
+                            Text(
+                              performanceLabel,
+                              style: AppTextStyles.normal700(
+                                  fontSize: 12, color: perfColor),
+                            ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0F4FF),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.quiz_rounded,
+                              color: Color(0xFF005EEA), size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Final Assessment',
+                                style: AppTextStyles.normal700(
+                                    fontSize: 15, color: AppColors.textLight),
+                              ),
+                              Text(
+                                finalQuizTotal == 0
+                                    ? 'No quiz for this topic'
+                                    : '$finalQuizTotal question${finalQuizTotal == 1 ? '' : 's'} • Test your mastery',
+                                style: AppTextStyles.normal500(
+                                    fontSize: 12, color: AppColors.text7Light),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    finalQuizCompleted && finalQuizScore != null
-                        ? '$finalQuizScore / $finalQuizTotal correct • $performanceLabel'
-                        : 'Take the final quiz to confirm mastery of the topic.',
-                    style: AppTextStyles.normal500(
-                      fontSize: 13,
-                      color: AppColors.text7Light,
-                    ),
-                  ),
-                ],
-              ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
+            if (!finalQuizCompleted && finalQuizTotal > 0)
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: onTakeFinalQuiz,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.eLearningBtnColor1,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.quiz_outlined, size: 20),
+                      SizedBox(width: 8),
+                      Text('Take Final Quiz',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              ),
+            if (!finalQuizCompleted && finalQuizTotal > 0)
+              const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton(
-                onPressed: (finalQuizCompleted || finalQuizTotal == 0)
-                    ? onClose
-                    : onTakeFinalQuiz,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.eLearningBtnColor1,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: Text(
-                  (finalQuizCompleted || finalQuizTotal == 0)
-                      ? 'Close Topic'
-                      : 'Take Final Quiz',
-                ),
-              ),
+              child: finalQuizCompleted || finalQuizTotal == 0
+                  ? ElevatedButton(
+                      onPressed: onClose,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.eLearningBtnColor1,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: const Text('Close Topic',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w600)),
+                    )
+                  : TextButton(
+                      onPressed: onClose,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.text7Light,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      child: const Text('Close for now'),
+                    ),
             ),
           ],
         ),
       ),
     );
   }
+
+  static Color _colorForLabel(String label) {
+    switch (label) {
+      case 'Excellent':
+        return const Color(0xFF1A7F3B);
+      case 'Good':
+        return const Color(0xFF005EEA);
+      case 'Keep going':
+        return const Color(0xFFE07B00);
+      default:
+        return const Color(0xFFE53935);
+    }
+  }
 }
+
+// ---------------------------------------------------------------------------
+// Image viewer
+// ---------------------------------------------------------------------------
 
 class _StudyImageViewerScreen extends StatelessWidget {
   final String url;
   final String title;
-
-  const _StudyImageViewerScreen({
-    required this.url,
-    required this.title,
-  });
+  const _StudyImageViewerScreen({required this.url, required this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -1596,16 +1880,19 @@ class _StudyImageViewerScreen extends StatelessWidget {
             fit: BoxFit.contain,
             placeholder: (context, _) => const CircularProgressIndicator(),
             errorWidget: (context, _, __) => const Icon(
-              Icons.broken_image_rounded,
-              color: Colors.white,
-              size: 48,
-            ),
+                Icons.broken_image_rounded,
+                color: Colors.white,
+                size: 48),
           ),
         ),
       ),
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Quiz screen
+// ---------------------------------------------------------------------------
 
 class StudyTopicQuizScreen extends StatefulWidget {
   final String title;
@@ -1629,7 +1916,6 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
   int _currentIndex = 0;
   final Map<int, int> _answers = <int, int>{};
   bool _showSummary = false;
-  bool _presentingResultSheet = false;
 
   StudyTopicQuizQuestion get _currentQuestion =>
       widget.questions[_currentIndex];
@@ -1637,8 +1923,7 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
   int get _correctCount {
     var correct = 0;
     for (final entry in _answers.entries) {
-      final question = widget.questions[entry.key];
-      if (entry.value == question.correctAnswerIndex) {
+      if (entry.value == widget.questions[entry.key].correctAnswerIndex) {
         correct++;
       }
     }
@@ -1661,56 +1946,9 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
       return;
     }
 
-    if (!widget.isFinalQuiz) {
-      await _presentSectionQuizResultSheet();
-      return;
-    }
-
     setState(() {
       _showSummary = true;
     });
-  }
-
-  Future<void> _presentSectionQuizResultSheet() async {
-    if (_presentingResultSheet) return;
-    _presentingResultSheet = true;
-
-    final result = StudyTopicQuizResult(
-      quizKey: widget.quizKey,
-      isFinalQuiz: false,
-      correctCount: _correctCount,
-      totalQuestions: widget.questions.length,
-      answers: Map<int, int>.from(_answers),
-    );
-
-    final sheetResult = await showModalBottomSheet<StudyTopicQuizResult>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      isDismissible: false,
-      enableDrag: false,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Material(
-            color: Colors.transparent,
-            child: _QuizSummarySheet(
-              title: 'Quiz Complete',
-              correctCount: result.correctCount,
-              totalQuestions: result.totalQuestions,
-              performanceLabel: _performanceLabel(),
-              buttonLabel: 'Close',
-              onClose: () => Navigator.of(sheetContext).pop(result),
-            ),
-          ),
-        );
-      },
-    );
-
-    _presentingResultSheet = false;
-    if (!mounted || sheetResult == null) return;
-    Navigator.of(context).pop(sheetResult);
   }
 
   void _finishQuiz() {
@@ -1737,28 +1975,26 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isLastQuestion = _currentIndex == widget.questions.length - 1;
-
     return Scaffold(
       appBar: Constants.customAppBar(
         context: context,
-        showBackButton: true,
-        title: widget.title,
+        showBackButton: !_showSummary,
+        title: _showSummary
+            ? (widget.isFinalQuiz ? 'Final Quiz' : '${widget.title} Quiz')
+            : widget.title,
         showBackgroundIllustration: false,
       ),
       body: Container(
         decoration: Constants.customStudyBoxDecoration(context),
         child: SafeArea(
           top: false,
-          child: widget.isFinalQuiz && _showSummary
-              ? _QuizSummaryView(
-                  title: widget.isFinalQuiz
-                      ? 'Final Quiz Complete'
-                      : 'Quiz Complete',
+          child: _showSummary
+              ? _QuizResultPage(
+                  isFinalQuiz: widget.isFinalQuiz,
+                  sectionTitle: widget.title,
                   correctCount: _correctCount,
                   totalQuestions: widget.questions.length,
                   performanceLabel: _performanceLabel(),
-                  buttonLabel: 'Continue',
                   onContinue: _finishQuiz,
                 )
               : Column(
@@ -1772,34 +2008,31 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
                           ClipRRect(
                             borderRadius: BorderRadius.circular(999),
                             child: LinearProgressIndicator(
-                              minHeight: 8,
+                              minHeight: 6,
                               value: widget.questions.isEmpty
                                   ? 0
                                   : (_currentIndex + 1) /
                                       widget.questions.length,
                               backgroundColor: const Color(0xFFE6EEF9),
                               valueColor: const AlwaysStoppedAnimation<Color>(
-                                Color(0xFF005EEA),
-                              ),
+                                  Color(0xFF005EEA)),
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           Text(
                             'Question ${_currentIndex + 1} of ${widget.questions.length}',
                             style: AppTextStyles.normal600(
-                              fontSize: 13,
-                              color: AppColors.text7Light,
-                            ),
+                                fontSize: 12, color: AppColors.text7Light),
                           ),
                         ],
                       ),
                     ),
                     Expanded(
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 280),
+                        duration: const Duration(milliseconds: 250),
                         transitionBuilder: (child, animation) {
                           final offset = Tween<Offset>(
-                            begin: const Offset(0.08, 0),
+                            begin: const Offset(0.06, 0),
                             end: Offset.zero,
                           ).animate(animation);
                           return FadeTransition(
@@ -1812,8 +2045,7 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
                           key: ValueKey(_currentIndex),
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                           physics: const BouncingScrollPhysics(
-                            parent: AlwaysScrollableScrollPhysics(),
-                          ),
+                              parent: AlwaysScrollableScrollPhysics()),
                           children: [
                             _QuestionCard(
                               question: _currentQuestion,
@@ -1830,31 +2062,30 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       child: Row(
                         children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: _currentIndex > 0
-                                  ? () {
-                                      setState(() {
-                                        _currentIndex -= 1;
-                                      });
-                                    }
-                                  : null,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.eLearningBtnColor1,
-                                side: const BorderSide(
-                                  color: Color(0xFFB9CCEB),
+                          if (_currentIndex > 0) ...[
+                            Expanded(
+                              flex: 2,
+                              child: OutlinedButton(
+                                onPressed: () => setState(() {
+                                  _currentIndex -= 1;
+                                }),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: AppColors.eLearningBtnColor1,
+                                  side: const BorderSide(
+                                      color: Color(0xFFB9CCEB)),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
                                 ),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
+                                child: const Text('Back'),
                               ),
-                              child: const Text('Previous'),
                             ),
-                          ),
-                          const SizedBox(width: 12),
+                            const SizedBox(width: 12),
+                          ],
                           Expanded(
+                            flex: 3,
                             child: ElevatedButton(
                               onPressed: _answers.containsKey(_currentIndex)
                                   ? _handleNext
@@ -1868,7 +2099,11 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                               ),
-                              child: Text(isLastQuestion ? 'Finish' : 'Next'),
+                              child: Text(
+                                _currentIndex == widget.questions.length - 1
+                                    ? 'See Results'
+                                    : 'Next',
+                              ),
                             ),
                           ),
                         ],
@@ -1881,6 +2116,238 @@ class _StudyTopicQuizScreenState extends State<StudyTopicQuizScreen> {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Quiz result page
+// ---------------------------------------------------------------------------
+
+class _QuizResultPage extends StatelessWidget {
+  final bool isFinalQuiz;
+  final String sectionTitle;
+  final int correctCount;
+  final int totalQuestions;
+  final String performanceLabel;
+  final VoidCallback onContinue;
+
+  const _QuizResultPage({
+    required this.isFinalQuiz,
+    required this.sectionTitle,
+    required this.correctCount,
+    required this.totalQuestions,
+    required this.performanceLabel,
+    required this.onContinue,
+  });
+
+  static Color _colorForLabel(String label) {
+    switch (label) {
+      case 'Excellent':
+        return const Color(0xFF1A7F3B);
+      case 'Good':
+        return const Color(0xFF005EEA);
+      case 'Keep going':
+        return const Color(0xFFE07B00);
+      default:
+        return const Color(0xFFE53935);
+    }
+  }
+
+  static String _emojiForLabel(String label) {
+    switch (label) {
+      case 'Excellent':
+        return '🏆';
+      case 'Good':
+        return '👍';
+      case 'Keep going':
+        return '💪';
+      default:
+        return '📖';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final percentage = totalQuestions > 0 ? correctCount / totalQuestions : 0.0;
+    final pct = (percentage * 100).round();
+    final color = _colorForLabel(performanceLabel);
+    final emoji = _emojiForLabel(performanceLabel);
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.0, end: 1.0),
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeOutBack,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    width: 150,
+                    height: 150,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0.0, end: percentage),
+                      duration: const Duration(milliseconds: 900),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, value, _) => CircularProgressIndicator(
+                        value: value,
+                        strokeWidth: 11,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: const Color(0xFFE8EFF9),
+                        valueColor: AlwaysStoppedAnimation<Color>(color),
+                      ),
+                    ),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(emoji, style: const TextStyle(fontSize: 28)),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$pct%',
+                        style: AppTextStyles.normal700(
+                          fontSize: 26,
+                          color: AppColors.textLight,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: color.withValues(alpha: 0.25)),
+              ),
+              child: Text(
+                performanceLabel,
+                style: AppTextStyles.normal700(fontSize: 14, color: color),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isFinalQuiz ? 'Final Quiz Complete!' : 'Section Quiz Complete',
+              style: AppTextStyles.normal700(
+                  fontSize: 22, color: AppColors.textLight),
+              textAlign: TextAlign.center,
+            ),
+            if (sectionTitle.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                sectionTitle,
+                style: AppTextStyles.normal500(
+                    fontSize: 13, color: AppColors.text7Light),
+                textAlign: TextAlign.center,
+              ),
+            ],
+            const SizedBox(height: 24),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _StatColumn(
+                    label: 'Correct',
+                    value: '$correctCount',
+                    color: const Color(0xFF1A7F3B),
+                  ),
+                  Container(
+                      width: 1, height: 36, color: const Color(0xFFE6EEF9)),
+                  _StatColumn(
+                    label: 'Total',
+                    value: '$totalQuestions',
+                    color: AppColors.textLight,
+                  ),
+                  Container(
+                      width: 1, height: 36, color: const Color(0xFFE6EEF9)),
+                  _StatColumn(
+                    label: 'Wrong',
+                    value: '${totalQuestions - correctCount}',
+                    color: const Color(0xFFE53935),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: onContinue,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.eLearningBtnColor1,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                ),
+                child: Text(
+                  isFinalQuiz ? 'Done' : 'Continue Studying',
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatColumn extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _StatColumn({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: AppTextStyles.normal700(fontSize: 24, color: color),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: AppTextStyles.normal500(
+              fontSize: 12, color: AppColors.text7Light),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Question card
+// ---------------------------------------------------------------------------
 
 class _QuestionCard extends StatelessWidget {
   final StudyTopicQuizQuestion question;
@@ -1915,11 +2382,9 @@ class _QuestionCard extends StatelessWidget {
                   _BloomChip(level: question.bloomLevel),
                   const Spacer(),
                   Text(
-                    'Question ${questionIndex + 1} of $totalQuestions',
+                    '${questionIndex + 1} / $totalQuestions',
                     style: AppTextStyles.normal600(
-                      fontSize: 12,
-                      color: AppColors.text7Light,
-                    ),
+                        fontSize: 12, color: AppColors.text7Light),
                   ),
                 ],
               ),
@@ -1927,9 +2392,7 @@ class _QuestionCard extends StatelessWidget {
               Text(
                 question.questionText,
                 style: AppTextStyles.normal700(
-                  fontSize: 18,
-                  color: AppColors.textLight,
-                ),
+                    fontSize: 17, color: AppColors.textLight),
               ),
             ],
           ),
@@ -1942,10 +2405,8 @@ class _QuestionCard extends StatelessWidget {
             children: [
               Text(
                 'Choose one answer',
-                style: AppTextStyles.normal700(
-                  fontSize: 15,
-                  color: AppColors.textLight,
-                ),
+                style: AppTextStyles.normal600(
+                    fontSize: 13, color: AppColors.text7Light),
               ),
               const SizedBox(height: 12),
               ...question.options.asMap().entries.map((entry) {
@@ -1975,9 +2436,7 @@ class _QuestionCard extends StatelessWidget {
         if (isAnswered) ...[
           const SizedBox(height: 12),
           _ExplanationCard(
-            isCorrect: isCorrect,
-            explanation: question.explanation,
-          ),
+              isCorrect: isCorrect, explanation: question.explanation),
         ],
       ],
     );
@@ -1988,10 +2447,7 @@ class _ExplanationCard extends StatelessWidget {
   final bool isCorrect;
   final String explanation;
 
-  const _ExplanationCard({
-    required this.isCorrect,
-    required this.explanation,
-  });
+  const _ExplanationCard({required this.isCorrect, required this.explanation});
 
   @override
   Widget build(BuildContext context) {
@@ -2001,18 +2457,18 @@ class _ExplanationCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               color:
                   isCorrect ? const Color(0xFFEAF8F0) : const Color(0xFFFFEEF0),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               isCorrect ? Icons.check_circle_rounded : Icons.info_rounded,
               color:
                   isCorrect ? const Color(0xFF1A7F3B) : const Color(0xFFC62828),
-              size: 24,
+              size: 22,
             ),
           ),
           const SizedBox(width: 12),
@@ -2021,19 +2477,16 @@ class _ExplanationCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isCorrect ? 'Correct answer' : 'Review the explanation',
+                  isCorrect ? 'Correct!' : 'Explanation',
                   style: AppTextStyles.normal700(
-                    fontSize: 15,
-                    color: AppColors.textLight,
-                  ),
+                      fontSize: 14, color: AppColors.textLight),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   explanation,
                   style: AppTextStyles.normal500(
-                    fontSize: 13,
-                    color: AppColors.text7Light,
-                  ).copyWith(height: 1.5),
+                          fontSize: 13, color: AppColors.text7Light)
+                      .copyWith(height: 1.5),
                 ),
               ],
             ),
@@ -2084,22 +2537,22 @@ class _OptionCard extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: borderColor),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 22, color: iconColor),
+              Icon(icon, size: 20, color: iconColor),
               const SizedBox(width: 10),
-            ] else
+            ] else ...[
               Container(
                 width: 20,
                 height: 20,
@@ -2113,14 +2566,14 @@ class _OptionCard extends StatelessWidget {
                   ),
                 ),
               ),
-            const SizedBox(width: 10),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: Text(
                 text,
-                style: AppTextStyles.normal600(
-                  fontSize: 14,
-                  color: AppColors.textLight,
-                ).copyWith(height: 1.5),
+                style: AppTextStyles.normal500(
+                        fontSize: 14, color: AppColors.textLight)
+                    .copyWith(height: 1.5),
               ),
             ),
           ],
@@ -2132,177 +2585,21 @@ class _OptionCard extends StatelessWidget {
 
 class _BloomChip extends StatelessWidget {
   final String level;
-
   const _BloomChip({required this.level});
 
   @override
   Widget build(BuildContext context) {
     final label = level.isNotEmpty ? level : 'quiz';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F8FF),
+        color: const Color(0xFFF0F4FF),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label.toUpperCase(),
         style: AppTextStyles.normal700(
-          fontSize: 11,
-          color: AppColors.eLearningBtnColor1,
-        ),
-      ),
-    );
-  }
-}
-
-class _QuizSummaryView extends StatelessWidget {
-  final String title;
-  final int correctCount;
-  final int totalQuestions;
-  final String performanceLabel;
-  final String buttonLabel;
-  final VoidCallback onContinue;
-
-  const _QuizSummaryView({
-    required this.title,
-    required this.correctCount,
-    required this.totalQuestions,
-    required this.performanceLabel,
-    required this.buttonLabel,
-    required this.onContinue,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final percentage = totalQuestions == 0
-        ? 0
-        : ((correctCount / totalQuestions) * 100).round();
-
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(28),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF0E6BFF),
-                    Color(0xFF44B1FF),
-                  ],
-                ),
-              ),
-              child: Column(
-                children: [
-                  const Icon(
-                    Icons.emoji_events_rounded,
-                    size: 56,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.normal700(
-                      fontSize: 20,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '$correctCount / $totalQuestions correct',
-                    style: AppTextStyles.normal600(
-                      fontSize: 15,
-                      color: Colors.white.withValues(alpha: 0.95),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '$percentage% • $performanceLabel',
-                    style: AppTextStyles.normal700(
-                      fontSize: 30,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: onContinue,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.eLearningBtnColor1,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: Text(buttonLabel),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _QuizSummarySheet extends StatelessWidget {
-  final String title;
-  final int correctCount;
-  final int totalQuestions;
-  final String performanceLabel;
-  final String buttonLabel;
-  final VoidCallback onClose;
-
-  const _QuizSummarySheet({
-    required this.title,
-    required this.correctCount,
-    required this.totalQuestions,
-    required this.performanceLabel,
-    required this.buttonLabel,
-    required this.onClose,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 48,
-              height: 5,
-              decoration: BoxDecoration(
-                color: const Color(0xFFD8E4F4),
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-            const SizedBox(height: 16),
-            _QuizSummaryView(
-              title: title,
-              correctCount: correctCount,
-              totalQuestions: totalQuestions,
-              performanceLabel: performanceLabel,
-              buttonLabel: buttonLabel,
-              onContinue: onClose,
-            ),
-          ],
-        ),
+            fontSize: 10, color: AppColors.eLearningBtnColor1),
       ),
     );
   }

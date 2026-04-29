@@ -17,13 +17,13 @@ class StudyTopicLearningController extends ChangeNotifier {
   String? _error;
 
   int _currentSectionIndex = 0;
+  int _currentSubsectionIndex = 0;
   final Set<String> _completedSectionQuizzes = <String>{};
   final Map<String, Map<int, int>> _answersByQuizKey =
       <String, Map<int, int>>{};
   final Map<String, int> _scoresByQuizKey = <String, int>{};
   bool _finalQuizCompleted = false;
 
-  late final List<int> _quizCheckpoints;
   late final String _topicKey;
 
   StudyTopicLearningController({
@@ -38,12 +38,12 @@ class StudyTopicLearningController extends ChangeNotifier {
   String? get error => _error;
   StudyTopicContentBundle get bundle => _bundle!;
   int get currentSectionIndex => _currentSectionIndex;
+  int get currentSubsectionIndex => _currentSubsectionIndex;
   bool get showingCompletionPage =>
       _bundle != null && _currentSectionIndex >= _bundle!.sections.length;
   bool get finalQuizCompleted => _finalQuizCompleted;
   Set<String> get completedSectionQuizzes =>
       Set<String>.unmodifiable(_completedSectionQuizzes);
-  List<int> get quizCheckpoints => List<int>.unmodifiable(_quizCheckpoints);
 
   StudyTopicSection? get currentSection {
     if (_bundle == null) return null;
@@ -52,6 +52,12 @@ class StudyTopicLearningController extends ChangeNotifier {
       return null;
     }
     return _bundle!.sections[_currentSectionIndex];
+  }
+
+  bool get isAtLastSubsectionOfCurrentSection {
+    final section = currentSection;
+    if (section == null || section.subsections.isEmpty) return true;
+    return _currentSubsectionIndex >= section.subsections.length - 1;
   }
 
   StudyTopicSection? sectionAt(int index) {
@@ -63,8 +69,9 @@ class StudyTopicLearningController extends ChangeNotifier {
   bool get hasLessonVideo => _bundle?.lessonVideo != null;
   bool get hasSections => _bundle?.sections.isNotEmpty ?? false;
 
-  int get totalPages =>
-      _bundle == null ? 0 : _bundle!.sections.length + 1; // completion page
+  int get totalPages => _bundle == null
+      ? 0
+      : _bundle!.sections.length + 1; // +1 for completion page
 
   String quizKeyForSection(StudyTopicSection section) => section.sectionKey;
   String get finalQuizKey => 'final';
@@ -83,8 +90,6 @@ class StudyTopicLearningController extends ChangeNotifier {
       }
 
       _topicKey = _buildTopicKey(_bundle!);
-
-      _quizCheckpoints = _buildQuizCheckpoints(_bundle!);
       final snapshot = await _store.load(_topicKey);
       _applySnapshot(snapshot);
       _initialized = true;
@@ -99,6 +104,12 @@ class StudyTopicLearningController extends ChangeNotifier {
   void _applySnapshot(StudyTopicLearningSnapshot snapshot) {
     _currentSectionIndex =
         snapshot.currentSectionIndex.clamp(0, max(totalPages - 1, 0));
+    final section = sectionAt(_currentSectionIndex);
+    final maxSubIdx = (section != null && section.subsections.isNotEmpty)
+        ? section.subsections.length - 1
+        : 0;
+    _currentSubsectionIndex =
+        snapshot.currentSubsectionIndex.clamp(0, maxSubIdx);
     _completedSectionQuizzes
       ..clear()
       ..addAll(snapshot.completedSectionQuizzes);
@@ -111,43 +122,29 @@ class StudyTopicLearningController extends ChangeNotifier {
     _finalQuizCompleted = snapshot.finalQuizCompleted;
   }
 
-  List<int> _buildQuizCheckpoints(StudyTopicContentBundle bundle) {
-    if (bundle.sections.isEmpty) return const [];
-
-    final seed = quizSeedFromBundle(bundle);
-    final random = Random(seed);
-    final checkpoints = <int>[];
-    var index = 0;
-
-    while (index < bundle.sections.length) {
-      final remaining = bundle.sections.length - index;
-      final gap = 1 + random.nextInt(min(3, remaining));
-      index += gap - 1;
-
-      if (index < bundle.sections.length) {
-        checkpoints.add(index);
-      }
-
-      index += 1;
-    }
-
-    return checkpoints.toSet().toList(growable: false);
-  }
-
+  // Every section with a non-empty quiz triggers a quiz after its content.
   bool shouldTriggerQuizForCurrentSection() {
     final section = currentSection;
     if (section == null || section.quiz.isEmpty) return false;
-    return _quizCheckpoints.contains(_currentSectionIndex) &&
-        !_completedSectionQuizzes.contains(section.sectionKey);
+    return !_completedSectionQuizzes.contains(section.sectionKey);
   }
 
-  Future<void> goToSection(int index) async {
+  Future<void> goToSection(int index, {int subsectionIndex = 0}) async {
     if (_bundle == null) return;
 
     final clamped = index.clamp(0, _bundle!.sections.length);
-    if (_currentSectionIndex == clamped) return;
+    final section = sectionAt(clamped);
+    final maxSubIdx = (section != null && section.subsections.isNotEmpty)
+        ? section.subsections.length - 1
+        : 0;
+    final clampedSubsectionIndex = subsectionIndex.clamp(0, maxSubIdx);
+    if (_currentSectionIndex == clamped &&
+        _currentSubsectionIndex == clampedSubsectionIndex) {
+      return;
+    }
 
     _currentSectionIndex = clamped;
+    _currentSubsectionIndex = clampedSubsectionIndex;
     await _persist();
     notifyListeners();
   }
@@ -173,6 +170,7 @@ class StudyTopicLearningController extends ChangeNotifier {
 
   Future<void> clearProgress() async {
     _currentSectionIndex = 0;
+    _currentSubsectionIndex = 0;
     _completedSectionQuizzes.clear();
     _answersByQuizKey.clear();
     _scoresByQuizKey.clear();
@@ -195,6 +193,7 @@ class StudyTopicLearningController extends ChangeNotifier {
       _topicKey,
       StudyTopicLearningSnapshot(
         currentSectionIndex: _currentSectionIndex,
+        currentSubsectionIndex: _currentSubsectionIndex,
         completedSectionQuizzes:
             _completedSectionQuizzes.toList(growable: false),
         answersByQuizKey: _answersByQuizKey,

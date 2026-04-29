@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class StudyTopicLearningSnapshot {
   final int currentSectionIndex;
+  final int currentSubsectionIndex;
   final List<String> completedSectionQuizzes;
   final Map<String, Map<int, int>> answersByQuizKey;
   final Map<String, int> scoresByQuizKey;
@@ -11,6 +12,7 @@ class StudyTopicLearningSnapshot {
 
   const StudyTopicLearningSnapshot({
     required this.currentSectionIndex,
+    required this.currentSubsectionIndex,
     required this.completedSectionQuizzes,
     required this.answersByQuizKey,
     required this.scoresByQuizKey,
@@ -20,6 +22,7 @@ class StudyTopicLearningSnapshot {
   factory StudyTopicLearningSnapshot.empty() {
     return const StudyTopicLearningSnapshot(
       currentSectionIndex: 0,
+      currentSubsectionIndex: 0,
       completedSectionQuizzes: <String>[],
       answersByQuizKey: <String, Map<int, int>>{},
       scoresByQuizKey: <String, int>{},
@@ -30,6 +33,7 @@ class StudyTopicLearningSnapshot {
   Map<String, dynamic> toJson() {
     return {
       'current_section_index': currentSectionIndex,
+      'current_subsection_index': currentSubsectionIndex,
       'completed_section_quizzes': completedSectionQuizzes,
       'answers_by_quiz_key': answersByQuizKey.map(
         (quizKey, answers) => MapEntry(
@@ -88,6 +92,9 @@ class StudyTopicLearningSnapshot {
     return StudyTopicLearningSnapshot(
       currentSectionIndex: json['current_section_index'] is num
           ? (json['current_section_index'] as num).toInt()
+          : 0,
+      currentSubsectionIndex: json['current_subsection_index'] is num
+          ? (json['current_subsection_index'] as num).toInt()
           : 0,
       completedSectionQuizzes: completedSectionQuizzes,
       answersByQuizKey: answersByQuizKey,

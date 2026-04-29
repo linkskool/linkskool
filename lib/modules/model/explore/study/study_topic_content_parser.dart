@@ -1,6 +1,3 @@
-import 'dart:math' as math;
-
-import 'package:linkschool/modules/model/explore/study/study_topic_key_utils.dart';
 import 'package:linkschool/modules/model/explore/study/study_topic_content_models.dart';
 import 'package:linkschool/modules/model/explore/study/topic_content_response.dart'
     as study_response;
@@ -37,19 +34,63 @@ class StudyTopicContentParser {
     return rawSections
         .whereType<Map>()
         .map((entry) => Map<String, dynamic>.from(entry))
-        .map((json) => StudyTopicSection(
+        .map((json) {
+          final title = _stringValue(json['title']);
+          final subsections = _parseSubsections(json['subsections']);
+
+          return StudyTopicSection(
+            id: _intValue(json['id']),
+            title: title,
+            subsections: subsections.isNotEmpty
+                ? subsections
+                : _parseLegacySectionAsSubsection(json, title),
+            quiz: _parseQuestions(json['quiz']),
+          );
+        })
+        .where((section) =>
+            section.title.isNotEmpty ||
+            section.subsections.isNotEmpty ||
+            section.quiz.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  List<StudyTopicSubsection> _parseSubsections(dynamic rawSubsections) {
+    if (rawSubsections is! List) {
+      return const [];
+    }
+
+    return rawSubsections
+        .whereType<Map>()
+        .map((entry) => Map<String, dynamic>.from(entry))
+        .map((json) => StudyTopicSubsection(
               id: _intValue(json['id']),
               title: _stringValue(json['title']),
               cards: _parseCards(json['cards']),
               media: _parseMedia(json['media']),
-              quiz: _parseQuestions(json['quiz']),
             ))
-        .where((section) =>
-            section.title.isNotEmpty ||
-            section.cards.isNotEmpty ||
-            section.media.isNotEmpty ||
-            section.quiz.isNotEmpty)
+        .where((sub) =>
+            sub.title.isNotEmpty ||
+            sub.cards.isNotEmpty ||
+            sub.media.isNotEmpty)
         .toList(growable: false);
+  }
+
+  List<StudyTopicSubsection> _parseLegacySectionAsSubsection(
+    Map<String, dynamic> json,
+    String sectionTitle,
+  ) {
+    final cards = _parseCards(json['cards']);
+    final media = _parseMedia(json['media']);
+    if (cards.isEmpty && media.isEmpty) return const [];
+
+    return [
+      StudyTopicSubsection(
+        id: _intValue(json['id']),
+        title: sectionTitle,
+        cards: cards,
+        media: media,
+      ),
+    ];
   }
 
   List<StudyTopicCardBlock> _parseCards(dynamic rawCards) {
@@ -215,18 +256,4 @@ class StudyTopicContentParser {
     if (value is String) return int.tryParse(value);
     return null;
   }
-}
-
-int quizSeedFromBundle(StudyTopicContentBundle bundle) {
-  final seed = stableStudySeed([
-    bundle.topicId,
-    bundle.topicName.trim(),
-    bundle.courseId,
-    bundle.courseName.trim(),
-    bundle.categoryId,
-    bundle.categoryName.trim(),
-    bundle.sections.length,
-    bundle.finalQuiz.length,
-  ]);
-  return math.max(seed, 1);
 }

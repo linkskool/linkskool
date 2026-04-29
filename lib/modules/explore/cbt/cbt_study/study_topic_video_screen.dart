@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
-import 'package:linkschool/modules/explore/cbt/back_navigation_interstitial_helper.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
 import 'package:linkschool/modules/model/explore/study/study_topic_video_model.dart';
 import 'package:video_player/video_player.dart';
@@ -25,23 +26,36 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen>
     with WidgetsBindingObserver {
   YoutubePlayerController? _youtubeController;
   VideoPlayerController? _videoController;
+  BannerAd? _bannerAd;
   bool _isLoading = true;
   bool _isYouTube = false;
+  bool _bannerAdLoaded = false;
   String? _error;
+  int _bannerAdUnitIndex = 0;
   bool _allowRoutePop = false;
   bool _isNavigatingAway = false;
   bool _isHandlingBackNavigation = false;
-  bool _hasShownEntryInterstitial = false;
   bool _didRestorePortrait = false;
   bool _isDirectFullscreenOpen = false;
   bool _shouldShowAdOnResume = false;
+
+  List<String> get _bannerAdUnitIds {
+    const unset = '__SET_VIA_DART_DEFINE__';
+    return [
+      EnvConfig.homeBannerAdKey,
+      EnvConfig.discussionBannerAdKey,
+      EnvConfig.gamifyBannerAdKey,
+      EnvConfig.googleBannerAdsApiKey,
+    ].where((id) => id.isNotEmpty && id != unset).toList(growable: false);
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _loadBannerAd();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _showEntryInterstitialThenInitialize();
+      _initializePlayer();
     });
   }
 
@@ -50,8 +64,50 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen>
     WidgetsBinding.instance.removeObserver(this);
     _youtubeController?.dispose();
     _videoController?.dispose();
+    _bannerAd?.dispose();
     _restorePortraitMode();
     super.dispose();
+  }
+
+  void _loadBannerAd() {
+    final ids = _bannerAdUnitIds;
+    if (ids.isEmpty) return;
+
+    _bannerAd?.dispose();
+    _bannerAd = BannerAd(
+      adUnitId: ids[_bannerAdUnitIndex],
+      size: AdSize.banner,
+      request: const AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (ad) {
+          if (!mounted) return;
+          setState(() {
+            _bannerAd = ad as BannerAd;
+            _bannerAdLoaded = true;
+          });
+        },
+        onAdFailedToLoad: (ad, error) {
+          ad.dispose();
+          if (!mounted) return;
+
+          final ids = _bannerAdUnitIds;
+          if (_bannerAdUnitIndex < ids.length - 1) {
+            setState(() {
+              _bannerAdUnitIndex++;
+              _bannerAdLoaded = false;
+              _bannerAd = null;
+            });
+            _loadBannerAd();
+            return;
+          }
+
+          setState(() {
+            _bannerAd = null;
+            _bannerAdLoaded = false;
+          });
+        },
+      ),
+    )..load();
   }
 
   @override
@@ -80,16 +136,26 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen>
     _videoController?.pause();
   }
 
-  Future<void> _showEntryInterstitialThenInitialize() async {
-    if (_hasShownEntryInterstitial || _isNavigatingAway || !mounted) {
-      return;
+  Widget _buildBottomBannerAd() {
+    final ad = _bannerAd;
+    if (!_bannerAdLoaded || ad == null) {
+      return const SizedBox.shrink();
     }
 
-    _hasShownEntryInterstitial = true;
-    _pausePlayback();
-    await StudyAdManager.instance.showInterstitialIfEligible(context: context);
-    if (!mounted) return;
-    await _initializePlayer();
+    return SafeArea(
+      top: false,
+      child: Container(
+        width: double.infinity,
+        color: Colors.white,
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        alignment: Alignment.center,
+        child: SizedBox(
+          width: ad.size.width.toDouble(),
+          height: ad.size.height.toDouble(),
+          child: AdWidget(ad: ad),
+        ),
+      ),
+    );
   }
 
   Future<void> _enterFullscreenMode() async {
@@ -341,20 +407,13 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen>
     _isNavigatingAway = true;
     _pausePlayback();
     await _restorePortraitMode();
-    if (mounted) {
-      setState(() {
-        _allowRoutePop = true;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      _allowRoutePop = true;
+    });
 
     try {
-      await popThenShowInterstitial(
-        popNavigation: () => Navigator.of(context).pop(),
-        showInterstitial: (targetContext) =>
-            StudyAdManager.instance.showInterstitialIfEligible(
-          context: targetContext,
-        ),
-      );
+      Navigator.of(context).pop();
     } finally {
       _isHandlingBackNavigation = false;
     }
@@ -396,6 +455,7 @@ class _StudyTopicVideoScreenState extends State<StudyTopicVideoScreen>
 
     final scaffold = Scaffold(
       appBar: _buildAppBar(),
+      bottomNavigationBar: _buildBottomBannerAd(),
       body: Container(
         decoration: Constants.customStudyBoxDecoration(context),
         child: SafeArea(
