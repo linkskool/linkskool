@@ -1048,8 +1048,33 @@ class _LearningTitleHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (sectionTitle.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 5,
+              ),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF3FF),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: const Color(0xFF4EA5FF).withValues(alpha: 0.28),
+                ),
+              ),
+              child: Text(
+                sectionTitle,
+                style: AppTextStyles.normal700(
+                  fontSize: 11,
+                  color: const Color(0xFF005EEA),
+                ).copyWith(
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                ),
+              ),
+            ),
+          if (subsectionTitle.isNotEmpty) ...[
+            const SizedBox(height: 10),
             Text(
-              sectionTitle,
+              subsectionTitle,
               style: AppTextStyles.normal700(
                 fontSize: 22,
                 color: AppColors.textLight,
@@ -1057,34 +1082,6 @@ class _LearningTitleHeader extends StatelessWidget {
                 fontWeight: FontWeight.w800,
                 height: 1.25,
               ),
-            ),
-          if (subsectionTitle.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: AppColors.eLearningBtnColor1.withValues(alpha: 0.65),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    subsectionTitle,
-                    style: AppTextStyles.normal700(
-                      fontSize: 18,
-                      color: AppColors.textLight,
-                    ).copyWith(
-                      fontWeight: FontWeight.w700,
-                      height: 1.32,
-                    ),
-                  ),
-                ),
-              ],
             ),
           ],
         ],
