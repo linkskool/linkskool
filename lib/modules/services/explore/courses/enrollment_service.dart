@@ -87,6 +87,54 @@ class EnrollmentService {
   }
 
 
+  Future<Map<String, dynamic>> initiateMobilePayment(
+      Map<String, dynamic> paymentData, String cohortId) async {
+    try {
+      final apiKey = EnvConfig.apiKey;
+      if (apiKey.isEmpty) throw Exception("API KEY not found");
+
+      final url =
+          "$baseUrl/learning/cohorts/$cohortId/enrollments/mobile-payment";
+      final payload =
+          paymentData.map((key, value) => MapEntry(key, value.toString()));
+      final response = await http.post(
+        Uri.parse(url),
+        headers: {"Accept": "application/json", "X-API-KEY": apiKey},
+        body: payload,
+      );
+
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw Exception("Failed: ${response.body}");
+      }
+
+      return json.decode(response.body);
+    } catch (e) {
+      throw Exception("Error initiating mobile payment: $e");
+    }
+  }
+
+  Future<Map<String, dynamic>> checkCheckoutStatus(String reference) async {
+    try {
+      final apiKey = EnvConfig.apiKey;
+      if (apiKey.isEmpty) throw Exception("API KEY not found");
+
+      final url =
+          "$baseUrl/learning/enrollments/checkout/$reference/status";
+      final response = await http.get(
+        Uri.parse(url),
+        headers: {"Accept": "application/json", "X-API-KEY": apiKey},
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception("Failed: ${response.body}");
+      }
+
+      return json.decode(response.body);
+    } catch (e) {
+      throw Exception("Error checking checkout status: $e");
+    }
+  }
+
   Future<bool> fetchPaymentStatus({
     required String cohortId,
     required int profileId,

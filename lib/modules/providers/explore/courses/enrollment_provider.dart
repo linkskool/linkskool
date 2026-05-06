@@ -9,16 +9,43 @@ class EnrollmentProvider  extends ChangeNotifier {
   bool get isLoading => _isLoading;
 
   // enroll user in cohort
-  Future<void> enrollUser(Map<String, dynamic> enrollmentData, String cohortId) async {
+  Future<Map<String, dynamic>> enrollUser(Map<String, dynamic> enrollmentData, String cohortId) async {
     try {
       _isLoading = true;
       notifyListeners();
 
-   
-      await _enrollmentService.enrollmentService(enrollmentData, cohortId);
-
+      return await _enrollmentService.enrollmentService(enrollmentData, cohortId);
     } catch (e) {
       throw Exception("Error in provider while enrolling user: $e");
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<Map<String, dynamic>> initiateMobilePayment(
+      Map<String, dynamic> paymentData, String cohortId) async {
+    try {
+      _isLoading = true;
+      notifyListeners();
+
+      return await _enrollmentService.initiateMobilePayment(paymentData, cohortId);
+    } catch (e) {
+      throw Exception("Error in provider while initiating payment: $e");
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<Map<String, dynamic>> checkCheckoutStatus(String reference) async {
+    try {
+      _isLoading = true;
+      notifyListeners();
+
+      return await _enrollmentService.checkCheckoutStatus(reference);
+    } catch (e) {
+      throw Exception("Error in provider while checking checkout status: $e");
     } finally {
       _isLoading = false;
       notifyListeners();

@@ -5,7 +5,7 @@ import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/model/explore/cohorts/cohort_model.dart';
 
 class CohortService {
-  String get _baseUrl => '${EnvConfig.apiBaseUrl}/public/programs/cohorts';
+  String get _baseUrl => '${EnvConfig.apiBaseUrl}/public/learning/cohorts';
 
   Future<CohortResponseModel> fetchCohort(String slug) async {
     final apiKey = EnvConfig.apiKey;
@@ -17,6 +17,10 @@ class CohortService {
       'Accept': 'application/json',
       'X-API-KEY': apiKey,
     });
+
+    print('[CohortService] url: $uri');
+    print('[CohortService] status: ${response.statusCode}');
+    print('[CohortService] body: ${response.body}');
 
     if (response.statusCode == 200) {
       final decoded = json.decode(response.body);
@@ -67,7 +71,6 @@ class CohortService {
       final program = Map<String, dynamic>.from(programRaw);
       merged.putIfAbsent(
           'program_id', () => program['id'] ?? program['program_id']);
-      merged.putIfAbsent('program_name', () => program['name']);
       merged.putIfAbsent(
           'provider', () => program['sponsor'] ?? program['name']);
       merged.putIfAbsent(

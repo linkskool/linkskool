@@ -31,14 +31,10 @@ class CohortModel {
   final String description;
   final String courseDescription;
   final String benefits;
-  final String? code;
   final String startDate;
   final String endDate;
-  final String status;
   final String imageUrl;
-  final int capacity;
   final String deliveryMode;
-  final String zoomLink;
   final int isFree;
   final String trialType;
   final int trialValue;
@@ -48,8 +44,6 @@ class CohortModel {
   final String? videoUrl;
   final String? instructorName;
   final String? enrollmentDeadline;
-  final String createdAt;
-  final String updatedAt;
   final bool hasEnrolled;
   final String? sponsor;
   final String? whatsappGroupLink;
@@ -64,14 +58,10 @@ class CohortModel {
     required this.description,
     required this.courseDescription,
     required this.benefits,
-    this.code,
     required this.startDate,
     required this.endDate,
-    required this.status,
     required this.imageUrl,
-    required this.capacity,
     required this.deliveryMode,
-    required this.zoomLink,
     required this.isFree,
     required this.trialType,
     required this.trialValue,
@@ -81,8 +71,6 @@ class CohortModel {
     this.videoUrl,
     this.instructorName,
     this.enrollmentDeadline,
-    required this.createdAt,
-    required this.updatedAt,
     this.hasEnrolled = false,
     this.sponsor,
     this.whatsappGroupLink,
@@ -100,14 +88,10 @@ class CohortModel {
       courseDescription: _stringValue(json['course_description'],
           fallback: _stringValue(json['description'])),
       benefits: _stringValue(json['benefits']),
-      code: _optionalString(json['code']),
       startDate: _stringValue(json['start_date']),
       endDate: _stringValue(json['end_date']),
-      status: _stringValue(json['status']),
       imageUrl: _stringValue(json['image_url']),
-      capacity: _parseInt(json['capacity']),
       deliveryMode: _stringValue(json['delivery_mode']),
-      zoomLink: _stringValue(json['zoom_link']),
       isFree: _parseInt(json['is_free']),
       trialType: _stringValue(json['trial_type']),
       trialValue: _parseInt(json['trial_value']),
@@ -117,8 +101,6 @@ class CohortModel {
       videoUrl: _optionalString(json['video_url']),
       instructorName: _optionalString(json['instructor_name']),
       enrollmentDeadline: _optionalString(json['enrollment_deadline']),
-      createdAt: _stringValue(json['created_at']),
-      updatedAt: _stringValue(json['updated_at']),
       hasEnrolled: json['has_enrolled'] == true || json['has_enrolled'] == 1,
       sponsor:
           _optionalString(json['sponsor']) ?? _optionalString(json['provider']),
@@ -137,14 +119,10 @@ class CohortModel {
       'description': description,
       'course_description': courseDescription,
       'benefits': benefits,
-      'code': code,
       'start_date': startDate,
       'end_date': endDate,
-      'status': status,
       'image_url': imageUrl,
-      'capacity': capacity,
       'delivery_mode': deliveryMode,
-      'zoom_link': zoomLink,
       'is_free': isFree,
       'trial_type': trialType,
       'trial_value': trialValue,
@@ -154,8 +132,6 @@ class CohortModel {
       'video_url': videoUrl,
       'instructor_name': instructorName,
       'enrollment_deadline': enrollmentDeadline,
-      'created_at': createdAt,
-      'updated_at': updatedAt,
       'has_enrolled': hasEnrolled,
       'sponsor': sponsor,
       'whatsapp_group_link': whatsappGroupLink,

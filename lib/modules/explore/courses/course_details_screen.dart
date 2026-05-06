@@ -16,8 +16,7 @@ import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import 'package:linkschool/modules/widgets/network_dialog.dart';
-import 'course_payment_dialog.dart';
-import 'explore_courses_controller.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 class CourseDetailsScreen extends StatefulWidget {
   final int? cohortId;
@@ -35,9 +34,8 @@ class CourseDetailsScreen extends StatefulWidget {
 
 class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   late CohortProvider _cohortProvider;
-  String? _firstName;
-  String? _lastName;
   int? _profileId;
+  String? _email;
 
   @override
   void initState() {
@@ -61,8 +59,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     final user =
         Provider.of<CbtUserProvider>(context, listen: false).currentUser;
     if (user == null) return;
-    _firstName = ExploreCoursesController.userFirstName(user);
-    _lastName = ExploreCoursesController.userLastName(user);
+    _email = user.email;
 
     final prefs = await SharedPreferences.getInstance();
     final savedProfileId = prefs.getInt('active_profile_id');
@@ -77,9 +74,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   }
 
   Future<void> _ensureProfileContext() async {
-    if (_profileId != null && _firstName != null && _lastName != null) {
-      return;
-    }
+    if (_profileId != null && _email != null) return;
     await _resolveUserNames();
   }
 
@@ -92,22 +87,18 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     EnrollmentProvider enrollmentProvider,
   ) async {
     await _ensureProfileContext();
-    final enrollmentData = _buildEnrollmentData(cohort, 'free');
     try {
-      await enrollmentProvider.enrollUser(enrollmentData, cohort.id.toString());
+      final response = await enrollmentProvider.enrollUser(
+          _buildEnrollmentData(cohort, 'free'), cohort.id.toString());
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enrollment successful'),
-          backgroundColor: Color(0xFF4CAF50),
-        ),
-      );
-      _navigateAfterEnrollment(cohort: cohort);
+      final nextAction =
+          (response['data'] as Map<String, dynamic>?)?['nextAction'] as String?;
+      if (nextAction == null) return;
+      _navigateAfterEnrollment(cohort, nextAction);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Enrollment failed: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Enrollment failed: $e')));
     }
   }
 
@@ -116,91 +107,92 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     EnrollmentProvider enrollmentProvider,
   ) async {
     await _ensureProfileContext();
-    final trialType = cohort.trialType.toLowerCase();
-    final trialValue = cohort.trialValue;
-    DateTime? trialEndDate;
-    if (trialType == 'days' && trialValue > 0) {
-      trialEndDate = DateTime.now().add(Duration(days: trialValue));
-    }
-    final enrollmentData = {
-      ..._buildEnrollmentData(cohort, 'trial'),
-      if (trialEndDate != null)
-        'trial_expiry_date': trialEndDate.toIso8601String(),
-    };
     try {
-      await enrollmentProvider.enrollUser(enrollmentData, cohort.id.toString());
+      final response = await enrollmentProvider.enrollUser(
+          _buildEnrollmentData(cohort, 'trial'), cohort.id.toString());
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enrollment successful'),
-          backgroundColor: Color(0xFF4CAF50),
-        ),
-      );
-      _navigateAfterEnrollment(cohort: cohort);
+      final nextAction =
+          (response['data'] as Map<String, dynamic>?)?['nextAction'] as String?;
+      if (nextAction == null) return;
+      _navigateAfterEnrollment(cohort, nextAction);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Enrollment failed: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Enrollment failed: $e')));
     }
   }
 
-  void _handlePaidEnrollment(
+  Future<void> _handlePaidEnrollment(
     CohortModel cohort,
     EnrollmentProvider enrollmentProvider,
-  ) {
-    final amount = _parseCostToInt(cohort.cost);
-    int lastPaidAmount = amount;
-    showDialog(
-      context: context,
-      builder: (dialogContext) => CoursePaymentDialog(
-        amount: amount,
-        onPaymentSuccess: () {
-          if (!mounted) return;
-          _navigateAfterEnrollment(cohort: cohort, paidAmount: lastPaidAmount);
-        },
-        onPaymentCompleted: (reference, amountPaid) async {
-          await _ensureProfileContext();
-          lastPaidAmount = amountPaid;
-          final enrollmentData = {
-            ..._buildEnrollmentData(cohort, 'paid'),
-            'reference': reference,
-            'amount': amountPaid,
-          };
-          try {
-            final response = await enrollmentProvider.processEnrollmentPayment(
-                enrollmentData, cohort.id.toString());
-            final data = response['data'] as Map<String, dynamic>?;
-            final statusValue = data?['payment_status'];
-            bool confirmed = false;
-            if (statusValue is bool) {
-              confirmed = statusValue;
-            } else if (statusValue is num) {
-              confirmed = statusValue == 1;
-            } else if (statusValue is String) {
-              final n = statusValue.toLowerCase();
-              confirmed = n == 'paid' || n == 'true' || n == '1';
-            }
-            if (!confirmed && mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Payment not confirmed. Please try again.'),
-                  backgroundColor: Colors.orange,
-                ),
-              );
-            }
-            return confirmed;
-          } catch (e) {
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Enrollment failed: $e')),
-              );
-            }
-            return false;
-          }
-        },
-      ),
-    );
+  ) async {
+    await _ensureProfileContext();
+    try {
+      // Step 1: enroll
+      final enrollResponse = await enrollmentProvider.enrollUser(
+          _buildEnrollmentData(cohort, 'paid'), cohort.id.toString());
+      if (!mounted) return;
+
+      final enrollData = enrollResponse['data'] as Map<String, dynamic>?;
+      final nextAction = enrollData?['nextAction'] as String?;
+
+      if (nextAction != 'payment') {
+        _navigateAfterEnrollment(cohort, nextAction ?? 'content');
+        return;
+      }
+
+      // Step 2: initiate mobile payment
+      final paymentResponse = await enrollmentProvider.initiateMobilePayment({
+        'profile_id': _profileId,
+        'cohort_id': cohort.id,
+        'course_id': cohort.courseId,
+        'email': _email,
+        'program_id': cohort.programId,
+      }, cohort.id.toString());
+      if (!mounted) return;
+
+      final paymentData = paymentResponse['data'] as Map<String, dynamic>?;
+      final paymentUrl = paymentData?['payment_url'] as String?;
+      final reference = paymentData?['reference'] as String?;
+
+      if (paymentUrl == null || reference == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to initialize payment.')));
+        return;
+      }
+
+      // Step 3: open WebView
+      await _openPaymentWebView(paymentUrl);
+      if (!mounted) return;
+
+      // Step 4: check status
+      final statusResponse =
+          await enrollmentProvider.checkCheckoutStatus(reference);
+      if (!mounted) return;
+
+      final statusNextAction =
+          (statusResponse['data'] as Map<String, dynamic>?)?['nextAction']
+              as String?;
+
+      if (statusNextAction == null || statusNextAction == 'payment') {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Payment not completed. Please try again.')));
+        return;
+      }
+
+      _navigateAfterEnrollment(cohort, statusNextAction);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Enrollment failed: $e')));
+    }
+  }
+
+  Future<void> _openPaymentWebView(String paymentUrl) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) =>
+          _EnrollmentPaymentWebViewScreen(paymentUrl: paymentUrl),
+    ));
   }
 
   Map<String, dynamic> _buildEnrollmentData(
@@ -209,40 +201,50 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
       'profile_id': _profileId,
       'course_id': cohort.courseId,
       'course_name': cohort.courseName,
-      'program_id': cohort.programId,
-      'first_name': _firstName,
-      'last_name': _lastName,
-      'enrollment_type': enrollmentType,
       'cohort_name': cohort.title,
+      'program_id': cohort.programId,
+      'cohort_id': cohort.id,
+      'enrollment_type': enrollmentType,
     };
   }
 
-  void _navigateAfterEnrollment({
-    required CohortModel cohort,
-    int? paidAmount,
-  }) {
-    final startDate = _parseDateTime(cohort.startDate);
-
-    if (startDate != null && DateTime.now().isBefore(startDate)) {
+  void _navigateAfterEnrollment(CohortModel cohort, String nextAction) {
+    if (nextAction == 'waiting') {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => CourseWaitingScreen(
-            cohortId: cohort.id,
-            slug: cohort.slug,
-          ),
+          builder: (_) =>
+              CourseWaitingScreen(cohortId: cohort.id, slug: cohort.slug),
         ),
       );
       return;
     }
-
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => CourseContentScreen(
-          cohortId: cohort.id,
-          slug: cohort.slug,
+        builder: (_) =>
+            CourseContentScreen(cohortId: cohort.id, slug: cohort.slug),
+      ),
+    );
+  }
+
+  void _navigateToCourse(CohortModel cohort) {
+    final startDate = _parseDateTime(cohort.startDate);
+    if (startDate != null && DateTime.now().isBefore(startDate)) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              CourseWaitingScreen(cohortId: cohort.id, slug: cohort.slug),
         ),
+      );
+      return;
+    }
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            CourseContentScreen(cohortId: cohort.id, slug: cohort.slug),
       ),
     );
   }
@@ -274,7 +276,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
             onFreeEnroll: (ep) => _handleFreeEnrollment(cohort, ep),
             onTrialEnroll: (ep) => _handleTrialEnrollment(cohort, ep),
             onPaidEnroll: (ep) => _handlePaidEnrollment(cohort, ep),
-            onNavigateToContent: () => _navigateAfterEnrollment(cohort: cohort),
+            onNavigateToContent: () => _navigateToCourse(cohort),
             onRetry: _loadCohort,
           );
         },
@@ -330,7 +332,6 @@ class _CourseDetailsBody extends StatelessWidget {
 
     final showDualButtons = !isFree && hasValidTrial && !cohort.hasEnrolled;
     final sponsor = cohort.sponsor ?? cohort.courseName;
-    final categoryColor = ExploreCoursesController.categoryColor(sponsor);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -373,13 +374,6 @@ class _CourseDetailsBody extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Program badge
-                        _ProgramBadge(
-                          label: sponsor.toUpperCase(),
-                          color: categoryColor,
-                        ),
-                        const SizedBox(height: 14),
-
                         // Course title
                         Text(
                           cohort.courseName,
@@ -562,7 +556,7 @@ class _CourseDetailsBody extends StatelessWidget {
                 hasValidTrial: hasValidTrial,
                 isEnrollmentClosed: isEnrollmentClosed,
                 showDualButtons: showDualButtons,
-                displayCost: displayCost,
+                displayCost: discountedCost ?? displayCost,
                 enrollmentProvider: enrollmentProvider,
                 onFreeEnroll: () => onFreeEnroll(enrollmentProvider),
                 onTrialEnroll: () => onTrialEnroll(enrollmentProvider),
@@ -653,30 +647,56 @@ class _ErrorScaffold extends StatelessWidget {
   }
 }
 
-class _ProgramBadge extends StatelessWidget {
-  final String label;
-  final Color color;
+class _SponsorRow extends StatelessWidget {
+  final String sponsor;
 
-  const _ProgramBadge({required this.label, required this.color});
+  const _SponsorRow({required this.sponsor});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          color: color,
-          letterSpacing: 0.6,
+    return Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFFA500), Color(0xFFFF6B00)],
+            ),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Center(
+            child: Text(
+              'B',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+          ),
         ),
-      ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                sponsor,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.black87,
+                ),
+              ),
+              Text(
+                'Powered By Digital Dreams',
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -741,59 +761,6 @@ class _StrikethroughPriceBadge extends StatelessWidget {
   }
 }
 
-class _SponsorRow extends StatelessWidget {
-  final String sponsor;
-
-  const _SponsorRow({required this.sponsor});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFFA500), Color(0xFFFF6B00)],
-            ),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Center(
-            child: Text(
-              'B',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                sponsor,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.black87,
-                ),
-              ),
-              Text(
-                'Powered By Digital Dreams',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
 
 class _SectionHeader extends StatelessWidget {
   final String title;
@@ -1272,8 +1239,14 @@ class _StickyBottomBar extends StatelessWidget {
       label = 'Start Free Trial';
       action = isLoading ? null : onTrialEnroll;
     } else {
-      label = 'Enroll Now  ($displayCost)';
       action = isLoading ? null : onPaidEnroll;
+      return _ActionButton(
+        label: 'Enroll Now',
+        sublabel: displayCost,
+        onPressed: action,
+        isLoading: isLoading,
+        isPrimary: true,
+      );
     }
 
     return _ActionButton(
@@ -1287,12 +1260,14 @@ class _StickyBottomBar extends StatelessWidget {
 
 class _ActionButton extends StatelessWidget {
   final String label;
+  final String? sublabel;
   final VoidCallback? onPressed;
   final bool isLoading;
   final bool isPrimary;
 
   const _ActionButton({
     required this.label,
+    this.sublabel,
     required this.onPressed,
     required this.isLoading,
     required this.isPrimary,
@@ -1300,6 +1275,7 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final labelColor = isPrimary ? Colors.white : const Color(0xFFFFA500);
     final content = isLoading
         ? const SizedBox(
             width: 20,
@@ -1307,14 +1283,36 @@ class _ActionButton extends StatelessWidget {
             child:
                 CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
           )
-        : Text(
-            label,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: isPrimary ? Colors.white : const Color(0xFFFFA500),
-            ),
-          );
+        : sublabel != null
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: labelColor.withValues(alpha: 0.85),
+                    ),
+                  ),
+                  Text(
+                    sublabel!,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: labelColor,
+                    ),
+                  ),
+                ],
+              )
+            : Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: labelColor,
+                ),
+              );
 
     return SizedBox(
       width: double.infinity,
@@ -1684,16 +1682,78 @@ String? _applyDiscount(String costRaw, String? discountRaw) {
   return '$naira$formatted';
 }
 
-int _parseCostToInt(String raw) {
-  const naira = '₦';
-  const l1 = 'â‚¦';
-  const l2 = 'ƒ,İ';
-  final cleaned = raw
-      .replaceAll(l1, '')
-      .replaceAll(l2, '')
-      .replaceAll(naira, '')
-      .replaceAll(',', '')
-      .trim();
-  if (cleaned.isEmpty) return 0;
-  return (double.tryParse(cleaned) ?? 0).round();
+// ---------------------------------------------------------------------------
+// Enrollment payment WebView
+// ---------------------------------------------------------------------------
+
+class _EnrollmentPaymentWebViewScreen extends StatefulWidget {
+  final String paymentUrl;
+
+  const _EnrollmentPaymentWebViewScreen({required this.paymentUrl});
+
+  @override
+  State<_EnrollmentPaymentWebViewScreen> createState() =>
+      _EnrollmentPaymentWebViewScreenState();
+}
+
+class _EnrollmentPaymentWebViewScreenState
+    extends State<_EnrollmentPaymentWebViewScreen> {
+  late final WebViewController _controller;
+  bool _hasClosed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(NavigationDelegate(
+        onUrlChange: (change) {
+          if (change.url != null && _isCallback(change.url!)) _close();
+        },
+        onNavigationRequest: (request) {
+          if (_isCallback(request.url)) {
+            _close();
+            return NavigationDecision.prevent;
+          }
+          return NavigationDecision.navigate;
+        },
+      ))
+      ..loadRequest(Uri.parse(widget.paymentUrl));
+  }
+
+  bool _isCallback(String url) {
+    final u = url.toLowerCase();
+    return u.startsWith('https://linkskool.com') ||
+        u.startsWith('http://linkskool.com') ||
+        u.startsWith('https://www.linkskool.com') ||
+        u.startsWith('http://www.linkskool.com');
+  }
+
+  void _close() {
+    if (_hasClosed || !mounted) return;
+    _hasClosed = true;
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (_, __) => _close(),
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: const Color(0xFFFFA500),
+          title: const Text(
+            'Complete Payment',
+            style: TextStyle(color: Colors.white),
+          ),
+          leading: IconButton(
+            icon: const Icon(Icons.close, color: Colors.white),
+            onPressed: _close,
+          ),
+        ),
+        body: WebViewWidget(controller: _controller),
+      ),
+    );
+  }
 }
