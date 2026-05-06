@@ -27,7 +27,7 @@ class ProgramCoursesResponseModel {
 
 class ProgramCoursesDataModel {
   final ProgramModel program;
-  final List<ProgramCourseModel> courses;
+  final List<CourseModel> courses;
 
   ProgramCoursesDataModel({
     required this.program,
@@ -35,17 +35,25 @@ class ProgramCoursesDataModel {
   });
 
   factory ProgramCoursesDataModel.fromJson(Map<String, dynamic> json) {
-    return ProgramCoursesDataModel(
-      program: ProgramModel.fromJson(
-        Map<String, dynamic>.from(json['program'] ?? const {}),
-      ),
-      courses: (json['courses'] as List<dynamic>?)
-              ?.map((item) => ProgramCourseModel.fromJson(
-                    Map<String, dynamic>.from(item as Map),
-                  ))
-              .toList() ??
-          [],
-    );
+    // Support both { program: {...}, courses: [...] } and flat program fields.
+    final programMap = json['program'] is Map<String, dynamic>
+        ? json['program'] as Map<String, dynamic>
+        : json;
+    final program = ProgramModel.fromJson(Map<String, dynamic>.from(programMap));
+
+    final rawCourses =
+        (json['courses'] as List<dynamic>?) ?? const <dynamic>[];
+    final courses = <CourseModel>[];
+    for (final item in rawCourses) {
+      try {
+        courses.add(CourseModel.fromJson(
+          Map<String, dynamic>.from(item as Map),
+          programIdOverride: program.id,
+        ));
+      } catch (_) {}
+    }
+
+    return ProgramCoursesDataModel(program: program, courses: courses);
   }
 }
 
