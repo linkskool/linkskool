@@ -186,7 +186,6 @@ class _ExploreCoursesState extends State<ExploreCourses>
           !_didCheckProfileModal) {
         _didCheckProfileModal = true;
         await _showPhoneModal(cbtUserProvider);
-        await cbtUserProvider.refreshCurrentUser();
         if (!mounted) return;
       }
 
@@ -230,7 +229,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
             gender: gender,
             birthDate: birthDate,
           );
-          await cbtUserProvider.refreshCurrentUser();
+          await cbtUserProvider.refreshCurrentUser(forceNetwork: true);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
@@ -279,6 +278,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
       await cbtUserProvider.refreshCurrentUser();
 
       if (widget.allowProfilePrompt && cbtUserProvider.isPhoneMissing) {
+        _didCheckProfileModal = true;
         await Future.delayed(const Duration(milliseconds: 500));
         if (!mounted) return;
         await _showPhoneModal(cbtUserProvider);
@@ -308,7 +308,11 @@ class _ExploreCoursesState extends State<ExploreCourses>
     final category = _controller.pendingCategory;
     if (course == null || category == null) return;
     _controller.clearPendingCourse();
-    await _handleCourseTap(course, category);
+    // Fetch fresh course data so nextAction reflects the authenticated user's state.
+    final freshCourse =
+        context.read<ExploreCourseProvider>().getCourseById(course.id) ??
+            course;
+    await _handleCourseTap(freshCourse, category);
   }
 
   Future<void> _handleCourseTap(
@@ -348,7 +352,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
               gender: gender,
               birthDate: birthDate,
             );
-            await cbtUserProvider.refreshCurrentUser();
+            await cbtUserProvider.refreshCurrentUser(forceNetwork: true);
           },
         );
         if (cbtUserProvider.isPhoneMissing) return;

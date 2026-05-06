@@ -11,6 +11,7 @@ import '../../providers/cbt_user_provider.dart';
 import '../../providers/explore/courses/course_provider.dart';
 import '../../providers/explore/courses/enrollment_provider.dart';
 import '../../providers/explore/courses/program_courses_provider.dart';
+import '../cbt/widgets/cbt_auth_dialog.dart';
 import 'course_content_screen.dart';
 import 'course_details_screen.dart';
 import 'widgets/course_image_placeholder.dart';
@@ -64,10 +65,40 @@ class _ExploreCoursesSeeAllScreenState
     _profileId = savedId ?? (user.profiles.isNotEmpty ? user.profiles.first.id : null);
   }
 
+  Future<void> _handleSignIn() async {
+    if (!mounted) return;
+    final signedIn = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => const CbtAuthDialog(),
+    );
+    if (signedIn != true || !mounted) return;
+
+    final cbtUserProvider = context.read<CbtUserProvider>();
+    await cbtUserProvider.refreshCurrentUser(forceNetwork: true);
+
+    // Clear so _resolvePaymentContext re-reads the freshly fetched user.
+    _profileId = null;
+    _email = null;
+    await _resolvePaymentContext();
+  }
+
   Future<void> _fetchCourses() async {
     final slug = widget.categorySlug?.trim() ?? '';
     if (slug.isEmpty) return;
-    final profileId = widget.profileId ?? _profileId;
+
+    // Ensure context is resolved before checking profileId.
+    await _resolvePaymentContext();
+    if (!mounted) return;
+
+    var profileId = widget.profileId ?? _profileId;
+    if (profileId == null) {
+      await _handleSignIn();
+      if (!mounted) return;
+      profileId = widget.profileId ?? _profileId;
+      if (profileId == null) return; // user cancelled sign-in or has no profile
+    }
+
     await context
         .read<ProgramCoursesProvider>()
         .fetchBySlug(slug, profileId: profileId);

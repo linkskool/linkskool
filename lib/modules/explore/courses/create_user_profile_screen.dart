@@ -4,6 +4,7 @@ import 'package:linkschool/modules/providers/cbt_user_provider.dart';
 import 'package:intl/intl.dart';
 import 'package:linkschool/modules/providers/create_user_profile_provider.dart';
 import 'package:linkschool/modules/model/cbt_user_model.dart';
+import 'package:linkschool/modules/widgets/dob_picker_bottom_sheet.dart';
 
 
 class CreateUserProfileScreen extends StatefulWidget {
@@ -75,9 +76,9 @@ class _CreateUserProfileScreenState extends State<CreateUserProfileScreen> {
     final now = DateTime.now();
     final initialDate =
         _selectedDob ?? DateTime(now.year - 12, now.month, now.day);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initialDate,
+    final picked = await showDobPickerBottomSheet(
+      context,
+      initial: initialDate,
       firstDate: DateTime(1900),
       lastDate: now,
     );
