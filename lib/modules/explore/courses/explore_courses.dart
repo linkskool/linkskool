@@ -308,6 +308,10 @@ class _ExploreCoursesState extends State<ExploreCourses>
     final category = _controller.pendingCategory;
     if (course == null || category == null) return;
     _controller.clearPendingCourse();
+    // The outer _handleCourseTap that triggered sign-in is still awaiting
+    // _handleSignIn, so its finally block hasn't run yet — isNavigating is
+    // still true. Clear it now so the guard below doesn't short-circuit.
+    _controller.isNavigating = false;
     // Fetch fresh course data so nextAction reflects the authenticated user's state.
     final freshCourse =
         context.read<ExploreCourseProvider>().getCourseById(course.id) ??
