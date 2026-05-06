@@ -135,6 +135,9 @@ class ProgramCourseModel {
 
   CourseModel toCourseModel({int? programId}) {
     final cohortSlug = cohort?.slug?.trim();
+    if (cohortSlug == null || cohortSlug.isEmpty) {
+      throw const FormatException('Course cohort slug is required');
+    }
 
     return CourseModel(
       id: courseId,
@@ -155,7 +158,7 @@ class ProgramCourseModel {
       paymentStatus: null,
       lessonsTaken: null,
       trialExpiryDate: null,
-      slug: cohortSlug?.isNotEmpty == true ? cohortSlug : null,
+      slug: cohortSlug,
       discount: cohort?.discount ?? 0,
       learningType: cohort?.learningType,
       videoUrl: videoUrl ?? cohort?.videoUrl,

@@ -5,7 +5,7 @@ class CourseModel {
   final String courseTitle;
   final String description;
   final String imageUrl;
-  final String? slug;
+  final String slug;
   final int discount;
   final String? learningType;
   final String? videoUrl;
@@ -29,7 +29,7 @@ class CourseModel {
   final String? trialExpiresAt;
 
   CourseModel({
-    this.slug,
+    required this.slug,
     this.discount = 0,
     this.learningType,
     this.videoUrl,
@@ -64,6 +64,10 @@ class CourseModel {
   factory CourseModel.fromJson(Map<String, dynamic> json,
       {int? programIdOverride}) {
     final int idVal = json['course_id'] ?? json['id'] ?? 0;
+    final slug = json['slug']?.toString().trim();
+    if (slug == null || slug.isEmpty) {
+      throw const FormatException('Course slug is required');
+    }
 
     double parseCost(dynamic val) {
       if (val == null) return 0.0;
@@ -99,7 +103,7 @@ class CourseModel {
               ? int.tryParse(json['lessons_taken'].toString())
               : null),
       trialExpiryDate: json['trial_expiry_date']?.toString(),
-      slug: json['slug']?.toString(),
+      slug: slug,
       discount: json['discount'] is int
           ? json['discount']
           : int.tryParse(json['discount']?.toString() ?? '0') ?? 0,
@@ -135,12 +139,12 @@ class CourseModel {
       'lessons_taken': lessonsTaken,
       'trial_expiry_date': trialExpiryDate,
       'slug': slug,
-'discount': discount,
-'learning_type': learningType,
-'video_url': videoUrl,
-'enrollment_deadline': enrollmentDeadline,
-'cohort_start_date': cohortStartDate,
-'cohort_end_date': cohortEndDate,
+      'discount': discount,
+      'learning_type': learningType,
+      'video_url': videoUrl,
+      'enrollment_deadline': enrollmentDeadline,
+      'cohort_start_date': cohortStartDate,
+      'cohort_end_date': cohortEndDate,
     };
   }
 
@@ -153,7 +157,8 @@ class CourseModel {
     if (t == 'percentage' || t == 'percent') return 'Trial $trialValue%';
     return 'Trial ${trialValue.toString()}';
   }
-double get discountedPrice =>
-    discount > 0 ? cost * (1 - discount / 100) : cost;
+
+  double get discountedPrice =>
+      discount > 0 ? cost * (1 - discount / 100) : cost;
   String get priceLabel => isFree ? 'FREE' : 'PAID';
 }

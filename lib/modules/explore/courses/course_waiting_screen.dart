@@ -4,6 +4,7 @@ import 'package:linkschool/modules/explore/courses/course_content_screen.dart';
 import 'package:linkschool/modules/model/explore/cohorts/upcoming_cohort_model.dart';
 import 'package:linkschool/modules/providers/explore/courses/upcoming_cohort_provider.dart';
 import 'package:linkschool/modules/services/explore/courses/upcoming_cohort_service.dart';
+import 'package:linkschool/modules/widgets/network_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_html/flutter_html.dart';
@@ -83,6 +84,13 @@ class _CourseWaitingScreenState extends State<CourseWaitingScreen>
     if (slug.isEmpty) {
       setState(() {
         _localError = 'Missing course slug.';
+      });
+      return;
+    }
+    final canUseNetwork = await NetworkDialog.ensureOnline(context);
+    if (!canUseNetwork || !mounted) {
+      setState(() {
+        _localError = 'No internet connection.';
       });
       return;
     }

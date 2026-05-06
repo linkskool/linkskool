@@ -19,6 +19,7 @@ import 'package:linkschool/modules/services/explore/courses/cohort_service.dart'
 import 'package:linkschool/modules/explore/courses/discussions/discussion_screen.dart';
 import 'package:linkschool/modules/providers/explore/courses/discussion_provider.dart';
 import 'package:linkschool/modules/services/explore/courses/discussion_service.dart';
+import 'package:linkschool/modules/widgets/network_dialog.dart';
 
 class CourseContentScreen extends StatefulWidget {
   final int? cohortId;
@@ -506,6 +507,15 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   }
 
   Future<void> _bootstrapCourse() async {
+    final canUseNetwork = await NetworkDialog.ensureOnline(context);
+    if (!canUseNetwork || !mounted) {
+      _cohortProvider.setError('No internet connection.');
+      _courseStartDate = null;
+      _lessonsLocked = false;
+      _isStartDateLoading = false;
+      if (mounted) setState(() {});
+      return;
+    }
     await _resolveProfileId();
     await _loadCohortAndMaybeLock();
     await _loadCompletionStatus();

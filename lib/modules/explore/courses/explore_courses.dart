@@ -313,9 +313,6 @@ class _ExploreCoursesState extends State<ExploreCourses>
       _controller.loadingCourseId = course.id;
     });
     try {
-      final canUseNetwork = await NetworkDialog.ensureOnline(context);
-      if (!canUseNetwork || !mounted) return;
-
       final cbtUserProvider = context.read<CbtUserProvider>();
 
       if (cbtUserProvider.currentUser == null) {
@@ -351,6 +348,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
         if (cbtUserProvider.isPhoneMissing) return;
       }
 
+      if (!mounted) return;
       final nextAction = course.nextAction ?? 'description';
       switch (nextAction) {
         case 'content':
@@ -359,7 +357,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
             MaterialPageRoute(
               builder: (_) => CourseContentScreen(
                 cohortId: course.cohortId,
-                slug: course.slug ?? '',
+                slug: course.slug,
               ),
             ),
           );
@@ -370,7 +368,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
             MaterialPageRoute(
               builder: (_) => CourseWaitingScreen(
                 cohortId: course.cohortId,
-                slug: course.slug!,
+                slug: course.slug,
               ),
             ),
           );
@@ -382,7 +380,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
             MaterialPageRoute(
               builder: (_) => CourseDescriptionScreen(
                 cohortId: course.cohortId,
-                slug: course.slug ?? '',
+                slug: course.slug,
               ),
             ),
           );

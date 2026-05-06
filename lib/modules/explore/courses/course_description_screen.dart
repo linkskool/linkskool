@@ -9,13 +9,13 @@ import 'course_waiting_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:linkschool/modules/providers/explore/courses/cohort_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_html/flutter_html.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
+import 'package:linkschool/modules/widgets/network_dialog.dart';
 import 'course_payment_dialog.dart';
 import 'explore_courses_controller.dart';
 
@@ -56,6 +56,8 @@ class _CourseDescriptionScreenState extends State<CourseDescriptionScreen> {
       _cohortProvider.setError('Course slug is required');
       return;
     }
+    final canUseNetwork = await NetworkDialog.ensureOnline(context);
+    if (!canUseNetwork || !mounted) return;
     await _cohortProvider.loadCohort(slug);
   }
 
@@ -455,15 +457,10 @@ class _DescriptionBody extends StatelessWidget {
                         // About this course
                         _SectionHeader(title: 'About this course'),
                         const SizedBox(height: 10),
-                        Text(
-                          cohort.courseDescription.isNotEmpty
+                        _AboutCourseText(
+                          content: cohort.courseDescription.isNotEmpty
                               ? cohort.courseDescription
                               : cohort.description,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey.shade700,
-                            height: 1.65,
-                          ),
                         ),
                         const SizedBox(height: 28),
 
@@ -821,6 +818,25 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+class _AboutCourseText extends StatelessWidget {
+  final String content;
+
+  const _AboutCourseText({required this.content});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      _plainText(content),
+      style: TextStyle(
+        fontSize: 16,
+        color: Colors.grey.shade800,
+        height: 1.7,
+        fontWeight: FontWeight.w400,
+      ),
+    );
+  }
+}
+
 class _BenefitsBlock extends StatelessWidget {
   final String html;
 
@@ -828,51 +844,117 @@ class _BenefitsBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Html(
-      data: html,
-      style: {
-        'li': Style(
-          padding: HtmlPaddings.only(bottom: 12),
-          margin: Margins.zero,
-          listStyleType: ListStyleType.none,
-        ),
-        'ul': Style(padding: HtmlPaddings.zero, margin: Margins.zero),
-        'p': Style(
-          padding: HtmlPaddings.zero,
-          margin: Margins.zero,
-          fontSize: FontSize(14),
-          color: Colors.grey.shade700,
-          lineHeight: LineHeight(1.6),
-        ),
-      },
-      extensions: [
-        TagExtension(
-          tagsToExtend: {'li'},
-          builder: (ctx) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.check_circle_outline,
-                    size: 18, color: Color(0xFF10B981)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    ctx.innerHtml.replaceAll(RegExp(r'<[^>]*>'), ''),
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey.shade700,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-              ],
+    final points = _benefitPoints(html);
+    if (points.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      children: points
+          .map(
+            (point) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _BenefitHighlightCard(text: point),
             ),
-          ),
-        ),
-      ],
+          )
+          .toList(),
     );
   }
+}
+
+class _BenefitHighlightCard extends StatelessWidget {
+  final String text;
+
+  const _BenefitHighlightCard({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE8F7EF),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.check_rounded,
+              size: 15,
+              color: Color(0xFF10B981),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 14.5,
+                color: Color(0xFF374151),
+                height: 1.45,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+List<String> _benefitPoints(String raw) {
+  final liMatches = RegExp(
+    r'<li[^>]*>(.*?)</li>',
+    caseSensitive: false,
+    dotAll: true,
+  ).allMatches(raw);
+
+  final sourcePoints = liMatches.isNotEmpty
+      ? liMatches.map((match) => match.group(1) ?? '')
+      : _plainText(raw).split(RegExp(r'(?:\n+|[•\u2022]|;\s+|(?<=[.!?])\s+)'));
+
+  return sourcePoints
+      .map(_plainText)
+      .map((point) => point.trim())
+      .where((point) => point.length > 2)
+      .toList();
+}
+
+String _plainText(String raw) {
+  var text = raw
+      .replaceAll(RegExp(r'<\s*br\s*/?\s*>', caseSensitive: false), '\n')
+      .replaceAll(
+          RegExp(r'</\s*(p|div|li|ul|ol|h[1-6])\s*>', caseSensitive: false),
+          '\n')
+      .replaceAll(RegExp(r'<[^>]+>'), ' ');
+
+  text = _decodeHtmlEntities(text);
+  return text
+      .replaceAll(RegExp(r'[ \t]+'), ' ')
+      .replaceAll(RegExp(r'\n\s+'), '\n')
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+      .trim();
+}
+
+String _decodeHtmlEntities(String text) {
+  return text
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&rsquo;', "'")
+      .replaceAll('&lsquo;', "'")
+      .replaceAll('&rdquo;', '"')
+      .replaceAll('&ldquo;', '"');
 }
 
 class _InfoCard extends StatelessWidget {

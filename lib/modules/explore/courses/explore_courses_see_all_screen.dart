@@ -109,7 +109,7 @@ class _ExploreCoursesSeeAllScreenState
           MaterialPageRoute(
             builder: (context) => CourseWaitingScreen(
               cohortId: course.cohortId,
-              slug: course.slug ?? '',
+              slug: course.slug,
             ),
           ),
         );
@@ -122,7 +122,7 @@ class _ExploreCoursesSeeAllScreenState
         MaterialPageRoute(
           builder: (context) => CourseContentScreen(
             cohortId: course.cohortId,
-            slug: course.slug ?? '',
+            slug: course.slug,
           ),
         ),
       );
@@ -135,7 +135,7 @@ class _ExploreCoursesSeeAllScreenState
       MaterialPageRoute(
         builder: (context) => CourseDescriptionScreen(
           cohortId: course.cohortId,
-          slug: course.slug ?? '',
+          slug: course.slug,
         ),
       ),
     );
