@@ -6,12 +6,12 @@ class CourseModel {
   final String description;
   final String imageUrl;
   final String? slug;
-final int discount;
-final String? learningType;
-final String? videoUrl;
-final String? enrollmentDeadline;
-final String? cohortStartDate;
-final String? cohortEndDate;
+  final int discount;
+  final String? learningType;
+  final String? videoUrl;
+  final String? enrollmentDeadline;
+  final String? cohortStartDate;
+  final String? cohortEndDate;
   final bool hasActiveCohort;
   final int? cohortId;
   final bool isFree;
@@ -24,15 +24,18 @@ final String? cohortEndDate;
   final String? paymentStatus;
   final int? lessonsTaken;
   final String? trialExpiryDate;
+  final String? nextAction;
+  final String? lockedUntil;
+  final String? trialExpiresAt;
 
   CourseModel({
     this.slug,
-this.discount = 0,
-this.learningType,
-this.videoUrl,
-this.enrollmentDeadline,
-this.cohortStartDate,
-this.cohortEndDate,
+    this.discount = 0,
+    this.learningType,
+    this.videoUrl,
+    this.enrollmentDeadline,
+    this.cohortStartDate,
+    this.cohortEndDate,
     required this.id,
     this.programId,
     required this.courseName,
@@ -51,6 +54,9 @@ this.cohortEndDate,
     this.paymentStatus,
     this.lessonsTaken,
     this.trialExpiryDate,
+    this.nextAction,
+    this.lockedUntil,
+    this.trialExpiresAt,
   }) : courseTitle = (courseTitle == null || courseTitle.isEmpty)
             ? courseName
             : courseTitle;
@@ -94,14 +100,17 @@ this.cohortEndDate,
               : null),
       trialExpiryDate: json['trial_expiry_date']?.toString(),
       slug: json['slug']?.toString(),
-discount: json['discount'] is int
-    ? json['discount']
-    : int.tryParse(json['discount']?.toString() ?? '0') ?? 0,
-learningType: json['learning_type']?.toString(),
-videoUrl: json['video_url']?.toString(),
-enrollmentDeadline: json['enrollment_deadline']?.toString(),
-cohortStartDate: json['cohort_start_date']?.toString(),
-cohortEndDate: json['cohort_end_date']?.toString(),
+      discount: json['discount'] is int
+          ? json['discount']
+          : int.tryParse(json['discount']?.toString() ?? '0') ?? 0,
+      learningType: json['learning_type']?.toString(),
+      videoUrl: json['video_url']?.toString(),
+      enrollmentDeadline: json['enrollment_deadline']?.toString(),
+      cohortStartDate: json['cohort_start_date']?.toString(),
+      cohortEndDate: json['cohort_end_date']?.toString(),
+      nextAction: json['nextAction']?.toString(),
+      lockedUntil: json['lockedUntil']?.toString(),
+      trialExpiresAt: json['trialExpiresAt']?.toString(),
     );
   }
 

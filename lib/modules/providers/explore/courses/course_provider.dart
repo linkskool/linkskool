@@ -26,6 +26,18 @@ class ExploreCourseProvider with ChangeNotifier {
     return courses;
   }
 
+  List<CourseModel> get allEnrolledCourses {
+    final seen = <String>{};
+    final result = <CourseModel>[];
+    for (final category in _categories) {
+      for (final course in category.enrolledCourses) {
+        final key = '${course.cohortId}';
+        if (seen.add(key)) result.add(course);
+      }
+    }
+    return result;
+  }
+
   CategoryModel? getCategoryById(int id) {
     try {
       return _categories.firstWhere((category) => category.id == id);
