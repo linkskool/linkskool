@@ -910,6 +910,9 @@ class _ExploreHomeState extends State<ExploreHome>
                     }
 
                     final news = displayedNews[newsIndex];
+                    final category =
+                        newsProvider.getLatestCategoryForNews(news.id) ??
+                            'General';
 
                     Duration difference = detemethods(news.date_posted);
                     return _buildAnimatedCard(
@@ -928,7 +931,7 @@ class _ExploreHomeState extends State<ExploreHome>
                             newsContent: stripHtml(news.content),
                             time: formatDuration(difference),
                             imageUrl: news.imageUrl,
-                            authorName: news.author_name,
+                            category: category,
                             isRecommended: news.recommended == 1,
                           )),
                     );
@@ -1447,7 +1450,7 @@ class _ExploreHomeState extends State<ExploreHome>
     required String newsContent,
     required String time,
     required String imageUrl,
-    required String authorName,
+    required String category,
     required bool isRecommended,
   }) {
     return Container(
@@ -1560,29 +1563,7 @@ class _ExploreHomeState extends State<ExploreHome>
                           ],
                         ),
                       ),
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.person_outline,
-                            size: 12,
-                            color: AppColors.text4Light,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              authorName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.normal400(
-                                fontSize: 11.0,
-                                color: AppColors.text4Light,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    _NewsFeedCategoryBadge(label: category),
                     const SizedBox(width: 8),
                     Icon(
                       Icons.access_time,
@@ -1603,6 +1584,37 @@ class _ExploreHomeState extends State<ExploreHome>
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NewsFeedCategoryBadge extends StatelessWidget {
+  final String label;
+
+  const _NewsFeedCategoryBadge({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Flexible(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: AppColors.text2Light.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: AppColors.text2Light.withValues(alpha: 0.14),
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.normal700(
+            fontSize: 11,
+            color: AppColors.text2Light,
+          ),
+        ),
       ),
     );
   }

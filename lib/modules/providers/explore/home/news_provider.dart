@@ -52,6 +52,15 @@ class NewsProvider with ChangeNotifier {
     return _latestNews.where((n) => ids.contains(n.id)).toList();
   }
 
+  String? getLatestCategoryForNews(int newsId) {
+    for (final entry in _latestCategories.entries) {
+      if (entry.value.contains(newsId)) {
+        return entry.key;
+      }
+    }
+    return null;
+  }
+
   // Get news by group (all-news stream)
   List<NewsModel> get relatedNews {
     final relatedIds = _groups['related'] ?? [];
@@ -60,7 +69,9 @@ class NewsProvider with ChangeNotifier {
 
   List<NewsModel> get recommendedNews {
     final recommendedIds = _groups['recommended'] ?? [];
-    return _newsmodel.where((news) => recommendedIds.contains(news.id)).toList();
+    return _newsmodel
+        .where((news) => recommendedIds.contains(news.id))
+        .toList();
   }
 
   // Get news by category (all-news stream)
@@ -145,7 +156,6 @@ class NewsProvider with ChangeNotifier {
       if (!isOnline) {
         _errorMessage = 'You are offline. Showing saved news.';
       }
-
     } catch (e) {
       _errorMessage = isOnline
           ? 'Network error. Please try again.'
@@ -212,7 +222,6 @@ class NewsProvider with ChangeNotifier {
       if (!isOnline) {
         _errorMessage = 'You are offline. Showing saved news.';
       }
-
     } catch (e) {
       _errorMessage = isOnline
           ? 'Network error. Please try again.'
@@ -243,4 +252,3 @@ class NewsProvider with ChangeNotifier {
     await loadMoreAll();
   }
 }
-
