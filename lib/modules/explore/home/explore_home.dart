@@ -859,11 +859,11 @@ class _ExploreHomeState extends State<ExploreHome>
             if (!showNewsSkeleton && newsProvider.latestCategories.isNotEmpty)
               SliverToBoxAdapter(
                 child: SizedBox(
-                  height: 54,
+                  height: 48,
                   child: ListView(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16.0,
-                      vertical: 6,
+                      vertical: 5,
                     ),
                     scrollDirection: Axis.horizontal,
                     children: [
@@ -1042,25 +1042,25 @@ class _ExploreHomeState extends State<ExploreHome>
       padding: const EdgeInsets.only(right: 10),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: () => setState(() => _selectedCategory = category),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,
-            constraints: const BoxConstraints(minHeight: 40),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               color: isSelected ? AppColors.text2Light : Colors.white,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: borderColor),
               boxShadow: [
                 BoxShadow(
                   color:
-                      Colors.black.withValues(alpha: isSelected ? 0.10 : 0.04),
-                  blurRadius: isSelected ? 12 : 8,
-                  offset: const Offset(0, 3),
+                      Colors.black.withValues(alpha: isSelected ? 0.08 : 0.03),
+                  blurRadius: isSelected ? 8 : 5,
+                  offset: const Offset(0, 2),
                 ),
               ],
             ),
@@ -1069,9 +1069,9 @@ class _ExploreHomeState extends State<ExploreHome>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 14,
                 height: 1.2,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: textColor,
                 fontFamily: 'Urbanist',
               ),
