@@ -19,22 +19,21 @@ import 'package:linkschool/modules/widgets/network_dialog.dart';
 import 'course_payment_dialog.dart';
 import 'explore_courses_controller.dart';
 
-class CourseDescriptionScreen extends StatefulWidget {
+class CourseDetailsScreen extends StatefulWidget {
   final int? cohortId;
   final String slug;
 
-  const CourseDescriptionScreen({
+  const CourseDetailsScreen({
     super.key,
     required this.cohortId,
     required this.slug,
   });
 
   @override
-  State<CourseDescriptionScreen> createState() =>
-      _CourseDescriptionScreenState();
+  State<CourseDetailsScreen> createState() => _CourseDetailsScreenState();
 }
 
-class _CourseDescriptionScreenState extends State<CourseDescriptionScreen> {
+class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   late CohortProvider _cohortProvider;
   String? _firstName;
   String? _lastName;
@@ -52,10 +51,6 @@ class _CourseDescriptionScreenState extends State<CourseDescriptionScreen> {
 
   Future<void> _loadCohort() async {
     final slug = widget.slug.trim();
-    if (slug.isEmpty) {
-      _cohortProvider.setError('Course slug is required');
-      return;
-    }
     final canUseNetwork = await NetworkDialog.ensureOnline(context);
     if (!canUseNetwork || !mounted) return;
     await _cohortProvider.loadCohort(slug);
@@ -274,7 +269,7 @@ class _CourseDescriptionScreenState extends State<CourseDescriptionScreen> {
           final cohort = provider.cohort;
           if (cohort == null) return _LoadingScaffold();
 
-          return _DescriptionBody(
+          return _CourseDetailsBody(
             cohort: cohort,
             onFreeEnroll: (ep) => _handleFreeEnrollment(cohort, ep),
             onTrialEnroll: (ep) => _handleTrialEnrollment(cohort, ep),
@@ -289,10 +284,10 @@ class _CourseDescriptionScreenState extends State<CourseDescriptionScreen> {
 }
 
 // ---------------------------------------------------------------------------
-// _DescriptionBody
+// _CourseDetailsBody
 // ---------------------------------------------------------------------------
 
-class _DescriptionBody extends StatelessWidget {
+class _CourseDetailsBody extends StatelessWidget {
   final CohortModel cohort;
   final void Function(EnrollmentProvider) onFreeEnroll;
   final void Function(EnrollmentProvider) onTrialEnroll;
@@ -300,7 +295,7 @@ class _DescriptionBody extends StatelessWidget {
   final VoidCallback onNavigateToContent;
   final VoidCallback onRetry;
 
-  const _DescriptionBody({
+  const _CourseDetailsBody({
     required this.cohort,
     required this.onFreeEnroll,
     required this.onTrialEnroll,

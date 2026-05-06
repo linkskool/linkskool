@@ -13,7 +13,7 @@ import 'package:linkschool/modules/explore/cbt/widgets/cbt_auth_dialog.dart';
 import 'package:linkschool/modules/services/user_profile_update_service.dart';
 import 'package:linkschool/modules/widgets/user_profile_update_modal.dart';
 import 'package:linkschool/modules/widgets/network_dialog.dart';
-import 'course_description_screen.dart';
+import 'course_details_screen.dart';
 import 'course_content_screen.dart';
 import 'course_waiting_screen.dart';
 import 'explore_courses_see_all_screen.dart';
@@ -378,7 +378,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
           await Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => CourseDescriptionScreen(
+              builder: (_) => CourseDetailsScreen(
                 cohortId: course.cohortId,
                 slug: course.slug,
               ),

@@ -5,7 +5,7 @@ import 'package:linkschool/modules/explore/cbt/cbt_dashboard.dart';
 import 'package:linkschool/modules/explore/cbt/discussion/cbt_discussion_detail_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_plans_screen.dart';
 import 'package:linkschool/modules/explore/courses/forum/topic_detail_screen.dart';
-import 'package:linkschool/modules/explore/courses/course_description_screen.dart';
+import 'package:linkschool/modules/explore/courses/course_details_screen.dart';
 import 'package:linkschool/modules/explore/courses/course_detail_screen.dart';
 import 'package:linkschool/modules/explore/courses/course_selection_screen.dart';
 import 'package:linkschool/modules/explore/courses/explore_courses_see_all_screen.dart';
@@ -103,9 +103,10 @@ class NotificationNavigationService {
         debugPrint('Routing deep link -> CourseDetailScreen');
         _navigateToCourseDetail(data);
         break;
+      case 'course_details_by_ref':
       case 'course_description_by_ref':
-        debugPrint('Routing deep link -> CourseDescriptionScreen');
-        await _navigateToCourseDescriptionByRef(data);
+        debugPrint('Routing deep link -> CourseDetailsScreen');
+        await _navigateToCourseDetailsByRef(data);
         break;
       case 'program_enroll':
         debugPrint('Routing deep link -> CourseSelectionScreen');
@@ -443,7 +444,7 @@ class NotificationNavigationService {
         segments.length >= 2) {
       data.putIfAbsent('course_id', () => segments[1]);
       if (_stringFrom(data, ['ref']).isNotEmpty) {
-        data.putIfAbsent('type', () => 'course_description_by_ref');
+        data.putIfAbsent('type', () => 'course_details_by_ref');
       } else if (data.containsKey('lesson_id')) {
         data.putIfAbsent('type', () => 'course_content');
       } else {
@@ -519,7 +520,7 @@ class NotificationNavigationService {
     return data;
   }
 
-  Future<void> _navigateToCourseDescriptionByRef(
+  Future<void> _navigateToCourseDetailsByRef(
     Map<String, dynamic> data,
   ) async {
     final ref = _stringFrom(data, ['ref']);
@@ -536,7 +537,7 @@ class NotificationNavigationService {
 
     navigator.push(
       MaterialPageRoute(
-        builder: (context) => CourseDescriptionScreen(
+        builder: (context) => CourseDetailsScreen(
           cohortId: int.tryParse(cohortIdValue),
           slug: ref,
         ),

@@ -5,7 +5,7 @@ import '../../common/constants.dart';
 import '../../model/explore/courses/course_model.dart';
 import '../../providers/explore/courses/enrollment_provider.dart';
 import 'course_content_screen.dart';
-import 'course_description_screen.dart';
+import 'course_details_screen.dart';
 import 'course_waiting_screen.dart';
 
 class ExploreEnrolledCoursesSeeAllScreen extends StatefulWidget {
@@ -83,7 +83,7 @@ class _ExploreEnrolledCoursesSeeAllScreenState
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => CourseDescriptionScreen(
+        builder: (context) => CourseDetailsScreen(
           cohortId: course.cohortId,
           slug: course.slug,
         ),

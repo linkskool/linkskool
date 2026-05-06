@@ -9,7 +9,7 @@ import '../../model/explore/courses/program_courses_model.dart';
 import '../../providers/explore/courses/enrollment_provider.dart';
 import '../../providers/explore/courses/program_courses_provider.dart';
 import 'course_content_screen.dart';
-import 'course_description_screen.dart';
+import 'course_details_screen.dart';
 import 'course_selection_screen.dart';
 import 'course_waiting_screen.dart';
 
@@ -133,7 +133,7 @@ class _ExploreCoursesSeeAllScreenState
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => CourseDescriptionScreen(
+        builder: (context) => CourseDetailsScreen(
           cohortId: course.cohortId,
           slug: course.slug,
         ),

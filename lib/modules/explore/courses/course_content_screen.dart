@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:linkschool/config/env_config.dart';
-import 'package:linkschool/modules/explore/courses/course_description_screen.dart';
+import 'package:linkschool/modules/explore/courses/course_details_screen.dart';
 import 'package:linkschool/modules/explore/courses/course_leaderboard.dart';
 import 'package:provider/provider.dart';
 import 'course_detail_screen.dart';
@@ -687,7 +687,7 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => CourseDescriptionScreen(
+        builder: (context) => CourseDetailsScreen(
           cohortId: int.tryParse(nextCourse!.id),
           slug: nextCourse!.slug ?? nextCourse!.id,
         ),
