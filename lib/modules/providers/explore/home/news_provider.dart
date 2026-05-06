@@ -18,6 +18,7 @@ class NewsProvider with ChangeNotifier {
   // Latest news state (used by Explore Home)
   final List<NewsModel> _latestNews = [];
   final Set<int> _latestNewsIds = {};
+  final Map<String, List<int>> _latestCategories = {};
   NewsMetaData? _metaLatest;
   bool _isLoadingLatest = false;
   bool _isLoadingMoreLatest = false;
@@ -42,6 +43,14 @@ class NewsProvider with ChangeNotifier {
 
   // Latest list used by Explore Home
   List<NewsModel> get latestNews => _latestNews;
+
+  // Categories available in the latest news stream
+  List<String> get latestCategories => _latestCategories.keys.toList();
+
+  List<NewsModel> getLatestNewsByCategory(String category) {
+    final ids = _latestCategories[category] ?? [];
+    return _latestNews.where((n) => ids.contains(n.id)).toList();
+  }
 
   // Get news by group (all-news stream)
   List<NewsModel> get relatedNews {
@@ -158,6 +167,7 @@ class NewsProvider with ChangeNotifier {
       _hasNextPageLatest = true;
       _latestNews.clear();
       _latestNewsIds.clear();
+      _latestCategories.clear();
       _isLoadingLatest = true;
     } else {
       _isLoadingMoreLatest = true;
@@ -184,6 +194,16 @@ class NewsProvider with ChangeNotifier {
           _latestNews.add(item);
         }
       }
+
+      // Merge categories, keeping only IDs that are in the latest news stream
+      response.categories.forEach((key, ids) {
+        final existing = _latestCategories.putIfAbsent(key, () => []);
+        for (final id in ids) {
+          if (_latestNewsIds.contains(id) && !existing.contains(id)) {
+            existing.add(id);
+          }
+        }
+      });
 
       _metaLatest = response.meta;
       _hasNextPageLatest = response.meta.hasNext;
