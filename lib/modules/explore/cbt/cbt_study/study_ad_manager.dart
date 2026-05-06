@@ -22,6 +22,9 @@ class StudyAdManager {
 
   Future<void> warmUpStudyAds(BuildContext context) => preloadAll(context);
 
+  Future<CbtScopedAdTier> getTier(BuildContext context) =>
+      _delegate.getTier(context);
+
   Future<bool> showAppOpenIfEligible({
     required BuildContext context,
     Duration waitForLoad = const Duration(seconds: 3),

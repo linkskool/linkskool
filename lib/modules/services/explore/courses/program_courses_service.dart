@@ -7,18 +7,18 @@ import 'package:linkschool/modules/model/explore/courses/program_courses_model.d
 class ProgramCoursesService {
   final String baseUrl = EnvConfig.apiBaseUrl;
 
-  Future<ProgramCoursesResponseModel> fetchProgramCoursesBySlug(
-    String slug,
-  ) async {
+  Future<ProgramCoursesResponseModel> fetchProgramContentBySlug(
+    String slug, {
+    int? profileId,
+  }) async {
     final trimmedSlug = slug.trim();
-    if (trimmedSlug.isEmpty) {
-      throw Exception('Program slug is required');
-    }
+    if (trimmedSlug.isEmpty) throw Exception('Program slug is required');
 
     final uri = Uri.parse(
-      '$baseUrl/public/programs/${Uri.encodeComponent(trimmedSlug)}/courses',
-    );
-
+      '$baseUrl/public/learning/programs/${Uri.encodeComponent(trimmedSlug)}/content',
+    ).replace(queryParameters: {
+      if (profileId != null) 'profile_id': profileId.toString(),
+    });
 
     final response = await http.get(
       uri,
@@ -29,9 +29,9 @@ class ProgramCoursesService {
       },
     );
 
-
     if (response.statusCode != 200) {
-      throw Exception('Failed to load program courses: ${response.statusCode}');
+      throw Exception(
+          'Failed to load program courses: ${response.statusCode}');
     }
 
     final Map<String, dynamic> decoded =
@@ -44,4 +44,3 @@ class ProgramCoursesService {
     return ProgramCoursesResponseModel.fromJson(decoded);
   }
 }
-

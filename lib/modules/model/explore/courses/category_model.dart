@@ -7,6 +7,7 @@ class CategoryModel {
   final String? imageUrl;
   final String? slug;
   final List<CourseModel> courses;
+  final List<CourseModel> enrolledCourses;
 
   CategoryModel({
     required this.id,
@@ -15,7 +16,23 @@ class CategoryModel {
     this.imageUrl,
     this.slug,
     required this.courses,
+    this.enrolledCourses = const [],
   });
+
+  CategoryModel copyWith({
+    List<CourseModel>? courses,
+    List<CourseModel>? enrolledCourses,
+  }) {
+    return CategoryModel(
+      id: id,
+      name: name,
+      description: description,
+      imageUrl: imageUrl,
+      slug: slug,
+      courses: courses ?? this.courses,
+      enrolledCourses: enrolledCourses ?? this.enrolledCourses,
+    );
+  }
 
   factory CategoryModel.fromJson(Map<String, dynamic> json) {
     final int idVal = json['program_id'] ?? json['id'] ?? 0;
@@ -31,6 +48,10 @@ class CategoryModel {
               ?.map((item) => CourseModel.fromJson(item, programIdOverride: idVal))
               .toList() ??
           [],
+      enrolledCourses: (json['enrolled_courses'] as List<dynamic>?)
+              ?.map((item) => CourseModel.fromJson(item, programIdOverride: idVal))
+              .toList() ??
+          [],
     );
   }
 
@@ -42,6 +63,7 @@ class CategoryModel {
       'image_url': imageUrl,
       'slug': slug,
       'courses': courses.map((course) => course.toJson()).toList(),
+      'enrolled_courses': enrolledCourses.map((course) => course.toJson()).toList(),
     };
   }
 }

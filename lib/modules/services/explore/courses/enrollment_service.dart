@@ -4,8 +4,18 @@ import 'package:http/http.dart' as http;
 import 'package:linkschool/config/env_config.dart';
 
 class EnrollmentService {
-// baseurl: String
   final String baseUrl = "https://linkskool.net/api/v3/public";
+
+  String _message(String body) {
+    try {
+      final decoded = json.decode(body);
+      if (decoded is Map) {
+        final msg = decoded['message'];
+        if (msg is String && msg.isNotEmpty) return msg;
+      }
+    } catch (_) {}
+    return 'Something went wrong.';
+  }
 
   Future<Map<String, dynamic>> enrollmentService(
       Map<String, dynamic> enrollmentData,
@@ -33,7 +43,7 @@ class EnrollmentService {
       );
 
       if (response.statusCode != 200 && response.statusCode != 201) {
-        throw Exception("Failed: ${response.body}");
+        throw Exception(_message(response.body));
 
       } else {
       }
@@ -74,7 +84,7 @@ class EnrollmentService {
       );
 
       if (response.statusCode != 200 && response.statusCode != 201) {
-        throw Exception("Failed: ${response.body}");
+        throw Exception(_message(response.body));
 
       } else {
       }
@@ -86,6 +96,54 @@ class EnrollmentService {
       }
   }
 
+
+  Future<Map<String, dynamic>> initiateMobilePayment(
+      Map<String, dynamic> paymentData, String cohortId) async {
+    try {
+      final apiKey = EnvConfig.apiKey;
+      if (apiKey.isEmpty) throw Exception("API KEY not found");
+
+      final url =
+          "$baseUrl/learning/cohorts/$cohortId/enrollments/mobile-payment";
+      final payload =
+          paymentData.map((key, value) => MapEntry(key, value.toString()));
+      final response = await http.post(
+        Uri.parse(url),
+        headers: {"Accept": "application/json", "X-API-KEY": apiKey},
+        body: payload,
+      );
+
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw Exception(_message(response.body));
+      }
+
+      return json.decode(response.body);
+    } catch (e) {
+      throw Exception("Error initiating mobile payment: $e");
+    }
+  }
+
+  Future<Map<String, dynamic>> checkCheckoutStatus(String reference) async {
+    try {
+      final apiKey = EnvConfig.apiKey;
+      if (apiKey.isEmpty) throw Exception("API KEY not found");
+
+      final url =
+          "$baseUrl/learning/cohorts/enrollments/checkout/$reference/status";
+      final response = await http.get(
+        Uri.parse(url),
+        headers: {"Accept": "application/json", "X-API-KEY": apiKey},
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception(_message(response.body));
+      }
+
+      return json.decode(response.body);
+    } catch (e) {
+      throw Exception("Error checking checkout status: $e");
+    }
+  }
 
   Future<bool> fetchPaymentStatus({
     required String cohortId,
@@ -113,7 +171,7 @@ class EnrollmentService {
       );
 
       if (response.statusCode != 200) {
-        throw Exception("Failed: ${response.body}");
+        throw Exception(_message(response.body));
       }
 
       final decoded = json.decode(response.body);
@@ -160,7 +218,7 @@ class EnrollmentService {
       );
 
       if (response.statusCode != 200 && response.statusCode != 201) {
-        throw Exception("Failed: ${response.body}");
+        throw Exception(_message(response.body));
 
       } else {
       }

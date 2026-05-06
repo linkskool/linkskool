@@ -62,6 +62,7 @@ import 'package:linkschool/modules/providers/explore/lesson_quiz_provider.dart';
 import 'package:linkschool/modules/providers/explore/studies_question_provider.dart';
 import 'package:linkschool/modules/providers/explore/subject_provider.dart';
 import 'package:linkschool/modules/providers/explore/subject_topic_provider.dart';
+import 'package:linkschool/modules/providers/explore/topic_content_provider.dart';
 import 'package:linkschool/modules/providers/explore/videos/video_provider.dart';
 import 'package:linkschool/modules/providers/login/schools_provider.dart';
 import 'package:linkschool/modules/providers/staff/overview.dart';
@@ -136,6 +137,9 @@ List<SingleChildWidget> getAppProviders() {
         create: (_) =>LeaderboardProvider( LeaderboardService()), lazy: true),
     ChangeNotifierProvider(
         create: (_) => SubjectTopicsProvider(SubjectTopicsService()),
+        lazy: true),
+    ChangeNotifierProvider(
+        create: (_) => TopicContentProvider(SubjectTopicsService()),
         lazy: true),
     ChangeNotifierProvider(create: (_) => SubjectProvider(), lazy: true),
     ChangeNotifierProvider(create: (_) => CbtUserProvider(), lazy: true),

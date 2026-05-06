@@ -4,10 +4,9 @@ import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/model/explore/cohorts/upcoming_cohort_model.dart';
 
 class UpcomingCohortService {
-  final String _baseUrl = "${EnvConfig.apiBaseUrl}/public/learning/profiles";
+  final String _baseUrl = "${EnvConfig.apiBaseUrl}/public/programs/cohorts";
 
   Future<UpcomingCohortResponseModel> fetchUpcomingCohort({
-    required int profileId,
     required String slug,
   }) async {
     try {
@@ -17,7 +16,7 @@ class UpcomingCohortService {
       }
 
       final safeSlug = slug.trim();
-      final uri = Uri.parse("$_baseUrl/$profileId/upcoming-cohorts/$safeSlug");
+      final uri = Uri.parse("$_baseUrl/$safeSlug");
 
       final response = await http.get(
         uri,
@@ -33,10 +32,10 @@ class UpcomingCohortService {
         return UpcomingCohortResponseModel.fromJson(decoded);
       }
 
-      throw Exception('Failed to fetch upcoming cohort: ${response.statusCode}');
+      throw Exception(
+          'Failed to fetch upcoming cohort: ${response.statusCode}');
     } catch (e) {
       rethrow;
     }
   }
 }
-

@@ -2,14 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../common/constants.dart';
 import '../../model/explore/courses/course_model.dart';
 import '../../model/explore/courses/program_courses_model.dart';
+import '../../providers/cbt_user_provider.dart';
+import '../../providers/explore/courses/course_provider.dart';
 import '../../providers/explore/courses/enrollment_provider.dart';
 import '../../providers/explore/courses/program_courses_provider.dart';
+import '../cbt/widgets/cbt_auth_dialog.dart';
 import 'course_content_screen.dart';
-import 'course_description_screen.dart';
+import 'course_details_screen.dart';
+import 'widgets/course_image_placeholder.dart';
 import 'course_selection_screen.dart';
 import 'course_waiting_screen.dart';
 
@@ -36,23 +41,72 @@ class ExploreCoursesSeeAllScreen extends StatefulWidget {
 
 class _ExploreCoursesSeeAllScreenState
     extends State<ExploreCoursesSeeAllScreen> {
+  int? _profileId;
+  String? _email;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_resolvePaymentContext());
+      unawaited(_fetchCourses());
+    });
+  }
 
-    if (widget.categorySlug != null && widget.categorySlug!.trim().isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        unawaited(_fetchCourses());
-      });
-    }
+  Future<void> _resolvePaymentContext() async {
+    if (_profileId != null && _email != null) return;
+    if (!mounted) return;
+    final user = context.read<CbtUserProvider>().currentUser;
+    if (user == null) return;
+    _email = user.email;
+    final prefs = await SharedPreferences.getInstance();
+    final savedId = prefs.getInt('active_profile_id');
+    _profileId = savedId ?? (user.profiles.isNotEmpty ? user.profiles.first.id : null);
+  }
+
+  Future<void> _handleSignIn() async {
+    if (!mounted) return;
+    final signedIn = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => const CbtAuthDialog(),
+    );
+    if (signedIn != true || !mounted) return;
+
+    final cbtUserProvider = context.read<CbtUserProvider>();
+    await cbtUserProvider.refreshCurrentUser(forceNetwork: true);
+
+    // Clear so _resolvePaymentContext re-reads the freshly fetched user.
+    _profileId = null;
+    _email = null;
+    await _resolvePaymentContext();
   }
 
   Future<void> _fetchCourses() async {
     final slug = widget.categorySlug?.trim() ?? '';
     if (slug.isEmpty) return;
-    await context.read<ProgramCoursesProvider>().fetchBySlug(slug);
+
+    // Ensure context is resolved before checking profileId.
+    await _resolvePaymentContext();
+    if (!mounted) return;
+
+    var profileId = widget.profileId ?? _profileId;
+    if (profileId == null) {
+      await _handleSignIn();
+      if (!mounted) return;
+      profileId = widget.profileId ?? _profileId;
+      if (profileId == null) return; // user cancelled sign-in or has no profile
+    }
+
+    await context
+        .read<ProgramCoursesProvider>()
+        .fetchBySlug(slug, profileId: profileId);
   }
+
+  // ---------------------------------------------------------------------------
+  // Navigation
+  // ---------------------------------------------------------------------------
 
   Future<void> _openCourseSelection(String slug) async {
     final targetSlug = slug.trim();
@@ -65,121 +119,163 @@ class _ExploreCoursesSeeAllScreenState
       );
       return;
     }
-
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (context) => CourseSelectionScreen(
+        builder: (_) => CourseSelectionScreen(
           slug: targetSlug,
           returnToExploreCourses: true,
         ),
       ),
     );
-
-    if (result == true && mounted) {
-      await _fetchCourses();
-    }
+    if (result == true && mounted) await _fetchCourses();
   }
 
-  Future<void> _handleCourseTap(
-      BuildContext context, CourseModel course) async {
-    final enrollmentProvider = context.read<EnrollmentProvider>();
-    final categoryLabel = widget.categoryName;
-    final courseCategoryId = course.programId ?? widget.categoryId;
-    final imageUrl = course.imageUrl.startsWith('https')
-        ? course.imageUrl
-        : 'https://linkskool.net/${course.imageUrl}';
+  Future<void> _handleCourseTap(CourseModel course) async {
+    if (!mounted) return;
 
-    bool isEnrolled = course.isEnrolled;
-    if (!isEnrolled && widget.profileId != null && course.cohortId != null) {
-      try {
-        isEnrolled = await enrollmentProvider.checkPaymentStatus(
-          cohortId: course.cohortId!.toString(),
-          profileId: widget.profileId!,
-        );
-      } catch (_) {
-        isEnrolled = course.isEnrolled;
-      }
-    }
-
-    if (isEnrolled) {
-      final cohortStart = course.cohortStartDate != null
-          ? DateTime.tryParse(course.cohortStartDate!)
-          : null;
-
-      if (cohortStart != null && DateTime.now().isBefore(cohortStart)) {
-        if (!context.mounted) return;
+    final nextAction = course.nextAction ?? 'description';
+    switch (nextAction) {
+      case 'content':
         await Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => CourseWaitingScreen(
-              slug: course.slug ?? '',
-              providerSubtitle: 'Powered By Digital Dreams',
-              category: categoryLabel.toUpperCase(),
-              categoryColor: widget.categoryColor,
-              categoryId: courseCategoryId,
-              isFree: course.isFree,
-              trialExpiryDate: course.trialExpiryDate,
-              profileId: widget.profileId,
-              trialType: course.trialType,
-              trialValue: course.trialValue,
-              lessonsTaken: course.lessonsTaken,
-              cohortCost: course.cost.toInt(),
+            builder: (_) => CourseContentScreen(
+              cohortId: course.cohortId,
+              slug: course.slug,
             ),
           ),
         );
+
+      case 'waiting':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CourseWaitingScreen(
+              cohortId: course.cohortId,
+              slug: course.slug,
+            ),
+          ),
+        );
+
+      case 'payment':
+        await _handlePaymentAction(course);
+        return; // overrideNextAction already called inside; skip refresh below
+
+      case 'description':
+      default:
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CourseDetailsScreen(
+              cohortId: course.cohortId,
+              slug: course.slug,
+            ),
+          ),
+        );
+    }
+
+    // Refresh both the program list and the main explore list so nextAction
+    // is up to date when the user returns to either screen.
+    if (mounted) {
+      unawaited(_fetchCourses());
+      context.read<ExploreCourseProvider>().silentRefresh(
+            profileId: widget.profileId ?? _profileId,
+          );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Payment
+  // ---------------------------------------------------------------------------
+
+  Future<void> _handlePaymentAction(CourseModel course) async {
+    await _resolvePaymentContext();
+    if (!mounted) return;
+
+    final enrollmentProvider = context.read<EnrollmentProvider>();
+    try {
+      final paymentResponse = await enrollmentProvider.initiateMobilePayment({
+        'profile_id': _profileId,
+        'cohort_id': course.cohortId,
+        'course_id': course.id,
+        'email': _email,
+        'program_id': course.programId,
+      }, course.cohortId.toString());
+      if (!mounted) return;
+
+      final paymentData = paymentResponse['data'] as Map<String, dynamic>?;
+      final paymentUrl = paymentData?['payment_url'] as String?;
+      final reference = paymentData?['reference'] as String?;
+
+      if (paymentUrl == null || reference == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to initialize payment.')));
         return;
       }
 
-      if (!context.mounted) return;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => CourseContentScreen(
-            lessonImage: imageUrl,
-            cohortId: course.cohortId.toString(),
-            isFree: course.isFree,
-            trialExpiryDate: course.trialExpiryDate,
-            courseTitle: course.courseName,
-            courseDescription: course.description,
-            provider: categoryLabel,
-            courseId: course.id,
-            courseName: course.courseName,
-            categoryId: courseCategoryId,
-            providerSubtitle: 'Powered By Digital Dreams',
-            category: categoryLabel.toUpperCase(),
-            categoryColor: widget.categoryColor,
-            profileId: widget.profileId,
-            trialType: course.trialType,
-            trialValue: course.trialValue,
-            lessonsTaken: course.lessonsTaken,
-            cohortCost: course.cost.toInt(),
-          ),
-        ),
-      );
-      return;
-    }
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => EnrollmentPaymentWebViewScreen(paymentUrl: paymentUrl),
+      ));
+      if (!mounted) return;
 
-    if (!context.mounted) return;
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => CourseDescriptionScreen(
-          profileId: widget.profileId,
-          course: course,
-          categoryName: categoryLabel,
-          categoryId: courseCategoryId,
-          provider: categoryLabel,
-          cohortId: course.cohortId.toString(),
-          isFree: course.isFree,
-          trialExpiryDate: course.trialExpiryDate,
-          providerSubtitle: 'Powered By Digital Dreams',
-          categoryColor: widget.categoryColor,
-          hasEnrolled: isEnrolled,
-        ),
-      ),
-    );
+      final statusResponse =
+          await enrollmentProvider.checkCheckoutStatus(reference);
+      if (!mounted) return;
+
+      final statusNextAction =
+          (statusResponse['data'] as Map<String, dynamic>?)?['nextAction']
+              as String?;
+
+      if (statusNextAction == null || statusNextAction == 'payment') {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Payment not completed. Please try again.')));
+        return;
+      }
+
+      // Immediately update both the program list and the main explore list.
+      if (course.cohortId != null) {
+        context
+            .read<ProgramCoursesProvider>()
+            .overrideNextAction(course.cohortId!, statusNextAction);
+        context
+            .read<ExploreCourseProvider>()
+            .overrideNextAction(course.cohortId!, statusNextAction);
+      }
+
+      if (statusNextAction == 'waiting') {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CourseWaitingScreen(
+              cohortId: course.cohortId,
+              slug: course.slug,
+            ),
+          ),
+        );
+      } else {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CourseContentScreen(
+              cohortId: course.cohortId,
+              slug: course.slug,
+            ),
+          ),
+        );
+      }
+
+      if (mounted) unawaited(_fetchCourses());
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Payment failed: $e')));
+    }
   }
+
+  // ---------------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -195,10 +291,11 @@ class _ExploreCoursesSeeAllScreenState
             appBar: Constants.customAppBar(
               context: context,
               showBackButton: true,
-              title: '$title Courses',
+              title: title,
             ),
             backgroundColor: const Color(0xFFF7F8FC),
-            body: const Center(child: CircularProgressIndicator()),
+            body:
+                const Center(child: CircularProgressIndicator(color: Color(0xFFFFA500))),
           );
         }
 
@@ -207,207 +304,201 @@ class _ExploreCoursesSeeAllScreenState
             appBar: Constants.customAppBar(
               context: context,
               showBackButton: true,
-              title: '$title Courses',
+              title: title,
             ),
             backgroundColor: const Color(0xFFF7F8FC),
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(
-                  provider.errorMessage,
-                  textAlign: TextAlign.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.wifi_off_rounded,
+                        size: 48, color: Colors.grey),
+                    const SizedBox(height: 16),
+                    Text(
+                      provider.errorMessage,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey.shade600),
+                    ),
+                    const SizedBox(height: 20),
+                    ElevatedButton(
+                      onPressed: _fetchCourses,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFFA500),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
+                      child: const Text('Retry'),
+                    ),
+                  ],
                 ),
               ),
             ),
           );
         }
 
-        return _buildScaffold(
-          context: context,
-          title: '$title Courses',
-          courses: displayCourses,
-          program: provider.program,
+        return Scaffold(
+          backgroundColor: const Color(0xFFF7F8FC),
+          appBar: Constants.customAppBar(
+            context: context,
+            showBackButton: true,
+            title: title,
+          ),
+          body: Column(
+            children: [
+              _buildHeroCard(provider.program),
+              Expanded(
+                child: displayCourses.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.school_outlined,
+                              size: 56,
+                              color: widget.categoryColor.withValues(alpha: 0.6),
+                            ),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'No courses available',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'This category does not have any courses yet.',
+                              style: TextStyle(color: Colors.grey.shade600),
+                            ),
+                          ],
+                        ),
+                      )
+                    : RefreshIndicator(
+                        color: const Color(0xFFFFA500),
+                        onRefresh: _fetchCourses,
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                          itemCount: displayCourses.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Text(
+                                  '${displayCourses.length} Course${displayCourses.length == 1 ? '' : 's'}',
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                              );
+                            }
+                            final course = displayCourses[index - 1];
+                            return Padding(
+                              padding: EdgeInsets.only(
+                                bottom: index == displayCourses.length ? 0 : 12,
+                              ),
+                              child: _buildCourseCard(course),
+                            );
+                          },
+                        ),
+                      ),
+              ),
+            ],
+          ),
         );
       },
     );
   }
 
-  Widget _buildScaffold({
-    required BuildContext context,
-    required String title,
-    required List<CourseModel> courses,
-    required ProgramModel? program,
-  }) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-      appBar: Constants.customAppBar(
-        context: context,
-        showBackButton: true,
-        title: title,
-      ),
-      body: Column(
-        children: [
-          _buildHeroCard(program),
-          Expanded(
-            child: courses.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.school_outlined,
-                          size: 56,
-                          color: widget.categoryColor.withValues(alpha: 0.85),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'No courses available',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'This category does not have any courses yet.',
-                          style: TextStyle(color: Colors.grey.shade600),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                    children: [
-                      const Text(
-                        'Courses',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF111827),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ...courses.asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final course = entry.value;
-                        return Padding(
-                          padding: EdgeInsets.only(
-                            bottom: index == courses.length - 1 ? 0 : 12,
-                          ),
-                          child: _buildCourseCard(
-                            context: context,
-                            course: course,
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
+  // ---------------------------------------------------------------------------
+  // Hero card
+  // ---------------------------------------------------------------------------
 
   Widget _buildHeroCard(ProgramModel? program) {
     final shortName = (program?.shortname ?? '').trim();
-    final fallbackName = (program?.name ?? widget.categoryName).trim();
-    final heroTitle = shortName.isNotEmpty
-        ? shortName
-        : (fallbackName.isNotEmpty ? fallbackName : 'Programme');
-    final heroDescription = (program?.description ?? '').trim().isNotEmpty
-        ? program!.description.trim()
-        : 'Pick your preferred course and continue to enrollment.';
+    final name = (program?.name ?? widget.categoryName).trim();
+    final heroTitle = name.isNotEmpty ? name : 'Programme';
     final targetSlug = (program?.slug ?? widget.categorySlug ?? '').trim();
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 22),
-      color: const Color(0xFF1F2A67),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF111827), Color(0xFF1F2937)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              shortName.isNotEmpty ? shortName.toUpperCase() : 'PROGRAM',
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-                letterSpacing: 0.4,
+          if (shortName.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFA500).withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                shortName.toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFFFFA500),
+                  letterSpacing: 0.8,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
           Text(
-            'Enroll in $heroTitle',
+            heroTitle,
             style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
               color: Colors.white,
-              height: 1.3,
+              height: 1.25,
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            heroDescription,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13,
-              color: Color(0xFFD7D4FF),
-              height: 1.4,
-            ),
           ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: targetSlug.isEmpty
-                  ? null
-                  : () async {
-                      await _openCourseSelection(targetSlug);
-                    },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFFA500),
-                disabledBackgroundColor: const Color(0xFFF9D28A),
-                foregroundColor: const Color(0xFF1F2937),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                elevation: 2,
-                shadowColor: const Color(0x30FFA500),
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.play_circle_fill_rounded, size: 18),
-                  SizedBox(width: 8),
-                  Text(
-                    'Enroll Now',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
+          if (targetSlug.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => _openCourseSelection(targetSlug),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFFA500),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ],
+                  elevation: 0,
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                child: const Text('Enroll Now'),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildCourseCard({
-    required BuildContext context,
-    required CourseModel course,
-  }) {
+  // ---------------------------------------------------------------------------
+  // Course card
+  // ---------------------------------------------------------------------------
+
+  Widget _buildCourseCard(CourseModel course) {
     final imageUrl = course.imageUrl.startsWith('https')
         ? course.imageUrl
         : 'https://linkskool.net/${course.imageUrl}';
@@ -419,7 +510,7 @@ class _ExploreCoursesSeeAllScreenState
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _handleCourseTap(context, course),
+        onTap: () => _handleCourseTap(course),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -436,24 +527,20 @@ class _ExploreCoursesSeeAllScreenState
                       child: Image.network(
                         imageUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            color: Colors.grey.shade200,
-                            alignment: Alignment.center,
-                            child: Icon(
-                              Icons.image_not_supported,
-                              color: Colors.grey.shade500,
-                              size: 28,
-                            ),
-                          );
+                        loadingBuilder: (_, child, progress) {
+                          if (progress == null) return child;
+                          return const CourseImageSkeleton(
+                              width: 96, height: 76);
                         },
+                        errorBuilder: (_, __, ___) =>
+                            const CourseImageError(iconSize: 28),
                       ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.only(right: 50, top: 2),
+                      padding: const EdgeInsets.only(right: 60, top: 2),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -475,7 +562,7 @@ class _ExploreCoursesSeeAllScreenState
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey.shade700,
+                              color: Colors.grey.shade600,
                               height: 1.35,
                             ),
                           ),
@@ -489,12 +576,7 @@ class _ExploreCoursesSeeAllScreenState
             Positioned(
               top: 8,
               right: 8,
-              child: _badge(
-                course.isEnrolled ? 'Enrolled' : 'Open',
-                course.isEnrolled
-                    ? Colors.green.shade700
-                    : Colors.orange.shade700,
-              ),
+              child: _statusBadge(course),
             ),
           ],
         ),
@@ -502,18 +584,28 @@ class _ExploreCoursesSeeAllScreenState
     );
   }
 
-  Widget _badge(String text, Color color) {
+  Widget _statusBadge(CourseModel course) {
+    final (label, color) = switch (course.nextAction ?? '') {
+      'content' => ('Continue', const Color(0xFF059669)),
+      'waiting' => ('Starting Soon', const Color(0xFF2563EB)),
+      'payment' => ('Pay to Unlock', const Color(0xFFD97706)),
+      'description' => ('Open', const Color(0xFF6B7280)),
+      _ => course.isEnrolled
+          ? ('Continue', const Color(0xFF059669))
+          : ('Open', const Color(0xFF6B7280)),
+    };
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.95),
+        color: color,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        text,
+        label,
         style: const TextStyle(
           color: Colors.white,
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: FontWeight.w700,
         ),
       ),

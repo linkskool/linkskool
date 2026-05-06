@@ -3,7 +3,6 @@ import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/ads/cbt_scoped_ad_manager.dart';
-import 'package:linkschool/modules/explore/cbt/cbt_study/cbt_study_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_actions_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/models/study_session_stats.dart';
@@ -121,28 +120,12 @@ class _StudyProgressDashboardState extends State<StudyProgressDashboard>
             topicTitle: widget.topics!.isNotEmpty
                 ? widget.topics!.first
                 : widget.subject!,
-            onPracticeTap: () {
-              StudyAdManager.instance
-                  .showIfEligible(
-                context: context,
-                trigger: CbtScopedAdTrigger.topicStart,
-              )
-                  .then((_) {
-                if (!mounted) return;
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => CBTStudyScreen(
-                      subject: widget.subject!,
-                      topics: widget.topics!,
-                      topicIds: widget.topicIds!,
-                      courseId: widget.courseId!,
-                      examTypeId: widget.examTypeId!,
-                    ),
-                  ),
-                );
-              });
-            },
+            subject: widget.subject,
+            topics: widget.topics,
+            topicIds: widget.topicIds,
+            courseId: widget.courseId,
+            examTypeId: widget.examTypeId,
+            onPracticeTap: () {},
           ),
         ),
       );

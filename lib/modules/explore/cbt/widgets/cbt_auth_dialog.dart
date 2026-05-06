@@ -3,6 +3,7 @@ import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/providers/cbt_user_provider.dart';
 import 'package:linkschool/modules/services/firebase_auth_service.dart';
+import 'package:linkschool/modules/widgets/dob_picker_bottom_sheet.dart';
 import 'package:provider/provider.dart';
 
 class CbtAuthDialog extends StatefulWidget {
@@ -114,6 +115,13 @@ class _CbtAuthDialogState extends State<CbtAuthDialog>
       return;
     }
 
+    if (password.length < 8) {
+      setState(() {
+        _errorMessage = 'Password must be at least 8 characters.';
+      });
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -168,6 +176,13 @@ class _CbtAuthDialogState extends State<CbtAuthDialog>
     if (email.isEmpty || password.isEmpty) {
       setState(() {
         _errorMessage = 'Please enter your email and password.';
+      });
+      return;
+    }
+
+    if (password.length < 8) {
+      setState(() {
+        _errorMessage = 'Password must be at least 8 characters.';
       });
       return;
     }
@@ -914,10 +929,9 @@ class _CbtAuthDialogState extends State<CbtAuthDialog>
                       icon: const Icon(Icons.calendar_today, size: 18),
                       onPressed: () async {
                         final now = DateTime.now();
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate:
-                              DateTime(now.year - 16, now.month, now.day),
+                        final picked = await showDobPickerBottomSheet(
+                          context,
+                          initial: DateTime(now.year - 16, now.month, now.day),
                           firstDate: DateTime(1950),
                           lastDate: DateTime(now.year - 3, now.month, now.day),
                         );

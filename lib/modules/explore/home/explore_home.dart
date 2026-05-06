@@ -10,6 +10,7 @@ import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/explore/home/news/all_news_screen.dart';
 import 'package:linkschool/modules/explore/home/explore_item.dart';
 import 'package:linkschool/modules/explore/home/news/news_details.dart';
+import 'package:linkschool/modules/model/explore/home/news/news_model.dart';
 import 'package:linkschool/modules/providers/explore/home/news_provider.dart';
 import 'package:linkschool/modules/providers/explore/home/announcement_provider.dart';
 import 'package:linkschool/modules/explore/videos/level_subject_selector_modal.dart';
@@ -52,6 +53,8 @@ class _ExploreHomeState extends State<ExploreHome>
   final Set<int> _loadedNativeAdPositions = <int>{};
   final List<int> _adPositions = [];
   int _lastAdNewsCount = -1;
+
+  String _selectedCategory = 'All';
 
   // Track which button is currently pressed for visual feedback
   int? _pressedButtonIndex;
@@ -462,6 +465,10 @@ class _ExploreHomeState extends State<ExploreHome>
     final bool showNewsSkeleton = _isInitialContentLoading ||
         (newsProvider.isLoadingLatest && newsProvider.latestNews.isEmpty);
 
+    final List<NewsModel> displayedNews = _selectedCategory == 'All'
+        ? newsProvider.latestNews
+        : newsProvider.getLatestNewsByCategory(_selectedCategory);
+
     _showNetworkMessage(newsProvider.errorMessage);
     _showNetworkMessage(announcementProvider.errorMessage);
 
@@ -535,6 +542,7 @@ class _ExploreHomeState extends State<ExploreHome>
             setState(() {
               _lastAdNewsCount = -1;
               _imagesPrecached = false;
+              _selectedCategory = 'All';
             });
             Provider.of<NewsProvider>(context, listen: false).fetchLatestNews();
             Provider.of<AnnouncementProvider>(context, listen: false)
@@ -801,7 +809,7 @@ class _ExploreHomeState extends State<ExploreHome>
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              'News',
+                              'Feeds',
                               style: AppTextStyles.normal600(
                                 fontSize: 20,
                                 color: AppColors.text2Light,
@@ -809,16 +817,35 @@ class _ExploreHomeState extends State<ExploreHome>
                             ),
                           ],
                         ),
-                        TextButton(
-                          onPressed:
-                              showNewsSkeleton ? null : _navigatorAllNews,
-                          child: const Text(
-                            'See all',
-                            style: TextStyle(
-                              decoration: TextDecoration.underline,
-                              color: AppColors.text2Light,
-                              fontFamily: 'Urbanist',
-                              fontWeight: FontWeight.w500,
+                        Material(
+                          color: AppColors.text2Light.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                          child: InkWell(
+                            onTap: showNewsSkeleton ? null : _navigatorAllNews,
+                            borderRadius: BorderRadius.circular(14),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 9,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'See all',
+                                    style: AppTextStyles.normal700(
+                                      fontSize: 14,
+                                      color: AppColors.text2Light,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: AppColors.text2Light,
+                                    size: 17,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -828,14 +855,37 @@ class _ExploreHomeState extends State<ExploreHome>
                 ),
               ),
             ),
+            // Category chips
+            if (!showNewsSkeleton && newsProvider.latestCategories.isNotEmpty)
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 48,
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0,
+                      vertical: 5,
+                    ),
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      'All',
+                      ...newsProvider.latestCategories,
+                    ].map(_buildNewsCategoryChip).toList(),
+                  ),
+                ),
+              ),
+            if (!showNewsSkeleton && newsProvider.latestCategories.isNotEmpty)
+              const SliverToBoxAdapter(child: SizedBox(height: 8)),
+
             if (showNewsSkeleton)
               _buildNewsLoadingSliver()
             else
               SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
-                    if (_shouldShowAdAtPosition(
-                        index, newsProvider.latestNews.length)) {
+                    final bool showAds = _selectedCategory == 'All';
+
+                    if (showAds &&
+                        _shouldShowAdAtPosition(index, displayedNews.length)) {
                       final ad = _nativeAds[index];
                       final isLoaded = ad != null &&
                           _loadedNativeAdPositions.contains(index);
@@ -852,13 +902,17 @@ class _ExploreHomeState extends State<ExploreHome>
                       return const SizedBox.shrink();
                     }
 
-                    final newsIndex =
-                        _getNewsIndex(index, newsProvider.latestNews.length);
-                    if (newsIndex >= newsProvider.latestNews.length) {
+                    final newsIndex = showAds
+                        ? _getNewsIndex(index, displayedNews.length)
+                        : index;
+                    if (newsIndex < 0 || newsIndex >= displayedNews.length) {
                       return const SizedBox.shrink();
                     }
 
-                    final news = newsProvider.latestNews[newsIndex];
+                    final news = displayedNews[newsIndex];
+                    final category =
+                        newsProvider.getLatestCategoryForNews(news.id) ??
+                            'General';
 
                     Duration difference = detemethods(news.date_posted);
                     return _buildAnimatedCard(
@@ -877,12 +931,14 @@ class _ExploreHomeState extends State<ExploreHome>
                             newsContent: stripHtml(news.content),
                             time: formatDuration(difference),
                             imageUrl: news.imageUrl,
-                            authorName: news.author_name,
+                            category: category,
                             isRecommended: news.recommended == 1,
                           )),
                     );
                   },
-                  childCount: _getListItemCount(newsProvider.latestNews.length),
+                  childCount: _selectedCategory == 'All'
+                      ? _getListItemCount(displayedNews.length)
+                      : displayedNews.length,
                 ),
               ),
 
@@ -975,6 +1031,57 @@ class _ExploreHomeState extends State<ExploreHome>
     );
   }
 
+  Widget _buildNewsCategoryChip(String category) {
+    final isSelected = _selectedCategory == category;
+    final borderColor =
+        isSelected ? AppColors.text2Light : const Color(0xFFE1E7EF);
+    final textColor =
+        isSelected ? Colors.white : AppColors.text2Light.withValues(alpha: 0.9);
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 10),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: () => setState(() => _selectedCategory = category),
+          borderRadius: BorderRadius.circular(12),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.text2Light : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor),
+              boxShadow: [
+                BoxShadow(
+                  color:
+                      Colors.black.withValues(alpha: isSelected ? 0.08 : 0.03),
+                  blurRadius: isSelected ? 8 : 5,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Text(
+              category,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.2,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: textColor,
+                fontFamily: 'Urbanist',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Duration detemethods(String dopString) {
     // String dopString = "2024-02-15T12:00:00.000Z"; // Example value from API
     DateTime dop = DateTime.parse(dopString); // Convert to DateTime
@@ -1003,18 +1110,24 @@ class _ExploreHomeState extends State<ExploreHome>
     if (duration.isNegative) return 'just now';
 
     final seconds = duration.inSeconds;
-    if (seconds < 60) return '$seconds seconds ago';
+    if (seconds < 60) return _formatAgo(seconds, 'second');
 
     final minutes = duration.inMinutes;
-    if (minutes < 60) return '$minutes minutes ago';
+    if (minutes < 60) return _formatAgo(minutes, 'minute');
 
     final hours = duration.inHours;
-    if (hours < 24) return '$hours hours ago';
+    if (hours < 24) return _formatAgo(hours, 'hour');
 
     final days = duration.inDays;
-    if (days < 7) return '$days days ago';
+    if (days < 7) return _formatAgo(days, 'day');
 
-    return '${days ~/ 7} weeks ago';
+    return _formatAgo(days ~/ 7, 'week');
+  }
+
+  String _formatAgo(int value, String unit) {
+    if (value <= 0) return 'just now';
+    final suffix = value == 1 ? unit : '${unit}s';
+    return '$value $suffix ago';
   }
 
   // Pre-cache images for news and announcements into memory + disk cache
@@ -1343,7 +1456,7 @@ class _ExploreHomeState extends State<ExploreHome>
     required String newsContent,
     required String time,
     required String imageUrl,
-    required String authorName,
+    required String category,
     required bool isRecommended,
   }) {
     return Container(
@@ -1456,43 +1569,14 @@ class _ExploreHomeState extends State<ExploreHome>
                           ],
                         ),
                       ),
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.person_outline,
-                            size: 12,
-                            color: AppColors.text4Light,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              authorName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.normal400(
-                                fontSize: 11.0,
-                                color: AppColors.text4Light,
-                              ),
-                            ),
-                          ),
-                        ],
+                    Flexible(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _NewsFeedCategoryBadge(label: category),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      Icons.access_time,
-                      size: 12,
-                      color: AppColors.text4Light,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      time,
-                      style: AppTextStyles.normal400(
-                        fontSize: 11.0,
-                        color: AppColors.text4Light,
-                      ),
-                    ),
+                    const SizedBox(width: 14),
+                    _NewsTimeLabel(time: time),
                   ],
                 ),
               ],
@@ -1500,6 +1584,63 @@ class _ExploreHomeState extends State<ExploreHome>
           ),
         ],
       ),
+    );
+  }
+}
+
+class _NewsFeedCategoryBadge extends StatelessWidget {
+  final String label;
+
+  const _NewsFeedCategoryBadge({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.text2Light.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: AppColors.text2Light.withValues(alpha: 0.14),
+        ),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.normal700(
+          fontSize: 11,
+          color: AppColors.text2Light,
+        ),
+      ),
+    );
+  }
+}
+
+class _NewsTimeLabel extends StatelessWidget {
+  final String time;
+
+  const _NewsTimeLabel({required this.time});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.access_time,
+          size: 12,
+          color: AppColors.text4Light,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          time,
+          style: AppTextStyles.normal400(
+            fontSize: 11.0,
+            color: AppColors.text4Light,
+          ),
+        ),
+      ],
     );
   }
 }

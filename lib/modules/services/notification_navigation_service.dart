@@ -5,12 +5,11 @@ import 'package:linkschool/modules/explore/cbt/cbt_dashboard.dart';
 import 'package:linkschool/modules/explore/cbt/discussion/cbt_discussion_detail_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_plans_screen.dart';
 import 'package:linkschool/modules/explore/courses/forum/topic_detail_screen.dart';
-import 'package:linkschool/modules/explore/courses/course_description_screen.dart';
+import 'package:linkschool/modules/explore/courses/course_details_screen.dart';
 import 'package:linkschool/modules/explore/courses/course_detail_screen.dart';
 import 'package:linkschool/modules/explore/courses/course_selection_screen.dart';
 import 'package:linkschool/modules/explore/courses/explore_courses_see_all_screen.dart';
 import 'package:linkschool/modules/explore/home/news/news_details.dart';
-import 'package:linkschool/modules/model/explore/courses/course_model.dart';
 import 'package:linkschool/modules/model/explore/home/news/news_model.dart';
 import 'package:linkschool/modules/providers/explore/home/news_provider.dart';
 import 'package:linkschool/modules/providers/explore/courses/discussion_provider.dart';
@@ -104,9 +103,10 @@ class NotificationNavigationService {
         debugPrint('Routing deep link -> CourseDetailScreen');
         _navigateToCourseDetail(data);
         break;
+      case 'course_details_by_ref':
       case 'course_description_by_ref':
-        debugPrint('Routing deep link -> CourseDescriptionScreen');
-        await _navigateToCourseDescriptionByRef(data);
+        debugPrint('Routing deep link -> CourseDetailsScreen');
+        await _navigateToCourseDetailsByRef(data);
         break;
       case 'program_enroll':
         debugPrint('Routing deep link -> CourseSelectionScreen');
@@ -444,7 +444,7 @@ class NotificationNavigationService {
         segments.length >= 2) {
       data.putIfAbsent('course_id', () => segments[1]);
       if (_stringFrom(data, ['ref']).isNotEmpty) {
-        data.putIfAbsent('type', () => 'course_description_by_ref');
+        data.putIfAbsent('type', () => 'course_details_by_ref');
       } else if (data.containsKey('lesson_id')) {
         data.putIfAbsent('type', () => 'course_content');
       } else {
@@ -520,7 +520,7 @@ class NotificationNavigationService {
     return data;
   }
 
-  Future<void> _navigateToCourseDescriptionByRef(
+  Future<void> _navigateToCourseDetailsByRef(
     Map<String, dynamic> data,
   ) async {
     final ref = _stringFrom(data, ['ref']);
@@ -528,15 +528,7 @@ class NotificationNavigationService {
       return;
     }
 
-    final courseId = _intFrom(data, ['course_id', 'courseId']) ?? 0;
     final cohortIdValue = _stringFrom(data, ['cohort_id', 'cohortId']);
-    final cohortId =
-        cohortIdValue.isNotEmpty ? cohortIdValue : courseId.toString();
-    final categoryId = _intFrom(data, ['program_id', 'programId']) ?? 0;
-    final categoryName = _stringFrom(
-      data,
-      ['program_name', 'provider', 'course_provider', 'courseName'],
-    );
 
     final navigator = _navigatorKey?.currentState;
     if (navigator == null) {
@@ -545,35 +537,9 @@ class NotificationNavigationService {
 
     navigator.push(
       MaterialPageRoute(
-        builder: (context) => CourseDescriptionScreen(
-          course: CourseModel(
-            id: courseId,
-            programId: categoryId,
-            courseName: categoryName,
-            description: '',
-            imageUrl: '',
-            hasActiveCohort: true,
-            cohortId: int.tryParse(cohortId),
-            isFree: false,
-            trialType: null,
-            trialValue: 0,
-            cost: 0.0,
-            isEnrolled: false,
-            isCompleted: false,
-            enrollmentStatus: null,
-            paymentStatus: null,
-            lessonsTaken: null,
-            trialExpiryDate: null,
-          ),
-          provider: categoryName.isNotEmpty ? categoryName : 'Linkskool',
-          categoryName: categoryName.isNotEmpty ? categoryName : 'Linkskool',
-          categoryId: categoryId,
-          cohortId: cohortId,
-          providerSubtitle: 'Powered By Digital Dreams',
-          categoryColor: const Color(0xFF6366F1),
-          profileId: _intFrom(data, ['profile_id', 'profileId']),
-          hasEnrolled: false,
-          cohortRef: ref,
+        builder: (context) => CourseDetailsScreen(
+          cohortId: int.tryParse(cohortIdValue),
+          slug: ref,
         ),
       ),
     );

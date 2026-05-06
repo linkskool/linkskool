@@ -27,7 +27,7 @@ class ProgramCoursesResponseModel {
 
 class ProgramCoursesDataModel {
   final ProgramModel program;
-  final List<ProgramCourseModel> courses;
+  final List<CourseModel> courses;
 
   ProgramCoursesDataModel({
     required this.program,
@@ -35,17 +35,25 @@ class ProgramCoursesDataModel {
   });
 
   factory ProgramCoursesDataModel.fromJson(Map<String, dynamic> json) {
-    return ProgramCoursesDataModel(
-      program: ProgramModel.fromJson(
-        Map<String, dynamic>.from(json['program'] ?? const {}),
-      ),
-      courses: (json['courses'] as List<dynamic>?)
-              ?.map((item) => ProgramCourseModel.fromJson(
-                    Map<String, dynamic>.from(item as Map),
-                  ))
-              .toList() ??
-          [],
-    );
+    // Support both { program: {...}, courses: [...] } and flat program fields.
+    final programMap = json['program'] is Map<String, dynamic>
+        ? json['program'] as Map<String, dynamic>
+        : json;
+    final program = ProgramModel.fromJson(Map<String, dynamic>.from(programMap));
+
+    final rawCourses =
+        (json['courses'] as List<dynamic>?) ?? const <dynamic>[];
+    final courses = <CourseModel>[];
+    for (final item in rawCourses) {
+      try {
+        courses.add(CourseModel.fromJson(
+          Map<String, dynamic>.from(item as Map),
+          programIdOverride: program.id,
+        ));
+      } catch (_) {}
+    }
+
+    return ProgramCoursesDataModel(program: program, courses: courses);
   }
 }
 
@@ -56,12 +64,6 @@ class ProgramModel {
   final String description;
   final String? imageUrl;
   final String? shortname;
-  final String? sponsor;
-  final String? startDate;
-  final String? videoUrl;
-  final String? whatsappGroupLink;
-  final int? courseCount;
-  final dynamic onboardingSteps;
 
   ProgramModel({
     required this.id,
@@ -70,12 +72,6 @@ class ProgramModel {
     required this.description,
     this.imageUrl,
     this.shortname,
-    this.sponsor,
-    this.startDate,
-    this.videoUrl,
-    this.whatsappGroupLink,
-    this.courseCount,
-    this.onboardingSteps,
   });
 
   factory ProgramModel.fromJson(Map<String, dynamic> json) {
@@ -86,14 +82,6 @@ class ProgramModel {
       description: json['description']?.toString() ?? '',
       imageUrl: json['image_url']?.toString(),
       shortname: json['shortname']?.toString(),
-      sponsor: json['sponsor']?.toString(),
-      startDate: json['start_date']?.toString(),
-      videoUrl: json['video_url']?.toString(),
-      whatsappGroupLink: json['whatsapp_group_link']?.toString(),
-      courseCount: json['course_count'] is int
-          ? json['course_count'] as int
-          : int.tryParse(json['course_count']?.toString() ?? ''),
-      onboardingSteps: json['onboarding_steps'],
     );
   }
 }
@@ -104,7 +92,6 @@ class ProgramCourseModel {
   final String description;
   final String? imageUrl;
   final String? startDate;
-  final String? videoUrl;
   final ProgramCourseCohortModel? cohort;
 
   ProgramCourseModel({
@@ -113,7 +100,6 @@ class ProgramCourseModel {
     required this.description,
     this.imageUrl,
     this.startDate,
-    this.videoUrl,
     this.cohort,
   });
 
@@ -124,7 +110,6 @@ class ProgramCourseModel {
       description: json['description']?.toString() ?? '',
       imageUrl: json['image_url']?.toString(),
       startDate: json['start_date']?.toString(),
-      videoUrl: json['video_url']?.toString(),
       cohort: json['cohort'] is Map<String, dynamic>
           ? ProgramCourseCohortModel.fromJson(
               Map<String, dynamic>.from(json['cohort'] as Map),
@@ -135,33 +120,27 @@ class ProgramCourseModel {
 
   CourseModel toCourseModel({int? programId}) {
     final cohortSlug = cohort?.slug?.trim();
+    if (cohortSlug == null || cohortSlug.isEmpty) {
+      throw const FormatException('Course cohort slug is required');
+    }
 
     return CourseModel(
       id: courseId,
       programId: programId,
       courseName: courseName,
-      courseTitle: courseName,
       description: description,
       imageUrl: imageUrl ?? '',
-      hasActiveCohort: cohort != null,
       cohortId: cohort?.cohortId,
       isFree: cohort?.isFree ?? false,
       trialType: cohort?.trialType,
       trialValue: cohort?.trialValue ?? 0,
       cost: cohort?.cost ?? 0,
       isEnrolled: false,
-      isCompleted: false,
-      enrollmentStatus: null,
-      paymentStatus: null,
       lessonsTaken: null,
-      trialExpiryDate: null,
-      slug: cohortSlug?.isNotEmpty == true ? cohortSlug : null,
+      slug: cohortSlug,
       discount: cohort?.discount ?? 0,
       learningType: cohort?.learningType,
-      videoUrl: videoUrl ?? cohort?.videoUrl,
-      enrollmentDeadline: cohort?.enrollmentDeadline,
       cohortStartDate: startDate,
-      cohortEndDate: null,
     );
   }
 }
@@ -175,10 +154,7 @@ class ProgramCourseCohortModel {
   final String? trialType;
   final int trialValue;
   final bool isFree;
-  final String? enrollmentDeadline;
   final String? learningType;
-  final String? whatsappGroupLink;
-  final String? videoUrl;
 
   ProgramCourseCohortModel({
     required this.cohortId,
@@ -189,10 +165,7 @@ class ProgramCourseCohortModel {
     this.trialType,
     required this.trialValue,
     required this.isFree,
-    this.enrollmentDeadline,
     this.learningType,
-    this.whatsappGroupLink,
-    this.videoUrl,
   });
 
   factory ProgramCourseCohortModel.fromJson(Map<String, dynamic> json) {
@@ -215,10 +188,7 @@ class ProgramCourseCohortModel {
           ? json['trial_value'] as int
           : int.tryParse(json['trial_value']?.toString() ?? '0') ?? 0,
       isFree: json['is_free'] == true || json['is_free'] == 1,
-      enrollmentDeadline: json['enrollment_deadline']?.toString(),
       learningType: json['learning_type']?.toString(),
-      whatsappGroupLink: json['whatsapp_group_link']?.toString(),
-      videoUrl: json['video_url']?.toString(),
     );
   }
 }

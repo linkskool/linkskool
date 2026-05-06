@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:linkschool/modules/model/cbt_user_model.dart';
+import 'package:linkschool/modules/widgets/dob_picker_bottom_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class UserProfileUpdateModal extends StatefulWidget {
@@ -72,24 +73,11 @@ class _UserProfileUpdateModalState extends State<UserProfileUpdateModal> {
     final now = DateTime.now();
     final initial = _birthDate ?? DateTime(now.year - 16, now.month, now.day);
 
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
+    final picked = await showDobPickerBottomSheet(
+      context,
+      initial: initial,
       firstDate: DateTime(1900, 1, 1),
       lastDate: now,
-      helpText: 'Select birth date',
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            dialogTheme:  DialogThemeData(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(20)),
-              ),
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
 
     if (picked != null) setState(() => _birthDate = picked);

@@ -31,6 +31,7 @@ class _AllnewsScreenState extends State<AllnewsScreen>
   bool _isAppOpenAdShowing = false;
   bool _shouldShowAdOnResume = false;
   bool _pendingAppOpenAfterResume = false;
+  bool _isInitialLoadPending = true;
 
   @override
   void initState() {
@@ -38,11 +39,26 @@ class _AllnewsScreenState extends State<AllnewsScreen>
     WidgetsBinding.instance.addObserver(this);
     _scrollController = ScrollController();
     _scrollController.addListener(_handleScroll);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<NewsProvider>(context, listen: false)
-          .fetchAllNews(refresh: true);
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadInitialNews());
     _loadAppOpenAd();
+  }
+
+  Future<void> _loadInitialNews() async {
+    final provider = Provider.of<NewsProvider>(context, listen: false);
+    if (provider.newsmodel.isNotEmpty) {
+      if (mounted) {
+        setState(() => _isInitialLoadPending = false);
+      }
+      return;
+    }
+
+    try {
+      await provider.fetchAllNews(refresh: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isInitialLoadPending = false);
+      }
+    }
   }
 
   @override
@@ -361,7 +377,7 @@ class _AllnewsScreenState extends State<AllnewsScreen>
     final newsProvider = Provider.of<NewsProvider>(context);
     final allNews = getFilteredNews(newsProvider.newsmodel, newsProvider);
 
-    if (newsProvider.isLoading && allNews.isEmpty) {
+    if ((newsProvider.isLoading || _isInitialLoadPending) && allNews.isEmpty) {
       return Scaffold(
         appBar: Constants.customAppBar(
             context: context, title: 'All News', centerTitle: true),
@@ -641,18 +657,24 @@ class _AllnewsScreenState extends State<AllnewsScreen>
     if (duration.isNegative) return 'just now';
 
     final seconds = duration.inSeconds;
-    if (seconds < 60) return '$seconds seconds ago';
+    if (seconds < 60) return _formatAgo(seconds, 'second');
 
     final minutes = duration.inMinutes;
-    if (minutes < 60) return '$minutes minutes ago';
+    if (minutes < 60) return _formatAgo(minutes, 'minute');
 
     final hours = duration.inHours;
-    if (hours < 24) return '$hours hours ago';
+    if (hours < 24) return _formatAgo(hours, 'hour');
 
     final days = duration.inDays;
-    if (days < 7) return '$days days ago';
+    if (days < 7) return _formatAgo(days, 'day');
 
-    return '${days ~/ 7} weeks ago';
+    return _formatAgo(days ~/ 7, 'week');
+  }
+
+  String _formatAgo(int value, String unit) {
+    if (value <= 0) return 'just now';
+    final suffix = value == 1 ? unit : '${unit}s';
+    return '$value $suffix ago';
   }
 
   Widget _buildHeadlineCard(NewsModel news, String timeAgo) {

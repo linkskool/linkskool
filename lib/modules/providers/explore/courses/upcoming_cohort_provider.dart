@@ -16,7 +16,6 @@ class UpcomingCohortProvider extends ChangeNotifier {
   String? get error => _error;
 
   Future<void> loadUpcomingCohort({
-    required int profileId,
     required String slug,
   }) async {
     _isLoading = true;
@@ -25,7 +24,6 @@ class UpcomingCohortProvider extends ChangeNotifier {
 
     try {
       final response = await _service.fetchUpcomingCohort(
-        profileId: profileId,
         slug: slug,
       );
 

@@ -18,6 +18,7 @@ class NewsProvider with ChangeNotifier {
   // Latest news state (used by Explore Home)
   final List<NewsModel> _latestNews = [];
   final Set<int> _latestNewsIds = {};
+  final Map<String, List<int>> _latestCategories = {};
   NewsMetaData? _metaLatest;
   bool _isLoadingLatest = false;
   bool _isLoadingMoreLatest = false;
@@ -43,6 +44,23 @@ class NewsProvider with ChangeNotifier {
   // Latest list used by Explore Home
   List<NewsModel> get latestNews => _latestNews;
 
+  // Categories available in the latest news stream
+  List<String> get latestCategories => _latestCategories.keys.toList();
+
+  List<NewsModel> getLatestNewsByCategory(String category) {
+    final ids = _latestCategories[category] ?? [];
+    return _latestNews.where((n) => ids.contains(n.id)).toList();
+  }
+
+  String? getLatestCategoryForNews(int newsId) {
+    for (final entry in _latestCategories.entries) {
+      if (entry.value.contains(newsId)) {
+        return entry.key;
+      }
+    }
+    return null;
+  }
+
   // Get news by group (all-news stream)
   List<NewsModel> get relatedNews {
     final relatedIds = _groups['related'] ?? [];
@@ -51,7 +69,9 @@ class NewsProvider with ChangeNotifier {
 
   List<NewsModel> get recommendedNews {
     final recommendedIds = _groups['recommended'] ?? [];
-    return _newsmodel.where((news) => recommendedIds.contains(news.id)).toList();
+    return _newsmodel
+        .where((news) => recommendedIds.contains(news.id))
+        .toList();
   }
 
   // Get news by category (all-news stream)
@@ -136,7 +156,6 @@ class NewsProvider with ChangeNotifier {
       if (!isOnline) {
         _errorMessage = 'You are offline. Showing saved news.';
       }
-
     } catch (e) {
       _errorMessage = isOnline
           ? 'Network error. Please try again.'
@@ -158,6 +177,7 @@ class NewsProvider with ChangeNotifier {
       _hasNextPageLatest = true;
       _latestNews.clear();
       _latestNewsIds.clear();
+      _latestCategories.clear();
       _isLoadingLatest = true;
     } else {
       _isLoadingMoreLatest = true;
@@ -185,6 +205,16 @@ class NewsProvider with ChangeNotifier {
         }
       }
 
+      // Merge categories, keeping only IDs that are in the latest news stream
+      response.categories.forEach((key, ids) {
+        final existing = _latestCategories.putIfAbsent(key, () => []);
+        for (final id in ids) {
+          if (_latestNewsIds.contains(id) && !existing.contains(id)) {
+            existing.add(id);
+          }
+        }
+      });
+
       _metaLatest = response.meta;
       _hasNextPageLatest = response.meta.hasNext;
       _currentPageLatest = response.meta.currentPage + 1;
@@ -192,7 +222,6 @@ class NewsProvider with ChangeNotifier {
       if (!isOnline) {
         _errorMessage = 'You are offline. Showing saved news.';
       }
-
     } catch (e) {
       _errorMessage = isOnline
           ? 'Network error. Please try again.'
@@ -223,4 +252,3 @@ class NewsProvider with ChangeNotifier {
     await loadMoreAll();
   }
 }
-

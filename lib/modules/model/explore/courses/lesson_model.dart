@@ -94,10 +94,9 @@ class LessonsResponseModel {
       statusCode: json['statusCode'] ?? 200,
       success: json['success'] ?? false,
       message: json['message'] ?? '',
-      lessons: lessonsJson
-              ?.map((lesson) => LessonModel.fromJson(lesson))
-              .toList() ??
-          [],
+      lessons:
+          lessonsJson?.map((lesson) => LessonModel.fromJson(lesson)).toList() ??
+              [],
       resources: [],
       nextCourse: nextCourseJson is Map<String, dynamic>
           ? NextCourseModel.fromJson(nextCourseJson)
@@ -131,6 +130,7 @@ Map<String, dynamic>? _extractNextCourse(Map<String, dynamic> json) {
 
 class NextCourseModel {
   final String id;
+  final String? slug;
   final String courseName;
   final String description;
   final int? courseId;
@@ -139,6 +139,7 @@ class NextCourseModel {
 
   NextCourseModel({
     required this.id,
+    this.slug,
     required this.courseName,
     required this.description,
     required this.courseId,
@@ -160,6 +161,7 @@ class NextCourseModel {
             : rawIsEnrolled?.toString().toLowerCase() == 'true';
     return NextCourseModel(
       id: json['id']?.toString() ?? '',
+      slug: json['slug']?.toString(),
       courseName: json['course_name'] ?? '',
       description: json['description'] ?? '',
       image: rawImage is String && rawImage.trim().isNotEmpty ? rawImage : null,

@@ -152,22 +152,22 @@ class _StudySubjectSelectionModalState
     });
   }
 
-  bool _isSyllabusSelected(Syllabus syllabus) {
-    if (syllabus.topics.isEmpty) return false;
-    return syllabus.topics
+  bool _isCategorySelected(TopicCategory category) {
+    if (category.topics.isEmpty) return false;
+    return category.topics
         .every((topic) => _selectedTopicIds.contains(topic.topicId));
   }
 
-  void _toggleSyllabusSelection(Syllabus syllabus) {
+  void _toggleCategorySelection(TopicCategory category) {
     setState(() {
-      final isSelected = _isSyllabusSelected(syllabus);
+      final isSelected = _isCategorySelected(category);
       if (isSelected) {
-        for (final topic in syllabus.topics) {
+        for (final topic in category.topics) {
           _selectedTopicIds.remove(topic.topicId);
           _selectedTopicNames.remove(topic.topicName);
         }
       } else {
-        for (final topic in syllabus.topics) {
+        for (final topic in category.topics) {
           if (!_selectedTopicIds.contains(topic.topicId)) {
             _selectedTopicIds.add(topic.topicId);
             _selectedTopicNames.add(topic.topicName);
@@ -517,8 +517,8 @@ class _StudySubjectSelectionModalState
         }
 
         // No data
-        var syllabuses = topicsProvider.topicsData?.data ?? [];
-        if (syllabuses.isEmpty) {
+        var categories = topicsProvider.topicsData ?? <TopicCategory>[];
+        if (categories.isEmpty) {
           return Container(
             color: subjectColor.withValues(alpha: 0.05),
             child: Center(
@@ -533,20 +533,20 @@ class _StudySubjectSelectionModalState
           );
         }
 
-        // Filter syllabuses and topics by search query
+        // Filter categories and topics by search query
         if (_searchQuery.isNotEmpty) {
-          syllabuses = syllabuses.where((syllabus) {
-            final syllabusMatches =
-                syllabus.syllabusName.toLowerCase().contains(_searchQuery);
-            final hasMatchingTopics = syllabus.topics.any(
+          categories = categories.where((category) {
+            final categoryMatches =
+                (category.categoryName ?? '').toLowerCase().contains(_searchQuery);
+            final hasMatchingTopics = category.topics.any(
               (topic) => topic.topicName.toLowerCase().contains(_searchQuery),
             );
-            return syllabusMatches || hasMatchingTopics;
+            return categoryMatches || hasMatchingTopics;
           }).toList();
         }
 
         // Show empty state if no results after filtering
-        if (syllabuses.isEmpty && _searchQuery.isNotEmpty) {
+        if (categories.isEmpty && _searchQuery.isNotEmpty) {
           return Container(
             color: subjectColor.withValues(alpha: 0.05),
             child: Center(
@@ -580,7 +580,7 @@ class _StudySubjectSelectionModalState
           );
         }
 
-        // Success - Display syllabus-only topic rows
+        // Success - Display category rows
         return Container(
           color: subjectColor.withValues(alpha: 0.05),
           child: Column(
@@ -588,10 +588,14 @@ class _StudySubjectSelectionModalState
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.all(16),
-                  itemCount: syllabuses.length,
+                  itemCount: categories.length,
                   itemBuilder: (context, index) {
-                    final syllabus = syllabuses[index];
-                    final isSelected = _isSyllabusSelected(syllabus);
+                    final category = categories[index];
+                    final isSelected = _isCategorySelected(category);
+                    final displayName =
+                        (category.categoryName?.isNotEmpty ?? false)
+                            ? category.categoryName!
+                            : 'General';
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 12),
@@ -607,7 +611,7 @@ class _StudySubjectSelectionModalState
                         ],
                       ),
                       child: InkWell(
-                        onTap: () => _toggleSyllabusSelection(syllabus),
+                        onTap: () => _toggleCategorySelection(category),
                         borderRadius: BorderRadius.circular(12),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -637,7 +641,7 @@ class _StudySubjectSelectionModalState
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      syllabus.syllabusName,
+                                      displayName,
                                       style: AppTextStyles.normal600(
                                         fontSize: 16,
                                         color: AppColors.text4Light,
@@ -645,7 +649,7 @@ class _StudySubjectSelectionModalState
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      '${syllabus.topics.length} topics',
+                                      '${category.topics.length} topics',
                                       style: AppTextStyles.normal400(
                                         fontSize: 12,
                                         color: Colors.grey,

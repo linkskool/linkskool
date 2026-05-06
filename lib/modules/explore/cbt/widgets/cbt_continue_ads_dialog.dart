@@ -9,12 +9,23 @@ class CbtContinueAdsDialog extends StatefulWidget {
   final Future<bool> Function()? onWatchAds;
   final Future<bool> Function()? onSubscribe;
   final VoidCallback? onSubmitTest;
+  final String title;
+  final String message;
+  final String primaryButtonLabel;
+  final String secondaryButtonLabel;
+  final String submitLabel;
 
   const CbtContinueAdsDialog({
     super.key,
     this.onWatchAds,
     this.onSubscribe,
     this.onSubmitTest,
+    this.title = 'Trial Limit Reached!',
+    this.message =
+        'You\'ve used all 10 free questions.\nChoose how to keep going.',
+    this.primaryButtonLabel = 'Pay Now',
+    this.secondaryButtonLabel = 'Continue with Ads',
+    this.submitLabel = 'Submit Test',
   });
 
   @override
@@ -138,7 +149,7 @@ class _CbtContinueAdsDialogState extends State<CbtContinueAdsDialog> {
 
               // ── Title ──
               Text(
-                'Trial Limit Reached!',
+                widget.title,
                 style: AppTextStyles.normal700(
                   fontSize: 22,
                   color: Colors.black87,
@@ -146,7 +157,7 @@ class _CbtContinueAdsDialogState extends State<CbtContinueAdsDialog> {
               ),
               const SizedBox(height: 8),
               Text(
-                'You\'ve used all 10 free questions.\nChoose how to keep going.',
+                widget.message,
                 textAlign: TextAlign.center,
                 style: AppTextStyles.normal400(
                   fontSize: 14,
@@ -176,7 +187,7 @@ class _CbtContinueAdsDialogState extends State<CbtContinueAdsDialog> {
                           color: Colors.white, size: 20),
                       const SizedBox(width: 8),
                       Text(
-                        'Pay Now',
+                        widget.primaryButtonLabel,
                         style: AppTextStyles.normal600(
                           fontSize: 15,
                           color: Colors.white,
@@ -243,7 +254,7 @@ class _CbtContinueAdsDialogState extends State<CbtContinueAdsDialog> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Continue with Ads',
+                        widget.secondaryButtonLabel,
                         style: AppTextStyles.normal600(
                           fontSize: 15,
                           color: AppColors.eLearningBtnColor1,
@@ -285,9 +296,9 @@ class _CbtContinueAdsDialogState extends State<CbtContinueAdsDialog> {
                 onTap:
                     (_isProcessing || _isRetrying) ? null : widget.onSubmitTest,
                 child: Text(
-                  'Submit Test',
+                  widget.submitLabel,
                   style: AppTextStyles.normal500(
-                    fontSize:18,
+                    fontSize: 18,
                     color: AppColors.eLearningBtnColor1,
                   ).copyWith(
                     decoration: TextDecoration.underline,
