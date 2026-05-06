@@ -144,7 +144,8 @@ class _ExploreCoursesState extends State<ExploreCourses>
         final profiles = await context
             .read<CreateUserProfileProvider>()
             .fetchUserProfiles(user.id.toString());
-        if (profiles.isNotEmpty) await cbtUserProvider.replaceProfiles(profiles);
+        if (profiles.isNotEmpty)
+          await cbtUserProvider.replaceProfiles(profiles);
       } catch (_) {}
 
       if (!mounted) return;
@@ -264,8 +265,8 @@ class _ExploreCoursesState extends State<ExploreCourses>
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Signed in successfully')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Signed in successfully')));
 
       final cbtUserProvider = context.read<CbtUserProvider>();
       await cbtUserProvider.refreshCurrentUser();
@@ -385,7 +386,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
             context,
             MaterialPageRoute(
               builder: (_) => CourseWaitingScreen(
-                slug: course.slug ?? '',
+                slug: course.slug!,
                 providerSubtitle: 'Powered By Digital Dreams',
                 category: category.name.toUpperCase(),
                 categoryColor:
@@ -409,21 +410,8 @@ class _ExploreCoursesState extends State<ExploreCourses>
             context,
             MaterialPageRoute(
               builder: (_) => CourseDescriptionScreen(
-                profileId: _controller.activeProfile?.id,
-                firstName: _controller.activeProfile?.firstName,
-                lastName: _controller.activeProfile?.lastName,
-                course: course,
-                categoryName: category.name,
-                categoryId: course.programId ?? category.id,
-                provider: category.name,
-                cohortId: course.cohortId.toString(),
-                isFree: course.isFree,
-                trialExpiryDate:
-                    course.trialExpiresAt ?? course.trialExpiryDate,
-                providerSubtitle: 'Powered By Digital Dreams',
-                categoryColor:
-                    ExploreCoursesController.categoryColor(category.name),
-                hasEnrolled: false,
+                cohortId: course.cohortId,
+                slug: course.slug ?? '',
               ),
             ),
           );
@@ -523,8 +511,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
                           name: name,
                           email: dialogUser?.email?.toString() ?? '',
                           imageUrl: profile.avatar,
-                          isActive:
-                              _controller.activeProfile?.id == profile.id,
+                          isActive: _controller.activeProfile?.id == profile.id,
                           onTap: () {
                             Navigator.pop(context);
                             setState(() => _controller.activeProfile = profile);
@@ -660,8 +647,8 @@ class _ExploreCoursesState extends State<ExploreCourses>
                               });
                             },
                             backgroundColor: Colors.grey.shade100,
-                            selectedColor: const Color(0xFFFFA500)
-                                .withValues(alpha: 0.2),
+                            selectedColor:
+                                const Color(0xFFFFA500).withValues(alpha: 0.2),
                             checkmarkColor: const Color(0xFFFFA500),
                             labelStyle: TextStyle(
                               color: isSelected
@@ -784,9 +771,8 @@ class _ExploreCoursesState extends State<ExploreCourses>
     return FadeTransition(
       opacity: fade,
       child: SlideTransition(
-        position:
-            Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero)
-                .animate(slide),
+        position: Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero)
+            .animate(slide),
         child: ScaleTransition(
           scale: Tween<double>(begin: 0.8, end: 1.0).animate(scale),
           child: child,
@@ -964,8 +950,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
                   const SizedBox(height: 2),
                   Text(
                     email,
-                    style:
-                        TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1041,8 +1026,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
                   } catch (e) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                            content: Text('Error deleting profile: $e')),
+                        SnackBar(content: Text('Error deleting profile: $e')),
                       );
                     }
                   }
@@ -1115,9 +1099,15 @@ class _ExploreCoursesState extends State<ExploreCourses>
               _animationTriggered = true;
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (!mounted) return;
-                _fadeController..reset()..forward();
-                _slideController..reset()..forward();
-                _bounceController..reset()..forward();
+                _fadeController
+                  ..reset()
+                  ..forward();
+                _slideController
+                  ..reset()
+                  ..forward();
+                _bounceController
+                  ..reset()
+                  ..forward();
               });
             }
 
@@ -1146,7 +1136,6 @@ class _ExploreCoursesState extends State<ExploreCourses>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 16),
-
                     if (user != null)
                       _buildAnimatedCard(
                         index: 0,
@@ -1156,8 +1145,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
                           child: GestureDetector(
                             onTap: () async {
                               if (!_controller.isShowingAccountSwitcher) {
-                                await _showAccountSwitcherDialog(
-                                    context, user);
+                                await _showAccountSwitcherDialog(context, user);
                               }
                             },
                             child: Row(
@@ -1206,14 +1194,11 @@ class _ExploreCoursesState extends State<ExploreCourses>
                           ),
                         ),
                       ),
-
                     const SizedBox(height: 16),
-
                     _buildAnimatedCard(
                       index: 1,
                       child: Padding(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 16.0),
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
                         child: Row(
                           children: [
                             Expanded(
@@ -1221,15 +1206,15 @@ class _ExploreCoursesState extends State<ExploreCourses>
                                 decoration: BoxDecoration(
                                   color: Colors.grey[100],
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                      color: Colors.grey.shade300),
+                                  border:
+                                      Border.all(color: Colors.grey.shade300),
                                 ),
                                 child: TextField(
                                   controller: _searchController,
                                   decoration: const InputDecoration(
                                     hintText: 'Search for courses...',
-                                    prefixIcon: Icon(Icons.search,
-                                        color: Colors.grey),
+                                    prefixIcon:
+                                        Icon(Icons.search, color: Colors.grey),
                                     border: InputBorder.none,
                                     contentPadding: EdgeInsets.symmetric(
                                         horizontal: 16, vertical: 14),
@@ -1250,8 +1235,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
                                             .withValues(alpha: 0.3)),
                                   ),
                                   child: IconButton(
-                                    icon: const Icon(
-                                        Icons.filter_list_rounded,
+                                    icon: const Icon(Icons.filter_list_rounded,
                                         color: Color(0xFFFFA500)),
                                     onPressed: () => _showFilterBottomSheet(
                                         courseProvider.categories),
@@ -1279,11 +1263,8 @@ class _ExploreCoursesState extends State<ExploreCourses>
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 16),
-
                     _buildBody(courseProvider),
-
                     const SizedBox(height: 100),
                   ],
                 ),
@@ -1310,8 +1291,7 @@ class _ExploreCoursesState extends State<ExploreCourses>
         courseProvider.categories.isEmpty) {
       return Center(
         child: Padding(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 32.0, vertical: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 40),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1347,8 +1327,8 @@ class _ExploreCoursesState extends State<ExploreCourses>
                   backgroundColor: const Color.fromARGB(255, 25, 32, 171),
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 24, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8)),
                 ),

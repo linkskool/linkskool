@@ -165,17 +165,8 @@ class _ExploreCoursesSeeAllScreenState
       context,
       MaterialPageRoute(
         builder: (context) => CourseDescriptionScreen(
-          profileId: widget.profileId,
-          course: course,
-          categoryName: categoryLabel,
-          categoryId: courseCategoryId,
-          provider: categoryLabel,
-          cohortId: course.cohortId.toString(),
-          isFree: course.isFree,
-          trialExpiryDate: course.trialExpiryDate,
-          providerSubtitle: 'Powered By Digital Dreams',
-          categoryColor: widget.categoryColor,
-          hasEnrolled: isEnrolled,
+          cohortId: course.cohortId,
+          slug: course.slug ?? '',
         ),
       ),
     );

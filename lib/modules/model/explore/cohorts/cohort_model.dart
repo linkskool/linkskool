@@ -5,6 +5,22 @@ int _parseInt(dynamic value, {int fallback = 0}) {
   return int.tryParse(value?.toString() ?? '') ?? fallback;
 }
 
+String _stringValue(dynamic value, {String fallback = ''}) {
+  final text = value?.toString().trim();
+  if (text == null || text.isEmpty || text.toLowerCase() == 'null') {
+    return fallback;
+  }
+  return text;
+}
+
+String? _optionalString(dynamic value) {
+  final text = value?.toString().trim();
+  if (text == null || text.isEmpty || text.toLowerCase() == 'null') {
+    return null;
+  }
+  return text;
+}
+
 class CohortModel {
   final int id;
   final int programId;
@@ -13,6 +29,7 @@ class CohortModel {
   final String courseName;
   final String title;
   final String description;
+  final String courseDescription;
   final String benefits;
   final String? code;
   final String startDate;
@@ -33,6 +50,9 @@ class CohortModel {
   final String? enrollmentDeadline;
   final String createdAt;
   final String updatedAt;
+  final bool hasEnrolled;
+  final String? sponsor;
+  final String? whatsappGroupLink;
 
   CohortModel({
     required this.id,
@@ -42,6 +62,7 @@ class CohortModel {
     required this.courseName,
     required this.title,
     required this.description,
+    required this.courseDescription,
     required this.benefits,
     this.code,
     required this.startDate,
@@ -62,6 +83,9 @@ class CohortModel {
     this.enrollmentDeadline,
     required this.createdAt,
     required this.updatedAt,
+    this.hasEnrolled = false,
+    this.sponsor,
+    this.whatsappGroupLink,
   });
 
   factory CohortModel.fromJson(Map<String, dynamic> json) {
@@ -69,30 +93,36 @@ class CohortModel {
       id: _parseInt(json['id']),
       programId: _parseInt(json['program_id']),
       courseId: _parseInt(json['course_id']),
-      slug: json['slug'] ?? '',
-      courseName: json['course_name'] ?? '',
-      title: json['title'] ?? '',
-      description: json['description'] ?? '',
-      benefits: json['benefits'] ?? '',
-      code: json['code']?.toString(),
-      startDate: json['start_date'] ?? '',
-      endDate: json['end_date'] ?? '',
-      status: json['status'] ?? '',
-      imageUrl: json['image_url'] ?? '',
+      slug: _stringValue(json['slug']),
+      courseName: _stringValue(json['course_name']),
+      title: _stringValue(json['title']),
+      description: _stringValue(json['description']),
+      courseDescription: _stringValue(json['course_description'],
+          fallback: _stringValue(json['description'])),
+      benefits: _stringValue(json['benefits']),
+      code: _optionalString(json['code']),
+      startDate: _stringValue(json['start_date']),
+      endDate: _stringValue(json['end_date']),
+      status: _stringValue(json['status']),
+      imageUrl: _stringValue(json['image_url']),
       capacity: _parseInt(json['capacity']),
-      deliveryMode: json['delivery_mode'] ?? '',
-      zoomLink: json['zoom_link'] ?? '',
+      deliveryMode: _stringValue(json['delivery_mode']),
+      zoomLink: _stringValue(json['zoom_link']),
       isFree: _parseInt(json['is_free']),
-      trialType: json['trial_type'] ?? '',
+      trialType: _stringValue(json['trial_type']),
       trialValue: _parseInt(json['trial_value']),
-      cost: json['cost']?.toString() ?? '',
-      learningType: json['learning_type']?.toString() ?? '',
-      discount: json['discount']?.toString(),
-      videoUrl: json['video_url']?.toString(),
-      instructorName: json['instructor_name']?.toString(),
-      enrollmentDeadline: json['enrollment_deadline']?.toString(),
-      createdAt: json['created_at'] ?? '',
-      updatedAt: json['updated_at'] ?? '',
+      cost: _stringValue(json['cost']),
+      learningType: _stringValue(json['learning_type']),
+      discount: _optionalString(json['discount']),
+      videoUrl: _optionalString(json['video_url']),
+      instructorName: _optionalString(json['instructor_name']),
+      enrollmentDeadline: _optionalString(json['enrollment_deadline']),
+      createdAt: _stringValue(json['created_at']),
+      updatedAt: _stringValue(json['updated_at']),
+      hasEnrolled: json['has_enrolled'] == true || json['has_enrolled'] == 1,
+      sponsor:
+          _optionalString(json['sponsor']) ?? _optionalString(json['provider']),
+      whatsappGroupLink: _optionalString(json['whatsapp_group_link']),
     );
   }
 
@@ -105,6 +135,7 @@ class CohortModel {
       'course_name': courseName,
       'title': title,
       'description': description,
+      'course_description': courseDescription,
       'benefits': benefits,
       'code': code,
       'start_date': startDate,
@@ -125,6 +156,9 @@ class CohortModel {
       'enrollment_deadline': enrollmentDeadline,
       'created_at': createdAt,
       'updated_at': updatedAt,
+      'has_enrolled': hasEnrolled,
+      'sponsor': sponsor,
+      'whatsapp_group_link': whatsappGroupLink,
     };
   }
 }

@@ -10,7 +10,6 @@ import 'package:linkschool/modules/explore/courses/course_detail_screen.dart';
 import 'package:linkschool/modules/explore/courses/course_selection_screen.dart';
 import 'package:linkschool/modules/explore/courses/explore_courses_see_all_screen.dart';
 import 'package:linkschool/modules/explore/home/news/news_details.dart';
-import 'package:linkschool/modules/model/explore/courses/course_model.dart';
 import 'package:linkschool/modules/model/explore/home/news/news_model.dart';
 import 'package:linkschool/modules/providers/explore/home/news_provider.dart';
 import 'package:linkschool/modules/providers/explore/courses/discussion_provider.dart';
@@ -528,15 +527,7 @@ class NotificationNavigationService {
       return;
     }
 
-    final courseId = _intFrom(data, ['course_id', 'courseId']) ?? 0;
     final cohortIdValue = _stringFrom(data, ['cohort_id', 'cohortId']);
-    final cohortId =
-        cohortIdValue.isNotEmpty ? cohortIdValue : courseId.toString();
-    final categoryId = _intFrom(data, ['program_id', 'programId']) ?? 0;
-    final categoryName = _stringFrom(
-      data,
-      ['program_name', 'provider', 'course_provider', 'courseName'],
-    );
 
     final navigator = _navigatorKey?.currentState;
     if (navigator == null) {
@@ -546,34 +537,8 @@ class NotificationNavigationService {
     navigator.push(
       MaterialPageRoute(
         builder: (context) => CourseDescriptionScreen(
-          course: CourseModel(
-            id: courseId,
-            programId: categoryId,
-            courseName: categoryName,
-            description: '',
-            imageUrl: '',
-            hasActiveCohort: true,
-            cohortId: int.tryParse(cohortId),
-            isFree: false,
-            trialType: null,
-            trialValue: 0,
-            cost: 0.0,
-            isEnrolled: false,
-            isCompleted: false,
-            enrollmentStatus: null,
-            paymentStatus: null,
-            lessonsTaken: null,
-            trialExpiryDate: null,
-          ),
-          provider: categoryName.isNotEmpty ? categoryName : 'Linkskool',
-          categoryName: categoryName.isNotEmpty ? categoryName : 'Linkskool',
-          categoryId: categoryId,
-          cohortId: cohortId,
-          providerSubtitle: 'Powered By Digital Dreams',
-          categoryColor: const Color(0xFF6366F1),
-          profileId: _intFrom(data, ['profile_id', 'profileId']),
-          hasEnrolled: false,
-          cohortRef: ref,
+          cohortId: int.tryParse(cohortIdValue),
+          slug: ref,
         ),
       ),
     );

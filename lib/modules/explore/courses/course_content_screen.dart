@@ -4,7 +4,6 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/explore/courses/course_description_screen.dart';
 import 'package:linkschool/modules/explore/courses/course_leaderboard.dart';
-import 'package:linkschool/modules/model/explore/courses/course_model.dart';
 import 'package:provider/provider.dart';
 import 'course_detail_screen.dart';
 import 'package:linkschool/modules/model/explore/courses/lesson_model.dart';
@@ -662,39 +661,12 @@ class _CourseContentScreenState extends State<CourseContentScreen>
       return;
     }
 
-    final nextCourseModel = CourseModel(
-      id: nextCourse!.courseId ?? 0,
-      programId: widget.categoryId,
-      courseName: nextCourse!.courseName,
-      description: nextCourse!.description,
-      imageUrl: '',
-      hasActiveCohort: true,
-      cohortId: int.tryParse(nextCourse!.id),
-      isFree: false,
-      trialType: null,
-      trialValue: 0,
-      cost: 0.0,
-      isEnrolled: nextCourse!.isEnrolled,
-      isCompleted: false,
-      enrollmentStatus: null,
-      paymentStatus: null,
-      lessonsTaken: 0,
-      trialExpiryDate: null,
-    );
-
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => CourseDescriptionScreen(
-          cohortId: nextCourse!.id,
-          categoryId: widget.categoryId,
-          categoryName: widget.category,
-          hasEnrolled: nextCourse!.isEnrolled,
-          course: nextCourseModel,
-          provider: widget.provider,
-          profileId: widget.profileId,
-          providerSubtitle: widget.providerSubtitle,
-          categoryColor: widget.categoryColor,
+          cohortId: int.tryParse(nextCourse!.id),
+          slug: nextCourse!.slug ?? nextCourse!.id,
         ),
       ),
     );
@@ -703,7 +675,6 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   @override
   Widget build(BuildContext context) {
     final lessonProvider = context.watch<LessonProvider>();
-    final lessons = lessonProvider.lessons;
     nextCourse = lessonProvider.nextCourse;
 
     return Scaffold(
