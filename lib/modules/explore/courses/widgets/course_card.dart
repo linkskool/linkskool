@@ -4,6 +4,8 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:linkschool/modules/model/explore/courses/category_model.dart';
 import 'package:linkschool/modules/model/explore/courses/course_model.dart';
 
+import 'course_image_placeholder.dart';
+
 class ExploreCourseCard extends StatelessWidget {
   final CourseModel course;
   final CategoryModel category;
@@ -56,7 +58,9 @@ class ExploreCourseCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _CourseImage(course: course, cacheManager: cacheManager),
-                      Expanded(child: _CourseInfo(course: course, category: category)),
+                      Expanded(
+                          child:
+                              _CourseInfo(course: course, category: category)),
                     ],
                   ),
                   if (isLoading) _LoadingOverlay(),
@@ -88,23 +92,8 @@ class _CourseImage extends StatelessWidget {
             height: 120,
             width: double.infinity,
             fit: BoxFit.cover,
-            placeholder: (_, __) => Container(
-              height: 120,
-              color: Colors.grey.shade100,
-              child: const Center(
-                child: CircularProgressIndicator(
-                  color: Color(0xFFFFA500),
-                  strokeWidth: 2,
-                ),
-              ),
-            ),
-            errorWidget: (_, __, ___) => Container(
-              height: 120,
-              color: Colors.grey.shade200,
-              child: const Center(
-                child: Icon(Icons.image_not_supported, size: 32, color: Colors.grey),
-              ),
-            ),
+            placeholder: (_, __) => const CourseImageSkeleton(height: 120),
+            errorWidget: (_, __, ___) => const CourseImageError(),
           ),
           Positioned(
             top: 8,
@@ -171,7 +160,8 @@ class _CourseInfo extends StatelessWidget {
           Expanded(
             child: Text(
               course.description,
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600, height: 1.3),
+              style: TextStyle(
+                  fontSize: 11, color: Colors.grey.shade600, height: 1.3),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),

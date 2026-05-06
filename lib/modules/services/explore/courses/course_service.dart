@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/model/explore/courses/category_model.dart';
+import 'package:linkschool/modules/model/explore/courses/course_model.dart';
 import 'package:linkschool/modules/services/explore/cache/explore_dashboard_cache.dart';
 
 class CourseResponse {
@@ -10,23 +12,53 @@ class CourseResponse {
   final bool success;
   final String message;
   final List<CategoryModel> categories;
+  final List<CourseModel> enrolledCourses;
 
   CourseResponse({
     required this.statusCode,
     required this.success,
     required this.message,
     required this.categories,
+    this.enrolledCourses = const [],
   });
 
   factory CourseResponse.fromJson(Map<String, dynamic> json) {
+    final data = json['data'];
+
+    List<dynamic> programsList;
+    List<dynamic> enrolledList;
+
+    if (data is List) {
+      programsList = data;
+      enrolledList = const [];
+    } else if (data is Map<String, dynamic>) {
+      programsList = (data['programs'] as List<dynamic>?) ?? const [];
+      final ec = data['enrolled_courses'];
+      enrolledList = ec is Map<String, dynamic>
+          ? (ec['courses'] as List<dynamic>?) ?? const []
+          : const [];
+    } else {
+      programsList = const [];
+      enrolledList = const [];
+    }
+
+    final categories = programsList
+        .map((item) => CategoryModel.fromJson(item as Map<String, dynamic>))
+        .toList();
+
+    final enrolledCourses = <CourseModel>[];
+    for (final item in enrolledList) {
+      try {
+        enrolledCourses.add(CourseModel.fromJson(item as Map<String, dynamic>));
+      } catch (_) {}
+    }
+
     return CourseResponse(
       statusCode: json['statusCode'],
       success: json['success'] ?? false,
-      message: json['message'] ?? "",
-      categories: (json['data'] as List<dynamic>?)
-              ?.map((item) => CategoryModel.fromJson(item))
-              .toList() ??
-          [],
+      message: json['message'] ?? '',
+      categories: categories,
+      enrolledCourses: enrolledCourses,
     );
   }
 }
@@ -55,6 +87,7 @@ class CourseService {
     String? dateOfBirth,
     bool allowNetwork = true,
   }) async {
+    debugPrint('[CourseService] profileId=$profileId');
     if (!allowNetwork) {
       return _loadCachedOrThrow(profileId: profileId, dateOfBirth: dateOfBirth);
     }

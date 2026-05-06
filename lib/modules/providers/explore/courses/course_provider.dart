@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/model/explore/courses/category_model.dart';
 import 'package:linkschool/modules/model/explore/courses/course_model.dart';
@@ -13,6 +15,11 @@ class ExploreCourseProvider with ChangeNotifier {
   int? _lastProfileId;
   String? _lastDateOfBirth;
   static const String _lastCacheKeyPref = 'courses_last_cache_key';
+
+  // nextAction override map: cohortId → nextAction
+  // Bridges the gap between enrollment and the next server-cache refresh.
+  static const String _overridesKey = 'course_next_action_overrides';
+  final Map<int, String> _nextActionOverrides = {};
 
   List<CategoryModel> get categories => _categories;
   bool get isLoading => _isLoading;
@@ -64,9 +71,125 @@ class ExploreCourseProvider with ChangeNotifier {
 
   final CourseService _courseService = CourseService();
 
+  void _applyResponse(CourseResponse response, {int? profileId, String? dateOfBirth}) {
+    final programs = response.categories.reversed.toList();
+    if (response.enrolledCourses.isNotEmpty) {
+      _categories = [
+        CategoryModel(
+          id: -1,
+          name: 'Enrolled Courses',
+          description: '',
+          courses: response.enrolledCourses,
+          enrolledCourses: const [],
+        ),
+        ...programs,
+      ];
+    } else {
+      _categories = programs;
+    }
+    _lastProfileId = profileId;
+    _lastDateOfBirth = dateOfBirth;
+
+    _clearStaleOverrides(); // drop overrides where server already caught up
+    _applyNextActionOverrides();
+  }
+
+  // ---------------------------------------------------------------------------
+  // nextAction overrides
+  // ---------------------------------------------------------------------------
+
+  /// Immediately update the cached nextAction for a cohort after enrollment or
+  /// payment, so the card reflects the new state before the next server fetch.
+  void overrideNextAction(int cohortId, String nextAction) {
+    _nextActionOverrides[cohortId] = nextAction;
+    _applyNextActionOverrides();
+    _persistNextActionOverrides();
+    notifyListeners();
+  }
+
+  /// Apply stored overrides on top of the in-memory category/course list.
+  void _applyNextActionOverrides() {
+    if (_nextActionOverrides.isEmpty) return;
+    _categories = _categories.map((cat) {
+      final updatedCourses = cat.courses.map((c) {
+        final override = c.cohortId != null ? _nextActionOverrides[c.cohortId] : null;
+        return override != null ? c.copyWith(nextAction: override) : c;
+      }).toList();
+      final updatedEnrolled = cat.enrolledCourses.map((c) {
+        final override = c.cohortId != null ? _nextActionOverrides[c.cohortId] : null;
+        return override != null ? c.copyWith(nextAction: override) : c;
+      }).toList();
+      return cat.copyWith(courses: updatedCourses, enrolledCourses: updatedEnrolled);
+    }).toList();
+  }
+
+  /// Remove overrides for cohorts where the server has already returned a
+  /// non-description nextAction — the server has caught up, override is redundant.
+  void _clearStaleOverrides() {
+    if (_nextActionOverrides.isEmpty) return;
+    bool changed = false;
+    for (final cat in _categories) {
+      for (final course in [...cat.courses, ...cat.enrolledCourses]) {
+        final cohortId = course.cohortId;
+        if (cohortId != null &&
+            _nextActionOverrides.containsKey(cohortId) &&
+            course.nextAction != null &&
+            course.nextAction != 'description') {
+          _nextActionOverrides.remove(cohortId);
+          changed = true;
+        }
+      }
+    }
+    if (changed) _persistNextActionOverrides();
+  }
+
+  Future<void> _loadNextActionOverrides() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_overridesKey);
+      if (raw == null) return;
+      final map = json.decode(raw) as Map<String, dynamic>;
+      _nextActionOverrides.addAll(
+        map.map((k, v) => MapEntry(int.parse(k), v as String)),
+      );
+      if (_nextActionOverrides.isNotEmpty && _categories.isNotEmpty) {
+        _applyNextActionOverrides();
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistNextActionOverrides() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_nextActionOverrides.isEmpty) {
+        await prefs.remove(_overridesKey);
+        return;
+      }
+      final map = _nextActionOverrides.map((k, v) => MapEntry(k.toString(), v));
+      await prefs.setString(_overridesKey, json.encode(map));
+    } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------------------
+  // Silent background refresh
+  // ---------------------------------------------------------------------------
+
+  /// Refresh courses from the server without showing a loading indicator.
+  /// Call after returning from any course screen so nextAction stays fresh.
+  void silentRefresh({int? profileId, String? dateOfBirth}) {
+    fetchCategoriesAndCourses(
+      profileId: profileId,
+      dateOfBirth: dateOfBirth,
+      showLoading: false,
+      forceRefresh: true,
+    );
+  }
+
   ExploreCourseProvider() {
     // Pre-hydrate persisted cache as early as possible (no loading UI).
     Future.microtask(_hydrateFromPersistedCache);
+    Future.microtask(_loadNextActionOverrides);
   }
 
   Future<void> _hydrateFromPersistedCache() async {
@@ -82,9 +205,7 @@ class ExploreCourseProvider with ChangeNotifier {
           dateOfBirth: savedDob,
           allowNetwork: false,
         );
-        _categories = cachedResponse.categories.reversed.toList();
-        _lastProfileId = savedId;
-        _lastDateOfBirth = savedDob;
+        _applyResponse(cachedResponse, profileId: savedId, dateOfBirth: savedDob);
         _errorMessage = '';
         notifyListeners();
         return;
@@ -144,9 +265,7 @@ class ExploreCourseProvider with ChangeNotifier {
             dateOfBirth: usedDob,
             allowNetwork: false,
           );
-          _categories = cachedResponse.categories.reversed.toList();
-          _lastProfileId = usedProfileId;
-          _lastDateOfBirth = usedDob;
+          _applyResponse(cachedResponse, profileId: usedProfileId, dateOfBirth: usedDob);
           _errorMessage = '';
           notifyListeners();
         } catch (_) {
@@ -191,9 +310,7 @@ class ExploreCourseProvider with ChangeNotifier {
         allowNetwork: isOnline,
       );
       
-      _categories = response.categories.reversed.toList();
-      _lastProfileId = usedProfileId;
-      _lastDateOfBirth = usedDob;
+      _applyResponse(response, profileId: usedProfileId, dateOfBirth: usedDob);
       final cacheKey = ExploreDashboardCache.coursesKey(
         profileId: usedProfileId,
         dateOfBirth: usedDob,
@@ -223,9 +340,7 @@ class ExploreCourseProvider with ChangeNotifier {
         final response = CourseResponse.fromJson(
           Map<String, dynamic>.from(cached!.data),
         );
-        _categories = response.categories.reversed.toList();
-        _lastProfileId = null;
-        _lastDateOfBirth = null;
+        _applyResponse(response);
         return true;
       }
     } catch (e) {

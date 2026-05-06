@@ -105,6 +105,28 @@ class CourseModel {
     };
   }
 
+  CourseModel copyWith({String? nextAction}) {
+    return CourseModel(
+      id: id,
+      programId: programId,
+      courseName: courseName,
+      description: description,
+      imageUrl: imageUrl,
+      slug: slug,
+      discount: discount,
+      learningType: learningType,
+      cohortStartDate: cohortStartDate,
+      cohortId: cohortId,
+      isFree: isFree,
+      trialType: trialType,
+      trialValue: trialValue,
+      cost: cost,
+      isEnrolled: isEnrolled,
+      lessonsTaken: lessonsTaken,
+      nextAction: nextAction ?? this.nextAction,
+    );
+  }
+
   bool get hasTrial => (trialType != null && trialValue > 0);
 
   String get trialLabel {

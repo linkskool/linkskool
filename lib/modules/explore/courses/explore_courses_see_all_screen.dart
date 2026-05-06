@@ -10,6 +10,7 @@ import '../../providers/explore/courses/enrollment_provider.dart';
 import '../../providers/explore/courses/program_courses_provider.dart';
 import 'course_content_screen.dart';
 import 'course_details_screen.dart';
+import 'widgets/course_image_placeholder.dart';
 import 'course_selection_screen.dart';
 import 'course_waiting_screen.dart';
 
@@ -396,16 +397,15 @@ class _ExploreCoursesSeeAllScreenState
                       child: Image.network(
                         imageUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            color: Colors.grey.shade200,
-                            alignment: Alignment.center,
-                            child: Icon(
-                              Icons.image_not_supported,
-                              color: Colors.grey.shade500,
-                              size: 28,
-                            ),
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return const CourseImageSkeleton(
+                            width: 96,
+                            height: 76,
                           );
+                        },
+                        errorBuilder: (context, error, stackTrace) {
+                          return const CourseImageError(iconSize: 28);
                         },
                       ),
                     ),

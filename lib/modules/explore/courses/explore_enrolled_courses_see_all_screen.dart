@@ -7,6 +7,7 @@ import '../../providers/explore/courses/enrollment_provider.dart';
 import 'course_content_screen.dart';
 import 'course_details_screen.dart';
 import 'course_waiting_screen.dart';
+import 'widgets/course_image_placeholder.dart';
 
 class ExploreEnrolledCoursesSeeAllScreen extends StatefulWidget {
   final String categoryName;
@@ -188,16 +189,12 @@ class _ExploreEnrolledCoursesSeeAllScreenState
                   child: Image.network(
                     imageUrl,
                     fit: BoxFit.cover,
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return const CourseImageSkeleton();
+                    },
                     errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        color: Colors.grey.shade200,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.image_not_supported,
-                          color: Colors.grey.shade500,
-                          size: 36,
-                        ),
-                      );
+                      return const CourseImageError(iconSize: 36);
                     },
                   ),
                 ),

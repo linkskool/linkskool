@@ -18,10 +18,6 @@ class CohortService {
       'X-API-KEY': apiKey,
     });
 
-    print('[CohortService] url: $uri');
-    print('[CohortService] status: ${response.statusCode}');
-    print('[CohortService] body: ${response.body}');
-
     if (response.statusCode == 200) {
       final decoded = json.decode(response.body);
       final normalized = _normalize(Map<String, dynamic>.from(decoded as Map));

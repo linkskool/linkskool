@@ -19,6 +19,21 @@ class CategoryModel {
     this.enrolledCourses = const [],
   });
 
+  CategoryModel copyWith({
+    List<CourseModel>? courses,
+    List<CourseModel>? enrolledCourses,
+  }) {
+    return CategoryModel(
+      id: id,
+      name: name,
+      description: description,
+      imageUrl: imageUrl,
+      slug: slug,
+      courses: courses ?? this.courses,
+      enrolledCourses: enrolledCourses ?? this.enrolledCourses,
+    );
+  }
+
   factory CategoryModel.fromJson(Map<String, dynamic> json) {
     final int idVal = json['program_id'] ?? json['id'] ?? 0;
     final slugValue = json['slug']?.toString();

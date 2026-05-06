@@ -13,7 +13,6 @@ import 'package:linkschool/modules/providers/explore/courses/lesson_performance_
 import 'package:linkschool/modules/model/explore/courses/lesson_performance_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'course_payment_dialog.dart';
-import 'package:intl/intl.dart';
 import 'package:linkschool/modules/providers/explore/courses/cohort_provider.dart';
 import 'package:linkschool/modules/services/explore/courses/cohort_service.dart';
 import 'package:linkschool/modules/explore/courses/discussions/discussion_screen.dart';
@@ -39,12 +38,7 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late TabController _tabController;
   late final DiscussionProvider _discussionProvider;
-  late final Stream<int> _countdownStream;
   late final CohortProvider _cohortProvider;
-  DateTime? _courseStartDate;
-  bool _isStartDateLoading = true;
-  bool _lessonsLocked = false;
-  Timer? _startTimer;
   int _localLessonsTaken = 0;
   bool _hasPaid = false;
   final Set<int> _completedLessonIds = {};
@@ -112,86 +106,16 @@ class _CourseContentScreenState extends State<CourseContentScreen>
         _localLessonsTaken >= _trialValue;
   }
 
-  DateTime? _parseStartDate(String? raw) {
-    if (raw == null || raw.trim().isEmpty) return null;
-    return DateTime.tryParse(raw.trim());
-  }
-
-  String _formatStartDate(DateTime date) {
-    return DateFormat('E, dd MMM yyyy (hh:mm a)').format(date);
-  }
-
-  void _scheduleStartTimer(DateTime startDate) {
-    _startTimer?.cancel();
-    final diff = startDate.difference(DateTime.now());
-    if (diff.isNegative || diff.inSeconds <= 0) {
-      _unlockLessonsAndLoad();
+  Future<void> _loadCohort() async {
+    if (widget.slug.trim().isEmpty) {
+      _cohortProvider.setError('Course slug is required');
+      if (mounted) setState(() {});
       return;
     }
-    _startTimer = Timer(diff, _unlockLessonsAndLoad);
-  }
-
-  Future<void> _loadCohortAndMaybeLock() async {
-    setState(() {
-      _isStartDateLoading = true;
-    });
-
     try {
-      if (widget.slug.trim().isEmpty) {
-        _cohortProvider.setError('Course slug is required');
-        _courseStartDate = null;
-        _lessonsLocked = false;
-        _isStartDateLoading = false;
-        if (mounted) {
-          setState(() {});
-        }
-        return;
-      }
       await _cohortProvider.loadCohort(widget.slug);
-      if (_cohortProvider.error != null) {
-        _courseStartDate = null;
-        _lessonsLocked = false;
-        _isStartDateLoading = false;
-        if (mounted) {
-          setState(() {});
-        }
-        _loadLessonsNow();
-        return;
-      }
-
-      final startDate = _parseStartDate(_cohortProvider.cohort?.startDate);
-      _courseStartDate = startDate;
-      final now = DateTime.now();
-      if (startDate != null && startDate.isAfter(now)) {
-        _lessonsLocked = true;
-        _isStartDateLoading = false;
-        _scheduleStartTimer(startDate);
-      } else {
-        _lessonsLocked = false;
-        _isStartDateLoading = false;
-        _loadLessonsNow();
-      }
-    } catch (_) {
-      _courseStartDate = null;
-      _lessonsLocked = false;
-      _isStartDateLoading = false;
-      _loadLessonsNow();
-    }
-
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  void _unlockLessonsAndLoad() {
-    if (!_lessonsLocked) return;
-    if (mounted) {
-      setState(() {
-        _lessonsLocked = false;
-      });
-    } else {
-      _lessonsLocked = false;
-    }
+    } catch (_) {}
+    if (mounted) setState(() {});
     _loadLessonsNow();
   }
 
@@ -212,140 +136,6 @@ class _CourseContentScreenState extends State<CourseContentScreen>
           );
       _refreshPaymentStatus();
     });
-  }
-
-  Widget _buildCountdownItem(String label, String value) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.6,
-            color: Colors.black,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          width: 50,
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          decoration: BoxDecoration(
-            color: const Color(0xFF111827),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF0F172A)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.2),
-                blurRadius: 6,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Center(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: 1.2,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStartCountdownCard(DateTime startDate) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFBFDBFE)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: const [
-              Icon(Icons.schedule, color: Color(0xFF1D4ED8)),
-              SizedBox(width: 8),
-              Text(
-                'Course starts in',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF1E3A8A),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Start date: ${_formatStartDate(startDate)}',
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 12),
-          StreamBuilder<int>(
-            stream: _countdownStream,
-            builder: (context, snapshot) {
-              final now = DateTime.now();
-              final diff = now.isAfter(startDate)
-                  ? Duration.zero
-                  : startDate.difference(now);
-              final days = diff.inDays;
-              final hours = diff.inHours % 24;
-              final minutes = diff.inMinutes % 60;
-              final seconds = diff.inSeconds % 60;
-
-              if (diff.inSeconds <= 0 && _lessonsLocked) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _unlockLessonsAndLoad();
-                });
-              }
-
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildCountdownItem(
-                    'DAYS',
-                    days.toString().padLeft(2, '0'),
-                  ),
-                  _buildCountdownItem(
-                    'HOURS',
-                    hours.toString().padLeft(2, '0'),
-                  ),
-                  _buildCountdownItem(
-                    'MINUTES',
-                    minutes.toString().padLeft(2, '0'),
-                  ),
-                  _buildCountdownItem(
-                    'SECONDS',
-                    seconds.toString().padLeft(2, '0'),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Lessons will be available as soon as the countdown ends.',
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.black54,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   void _showPaymentDialog({
@@ -497,10 +287,6 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     _tabController = TabController(length: 3, vsync: this);
     _discussionProvider = DiscussionProvider(DiscussionService());
     _tabController.addListener(_handleTabChange);
-    _countdownStream = Stream<int>.periodic(
-      const Duration(seconds: 1),
-      (i) => i,
-    ).asBroadcastStream();
     _cohortProvider = CohortProvider(CohortService());
     unawaited(_bootstrapCourse());
     _loadAppOpenAd();
@@ -510,14 +296,11 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     final canUseNetwork = await NetworkDialog.ensureOnline(context);
     if (!canUseNetwork || !mounted) {
       _cohortProvider.setError('No internet connection.');
-      _courseStartDate = null;
-      _lessonsLocked = false;
-      _isStartDateLoading = false;
       if (mounted) setState(() {});
       return;
     }
     await _resolveProfileId();
-    await _loadCohortAndMaybeLock();
+    await _loadCohort();
     await _loadCompletionStatus();
     _localLessonsTaken = 0;
     await _initTrialViewsCounter();
@@ -645,7 +428,6 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     _tabController.removeListener(_handleTabChange);
     _tabController.dispose();
     _discussionProvider.dispose();
-    _startTimer?.cancel();
     _appOpenAd?.dispose();
     super.dispose();
   }
@@ -831,11 +613,10 @@ class _CourseContentScreenState extends State<CourseContentScreen>
         },
         body: RefreshIndicator(
           onRefresh: () async {
-            await _loadCohortAndMaybeLock();
-            if (!_lessonsLocked) {
-              final profileId = _profileId;
-              final cohortId = _cohortIdString;
-              if (cohortId.isEmpty) return;
+            await _loadCohort();
+            final profileId = _profileId;
+            final cohortId = _cohortIdString;
+            if (cohortId.isNotEmpty) {
               await context.read<LessonProvider>().loadLessons(
                     cohortId: cohortId,
                     profileId: profileId ?? 0,
@@ -874,23 +655,6 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   }
 
   Widget _buildLessonsTab() {
-    if (_isStartDateLoading) {
-      return const Center(
-        child: CircularProgressIndicator(
-          color: Color(0xFFFFA500),
-        ),
-      );
-    }
-
-    if (_lessonsLocked && _courseStartDate != null) {
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _buildStartCountdownCard(_courseStartDate!),
-        ],
-      );
-    }
-
     return Consumer<LessonProvider>(
       builder: (context, lessonProvider, child) {
         if (lessonProvider.isLoading) {

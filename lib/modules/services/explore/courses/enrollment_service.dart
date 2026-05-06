@@ -4,8 +4,18 @@ import 'package:http/http.dart' as http;
 import 'package:linkschool/config/env_config.dart';
 
 class EnrollmentService {
-// baseurl: String
   final String baseUrl = "https://linkskool.net/api/v3/public";
+
+  String _message(String body) {
+    try {
+      final decoded = json.decode(body);
+      if (decoded is Map) {
+        final msg = decoded['message'];
+        if (msg is String && msg.isNotEmpty) return msg;
+      }
+    } catch (_) {}
+    return 'Something went wrong.';
+  }
 
   Future<Map<String, dynamic>> enrollmentService(
       Map<String, dynamic> enrollmentData,
@@ -33,7 +43,7 @@ class EnrollmentService {
       );
 
       if (response.statusCode != 200 && response.statusCode != 201) {
-        throw Exception("Failed: ${response.body}");
+        throw Exception(_message(response.body));
 
       } else {
       }
@@ -74,7 +84,7 @@ class EnrollmentService {
       );
 
       if (response.statusCode != 200 && response.statusCode != 201) {
-        throw Exception("Failed: ${response.body}");
+        throw Exception(_message(response.body));
 
       } else {
       }
@@ -104,7 +114,7 @@ class EnrollmentService {
       );
 
       if (response.statusCode != 200 && response.statusCode != 201) {
-        throw Exception("Failed: ${response.body}");
+        throw Exception(_message(response.body));
       }
 
       return json.decode(response.body);
@@ -119,14 +129,14 @@ class EnrollmentService {
       if (apiKey.isEmpty) throw Exception("API KEY not found");
 
       final url =
-          "$baseUrl/learning/enrollments/checkout/$reference/status";
+          "$baseUrl/learning/cohorts/enrollments/checkout/$reference/status";
       final response = await http.get(
         Uri.parse(url),
         headers: {"Accept": "application/json", "X-API-KEY": apiKey},
       );
 
       if (response.statusCode != 200) {
-        throw Exception("Failed: ${response.body}");
+        throw Exception(_message(response.body));
       }
 
       return json.decode(response.body);
@@ -161,7 +171,7 @@ class EnrollmentService {
       );
 
       if (response.statusCode != 200) {
-        throw Exception("Failed: ${response.body}");
+        throw Exception(_message(response.body));
       }
 
       final decoded = json.decode(response.body);
@@ -208,7 +218,7 @@ class EnrollmentService {
       );
 
       if (response.statusCode != 200 && response.statusCode != 201) {
-        throw Exception("Failed: ${response.body}");
+        throw Exception(_message(response.body));
 
       } else {
       }

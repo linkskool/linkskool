@@ -49,9 +49,12 @@ class ExploreCoursesController {
     String query,
     Set<int> selectedIds,
   ) {
+    final enrolledBucket = all.where((c) => c.id == -1).toList();
+    final programs = all.where((c) => c.id != -1).toList();
+
     var result = selectedIds.isEmpty
-        ? List<CategoryModel>.from(all)
-        : all.where((c) => selectedIds.contains(c.id)).toList();
+        ? List<CategoryModel>.from(programs)
+        : programs.where((c) => selectedIds.contains(c.id)).toList();
 
     if (query.isNotEmpty) {
       final lower = query.toLowerCase();
@@ -77,7 +80,7 @@ class ExploreCoursesController {
           .toList();
     }
 
-    return _withEnrolledBucket(result);
+    return [...enrolledBucket, ..._withEnrolledBucket(result)];
   }
 
   List<CategoryModel> _withEnrolledBucket(List<CategoryModel> categories) {

@@ -191,7 +191,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   Future<void> _openPaymentWebView(String paymentUrl) async {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) =>
-          _EnrollmentPaymentWebViewScreen(paymentUrl: paymentUrl),
+          EnrollmentPaymentWebViewScreen(paymentUrl: paymentUrl),
     ));
   }
 
@@ -396,6 +396,8 @@ class _CourseDetailsBody extends StatelessWidget {
                                 label: 'Free',
                                 icon: Icons.check_circle_outline,
                                 color: const Color(0xFF10B981),
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
                               )
                             else ...[
                               if (discountedCost != null) ...[
@@ -403,6 +405,8 @@ class _CourseDetailsBody extends StatelessWidget {
                                   label: discountedCost,
                                   icon: Icons.local_offer_outlined,
                                   color: const Color(0xFFF59E0B),
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
                                 ),
                                 _StrikethroughPriceBadge(original: displayCost),
                               ] else
@@ -410,6 +414,8 @@ class _CourseDetailsBody extends StatelessWidget {
                                   label: displayCost,
                                   icon: Icons.local_offer_outlined,
                                   color: const Color(0xFFF59E0B),
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               if (discountLabel != null)
                                 _MetaChip(
@@ -705,9 +711,16 @@ class _MetaChip extends StatelessWidget {
   final String label;
   final IconData icon;
   final Color color;
+  final double fontSize;
+  final FontWeight fontWeight;
 
-  const _MetaChip(
-      {required this.label, required this.icon, required this.color});
+  const _MetaChip({
+    required this.label,
+    required this.icon,
+    required this.color,
+    this.fontSize = 12,
+    this.fontWeight = FontWeight.w600,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -725,8 +738,8 @@ class _MetaChip extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontSize: fontSize,
+              fontWeight: fontWeight,
               color: color,
             ),
           ),
@@ -1239,14 +1252,8 @@ class _StickyBottomBar extends StatelessWidget {
       label = 'Start Free Trial';
       action = isLoading ? null : onTrialEnroll;
     } else {
+      label = 'Enroll Now  ($displayCost)';
       action = isLoading ? null : onPaidEnroll;
-      return _ActionButton(
-        label: 'Enroll Now',
-        sublabel: displayCost,
-        onPressed: action,
-        isLoading: isLoading,
-        isPrimary: true,
-      );
     }
 
     return _ActionButton(
@@ -1260,14 +1267,12 @@ class _StickyBottomBar extends StatelessWidget {
 
 class _ActionButton extends StatelessWidget {
   final String label;
-  final String? sublabel;
   final VoidCallback? onPressed;
   final bool isLoading;
   final bool isPrimary;
 
   const _ActionButton({
     required this.label,
-    this.sublabel,
     required this.onPressed,
     required this.isLoading,
     required this.isPrimary,
@@ -1275,7 +1280,6 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelColor = isPrimary ? Colors.white : const Color(0xFFFFA500);
     final content = isLoading
         ? const SizedBox(
             width: 20,
@@ -1283,36 +1287,14 @@ class _ActionButton extends StatelessWidget {
             child:
                 CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
           )
-        : sublabel != null
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: labelColor.withValues(alpha: 0.85),
-                    ),
-                  ),
-                  Text(
-                    sublabel!,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: labelColor,
-                    ),
-                  ),
-                ],
-              )
-            : Text(
-                label,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: labelColor,
-                ),
-              );
+        : Text(
+            label,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: isPrimary ? Colors.white : const Color(0xFFFFA500),
+            ),
+          );
 
     return SizedBox(
       width: double.infinity,
@@ -1686,18 +1668,18 @@ String? _applyDiscount(String costRaw, String? discountRaw) {
 // Enrollment payment WebView
 // ---------------------------------------------------------------------------
 
-class _EnrollmentPaymentWebViewScreen extends StatefulWidget {
+class EnrollmentPaymentWebViewScreen extends StatefulWidget {
   final String paymentUrl;
 
-  const _EnrollmentPaymentWebViewScreen({required this.paymentUrl});
+  const EnrollmentPaymentWebViewScreen({super.key, required this.paymentUrl});
 
   @override
-  State<_EnrollmentPaymentWebViewScreen> createState() =>
+  State<EnrollmentPaymentWebViewScreen> createState() =>
       _EnrollmentPaymentWebViewScreenState();
 }
 
 class _EnrollmentPaymentWebViewScreenState
-    extends State<_EnrollmentPaymentWebViewScreen> {
+    extends State<EnrollmentPaymentWebViewScreen> {
   late final WebViewController _controller;
   bool _hasClosed = false;
 
