@@ -1110,18 +1110,24 @@ class _ExploreHomeState extends State<ExploreHome>
     if (duration.isNegative) return 'just now';
 
     final seconds = duration.inSeconds;
-    if (seconds < 60) return '$seconds seconds ago';
+    if (seconds < 60) return _formatAgo(seconds, 'second');
 
     final minutes = duration.inMinutes;
-    if (minutes < 60) return '$minutes minutes ago';
+    if (minutes < 60) return _formatAgo(minutes, 'minute');
 
     final hours = duration.inHours;
-    if (hours < 24) return '$hours hours ago';
+    if (hours < 24) return _formatAgo(hours, 'hour');
 
     final days = duration.inDays;
-    if (days < 7) return '$days days ago';
+    if (days < 7) return _formatAgo(days, 'day');
 
-    return '${days ~/ 7} weeks ago';
+    return _formatAgo(days ~/ 7, 'week');
+  }
+
+  String _formatAgo(int value, String unit) {
+    if (value <= 0) return 'just now';
+    final suffix = value == 1 ? unit : '${unit}s';
+    return '$value $suffix ago';
   }
 
   // Pre-cache images for news and announcements into memory + disk cache
@@ -1563,21 +1569,14 @@ class _ExploreHomeState extends State<ExploreHome>
                           ],
                         ),
                       ),
-                    _NewsFeedCategoryBadge(label: category),
-                    const SizedBox(width: 8),
-                    Icon(
-                      Icons.access_time,
-                      size: 12,
-                      color: AppColors.text4Light,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      time,
-                      style: AppTextStyles.normal400(
-                        fontSize: 11.0,
-                        color: AppColors.text4Light,
+                    Flexible(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _NewsFeedCategoryBadge(label: category),
                       ),
                     ),
+                    const SizedBox(width: 14),
+                    _NewsTimeLabel(time: time),
                   ],
                 ),
               ],
@@ -1596,26 +1595,52 @@ class _NewsFeedCategoryBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Flexible(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppColors.text2Light.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: AppColors.text2Light.withValues(alpha: 0.14),
-          ),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.normal700(
-            fontSize: 11,
-            color: AppColors.text2Light,
-          ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.text2Light.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: AppColors.text2Light.withValues(alpha: 0.14),
         ),
       ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.normal700(
+          fontSize: 11,
+          color: AppColors.text2Light,
+        ),
+      ),
+    );
+  }
+}
+
+class _NewsTimeLabel extends StatelessWidget {
+  final String time;
+
+  const _NewsTimeLabel({required this.time});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.access_time,
+          size: 12,
+          color: AppColors.text4Light,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          time,
+          style: AppTextStyles.normal400(
+            fontSize: 11.0,
+            color: AppColors.text4Light,
+          ),
+        ),
+      ],
     );
   }
 }
