@@ -41,6 +41,7 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   late final CohortProvider _cohortProvider;
   int _localLessonsTaken = 0;
   bool _hasPaid = false;
+  bool _isBootstrapping = true;
   final Set<int> _completedLessonIds = {};
   AppOpenAd? _appOpenAd;
   bool _isAppOpenAdLoaded = false;
@@ -296,7 +297,7 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     final canUseNetwork = await NetworkDialog.ensureOnline(context);
     if (!canUseNetwork || !mounted) {
       _cohortProvider.setError('No internet connection.');
-      if (mounted) setState(() {});
+      if (mounted) setState(() => _isBootstrapping = false);
       return;
     }
     await _resolveProfileId();
@@ -310,6 +311,8 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     if (cohortId.isNotEmpty) {
       _discussionProvider.loadDiscussions(cohortId: cohortId);
     }
+
+    if (mounted) setState(() => _isBootstrapping = false);
   }
 
   void _loadAppOpenAd() {
@@ -657,11 +660,9 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   Widget _buildLessonsTab() {
     return Consumer<LessonProvider>(
       builder: (context, lessonProvider, child) {
-        if (lessonProvider.isLoading) {
+        if (_isBootstrapping || lessonProvider.isLoading) {
           return const Center(
-            child: CircularProgressIndicator(
-              color: Color(0xFFFFA500),
-            ),
+            child: CircularProgressIndicator(color: Color(0xFFFFA500)),
           );
         }
 

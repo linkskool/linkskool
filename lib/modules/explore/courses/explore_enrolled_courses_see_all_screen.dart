@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../common/constants.dart';
 import '../../model/explore/courses/course_model.dart';
+import '../../providers/cbt_user_provider.dart';
+import '../../providers/explore/courses/course_provider.dart';
 import '../../providers/explore/courses/enrollment_provider.dart';
 import 'course_content_screen.dart';
 import 'course_details_screen.dart';
@@ -30,66 +35,160 @@ class ExploreEnrolledCoursesSeeAllScreen extends StatefulWidget {
 
 class _ExploreEnrolledCoursesSeeAllScreenState
     extends State<ExploreEnrolledCoursesSeeAllScreen> {
-  Future<void> _handleCourseTap(
-    BuildContext context,
-    CourseModel course,
-  ) async {
-    final enrollmentProvider = context.read<EnrollmentProvider>();
+  int? _profileId;
+  String? _email;
 
-    bool isEnrolled = course.isEnrolled;
-    if (!isEnrolled && widget.profileId != null && course.cohortId != null) {
-      try {
-        isEnrolled = await enrollmentProvider.checkPaymentStatus(
-          cohortId: course.cohortId!.toString(),
-          profileId: widget.profileId!,
-        );
-      } catch (_) {
-        isEnrolled = course.isEnrolled;
-      }
-    }
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _resolvePaymentContext());
+  }
 
-    if (isEnrolled) {
-      final cohortStart = course.cohortStartDate != null
-          ? DateTime.tryParse(course.cohortStartDate!)
-          : null;
+  Future<void> _resolvePaymentContext() async {
+    if (_profileId != null && _email != null) return;
+    if (!mounted) return;
+    final user = context.read<CbtUserProvider>().currentUser;
+    if (user == null) return;
+    _email = user.email;
+    final prefs = await SharedPreferences.getInstance();
+    final savedId = prefs.getInt('active_profile_id');
+    _profileId = savedId ??
+        (user.profiles.isNotEmpty ? user.profiles.first.id : null);
+  }
 
-      if (cohortStart != null && DateTime.now().isBefore(cohortStart)) {
-        if (!context.mounted) return;
+  Future<void> _handleCourseTap(CourseModel course) async {
+    if (!mounted) return;
+
+    final nextAction = course.nextAction ?? 'content';
+    switch (nextAction) {
+      case 'content':
         await Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => CourseWaitingScreen(
+            builder: (_) => CourseContentScreen(
               cohortId: course.cohortId,
               slug: course.slug,
             ),
           ),
         );
+
+      case 'waiting':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CourseWaitingScreen(
+              cohortId: course.cohortId,
+              slug: course.slug,
+            ),
+          ),
+        );
+
+      case 'payment':
+        await _handlePaymentAction(course);
+        return;
+
+      case 'description':
+      default:
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CourseDetailsScreen(
+              cohortId: course.cohortId,
+              slug: course.slug,
+            ),
+          ),
+        );
+    }
+
+    if (mounted) {
+      context.read<ExploreCourseProvider>().silentRefresh(
+            profileId: widget.profileId ?? _profileId,
+          );
+    }
+  }
+
+  Future<void> _handlePaymentAction(CourseModel course) async {
+    await _resolvePaymentContext();
+    if (!mounted) return;
+
+    final enrollmentProvider = context.read<EnrollmentProvider>();
+    try {
+      final paymentResponse = await enrollmentProvider.initiateMobilePayment({
+        'profile_id': _profileId,
+        'cohort_id': course.cohortId,
+        'course_id': course.id,
+        'email': _email,
+        'program_id': course.programId,
+      }, course.cohortId.toString());
+      if (!mounted) return;
+
+      final paymentData = paymentResponse['data'] as Map<String, dynamic>?;
+      final paymentUrl = paymentData?['payment_url'] as String?;
+      final reference = paymentData?['reference'] as String?;
+
+      if (paymentUrl == null || reference == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to initialize payment.')));
         return;
       }
 
-      if (!context.mounted) return;
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => CourseContentScreen(
-            cohortId: course.cohortId,
-            slug: course.slug,
-          ),
-        ),
-      );
-      return;
-    }
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => EnrollmentPaymentWebViewScreen(paymentUrl: paymentUrl),
+      ));
+      if (!mounted) return;
 
-    if (!context.mounted) return;
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => CourseDetailsScreen(
-          cohortId: course.cohortId,
-          slug: course.slug,
-        ),
-      ),
-    );
+      final statusResponse =
+          await enrollmentProvider.checkCheckoutStatus(reference);
+      if (!mounted) return;
+
+      final statusNextAction =
+          (statusResponse['data'] as Map<String, dynamic>?)?['nextAction']
+              as String?;
+
+      if (statusNextAction == null || statusNextAction == 'payment') {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Payment not completed. Please try again.')));
+        return;
+      }
+
+      if (course.cohortId != null) {
+        context
+            .read<ExploreCourseProvider>()
+            .overrideNextAction(course.cohortId!, statusNextAction);
+      }
+
+      if (statusNextAction == 'waiting') {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CourseWaitingScreen(
+              cohortId: course.cohortId,
+              slug: course.slug,
+            ),
+          ),
+        );
+      } else {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CourseContentScreen(
+              cohortId: course.cohortId,
+              slug: course.slug,
+            ),
+          ),
+        );
+      }
+
+      if (mounted) {
+        context.read<ExploreCourseProvider>().silentRefresh(
+              profileId: widget.profileId ?? _profileId,
+            );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Payment failed: $e')));
+    }
   }
 
   @override
@@ -178,7 +277,7 @@ class _ExploreEnrolledCoursesSeeAllScreenState
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _handleCourseTap(context, course),
+        onTap: () => _handleCourseTap(course),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
