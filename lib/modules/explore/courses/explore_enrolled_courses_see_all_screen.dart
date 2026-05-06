@@ -34,11 +34,6 @@ class _ExploreEnrolledCoursesSeeAllScreenState
     CourseModel course,
   ) async {
     final enrollmentProvider = context.read<EnrollmentProvider>();
-    final categoryLabel = widget.categoryName;
-    final courseCategoryId = course.programId ?? -1;
-    final imageUrl = course.imageUrl.startsWith('https')
-        ? course.imageUrl
-        : 'https://linkskool.net/${course.imageUrl}';
 
     bool isEnrolled = course.isEnrolled;
     if (!isEnrolled && widget.profileId != null && course.cohortId != null) {
@@ -63,18 +58,8 @@ class _ExploreEnrolledCoursesSeeAllScreenState
           context,
           MaterialPageRoute(
             builder: (context) => CourseWaitingScreen(
+              cohortId: course.cohortId,
               slug: course.slug ?? '',
-              providerSubtitle: 'Powered By Digital Dreams',
-              category: categoryLabel.toUpperCase(),
-              categoryColor: widget.categoryColor,
-              categoryId: courseCategoryId,
-              isFree: course.isFree,
-              trialExpiryDate: course.trialExpiryDate,
-              profileId: widget.profileId,
-              trialType: course.trialType,
-              trialValue: course.trialValue,
-              lessonsTaken: course.lessonsTaken,
-              cohortCost: course.cost.toInt(),
             ),
           ),
         );
@@ -86,24 +71,8 @@ class _ExploreEnrolledCoursesSeeAllScreenState
         context,
         MaterialPageRoute(
           builder: (context) => CourseContentScreen(
-            lessonImage: imageUrl,
-            cohortId: course.cohortId.toString(),
-            isFree: course.isFree,
-            trialExpiryDate: course.trialExpiryDate,
-            courseTitle: course.courseName,
-            courseDescription: course.description,
-            provider: categoryLabel,
-            courseId: course.id,
-            courseName: course.courseName,
-            categoryId: courseCategoryId,
-            providerSubtitle: 'Powered By Digital Dreams',
-            category: categoryLabel.toUpperCase(),
-            categoryColor: widget.categoryColor,
-            profileId: widget.profileId,
-            trialType: course.trialType,
-            trialValue: course.trialValue,
-            lessonsTaken: course.lessonsTaken,
-            cohortCost: course.cost.toInt(),
+            cohortId: course.cohortId,
+            slug: course.slug ?? '',
           ),
         ),
       );

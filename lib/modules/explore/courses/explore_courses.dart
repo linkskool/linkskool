@@ -144,8 +144,9 @@ class _ExploreCoursesState extends State<ExploreCourses>
         final profiles = await context
             .read<CreateUserProfileProvider>()
             .fetchUserProfiles(user.id.toString());
-        if (profiles.isNotEmpty)
+        if (profiles.isNotEmpty) {
           await cbtUserProvider.replaceProfiles(profiles);
+        }
       } catch (_) {}
 
       if (!mounted) return;
@@ -357,26 +358,8 @@ class _ExploreCoursesState extends State<ExploreCourses>
             context,
             MaterialPageRoute(
               builder: (_) => CourseContentScreen(
-                lessonImage: course.imageUrl,
-                cohortId: course.cohortId.toString(),
-                isFree: course.isFree,
-                trialExpiryDate:
-                    course.trialExpiresAt ?? course.trialExpiryDate,
-                courseTitle: course.courseName,
-                courseDescription: course.description,
-                provider: category.name,
-                courseId: course.id,
-                courseName: course.courseName,
-                categoryId: course.programId ?? category.id,
-                providerSubtitle: 'Powered By Digital Dreams',
-                category: category.name.toUpperCase(),
-                categoryColor:
-                    ExploreCoursesController.categoryColor(category.name),
-                profileId: _controller.activeProfile?.id,
-                trialType: course.trialType,
-                trialValue: course.trialValue,
-                lessonsTaken: course.lessonsTaken,
-                cohortCost: course.cost.toInt(),
+                cohortId: course.cohortId,
+                slug: course.slug ?? '',
               ),
             ),
           );
@@ -386,20 +369,8 @@ class _ExploreCoursesState extends State<ExploreCourses>
             context,
             MaterialPageRoute(
               builder: (_) => CourseWaitingScreen(
+                cohortId: course.cohortId,
                 slug: course.slug!,
-                providerSubtitle: 'Powered By Digital Dreams',
-                category: category.name.toUpperCase(),
-                categoryColor:
-                    ExploreCoursesController.categoryColor(category.name),
-                categoryId: course.programId ?? category.id,
-                isFree: course.isFree,
-                trialExpiryDate:
-                    course.trialExpiresAt ?? course.trialExpiryDate,
-                profileId: _controller.activeProfile?.id,
-                trialType: course.trialType,
-                trialValue: course.trialValue,
-                lessonsTaken: course.lessonsTaken,
-                cohortCost: course.cost.toInt(),
               ),
             ),
           );

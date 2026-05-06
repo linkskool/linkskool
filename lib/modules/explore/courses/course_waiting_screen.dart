@@ -11,7 +11,6 @@ import 'package:flutter_html/flutter_html.dart';
 class _C {
   static const bg = Color(0xFFFFFBF5);
   static const accent = Color(0xFFFFA500);
-  static const accentDeep = Color(0xFFE8954A);
   static const accentSoft = Color(0xFFFFF3E0);
   static const surface = Color(0xFFFFFFFF);
   static const border = Color(0xFFF0E4D4);
@@ -19,59 +18,16 @@ class _C {
   static const textSub = Color(0xFF6B6B80);
   static const textMut = Color(0xFFAFAFBF);
   static const green = Color(0xFF25D366);
-  static const stepDone = Color(0xFF10B981);
-}
-
-class OnboardingStep {
-  final IconData icon;
-  final Color iconColor;
-  final Color iconBg;
-  final String title;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  const OnboardingStep({
-    required this.icon,
-    required this.iconColor,
-    required this.iconBg,
-    required this.title,
-    this.actionLabel,
-    this.onAction,
-  });
 }
 
 class CourseWaitingScreen extends StatefulWidget {
+  final int? cohortId;
   final String slug;
-  final String providerSubtitle;
-  final String category;
-  final Color categoryColor;
-  final int categoryId;
-  final bool isFree;
-  final String? trialExpiryDate;
-  final int? profileId;
-  final String? trialType;
-  final int trialValue;
-  final int? lessonsTaken;
-  final int? cohortCost;
-  final List<OnboardingStep>? extraSteps;
-  final VoidCallback? onBack;
 
   const CourseWaitingScreen({
     super.key,
+    required this.cohortId,
     required this.slug,
-    required this.categoryId,
-    required this.isFree,
-    this.extraSteps,
-    this.onBack,
-    this.trialExpiryDate,
-    this.providerSubtitle = 'Powered By Digital Dreams',
-    this.category = 'COURSE',
-    this.categoryColor = const Color(0xFF6366F1),
-    this.profileId,
-    this.trialType,
-    this.trialValue = 0,
-    this.lessonsTaken,
-    this.cohortCost,
   });
 
   @override
@@ -98,13 +54,7 @@ class _CourseWaitingScreenState extends State<CourseWaitingScreen>
     super.initState();
 
     _upcomingProvider = UpcomingCohortProvider(UpcomingCohortService());
-    final profileId = widget.profileId;
-    final slug = widget.slug.trim();
-    if (profileId != null && slug.isNotEmpty) {
-      _upcomingProvider.loadUpcomingCohort(profileId: profileId, slug: slug);
-    } else {
-      _localError = 'Missing profile or course slug.';
-    }
+    unawaited(_loadInitialCohort());
 
     _heroCtrl = AnimationController(
       vsync: this,
@@ -128,6 +78,17 @@ class _CourseWaitingScreenState extends State<CourseWaitingScreen>
     });
   }
 
+  Future<void> _loadInitialCohort() async {
+    final slug = widget.slug.trim();
+    if (slug.isEmpty) {
+      setState(() {
+        _localError = 'Missing course slug.';
+      });
+      return;
+    }
+    _upcomingProvider.loadUpcomingCohort(slug: slug);
+  }
+
   void _updateRemaining() {
     if (!_startDateReady || _startDate == null) {
       _remaining = Duration.zero;
@@ -144,30 +105,14 @@ class _CourseWaitingScreenState extends State<CourseWaitingScreen>
         if (!mounted) return;
         final data = _cohortData!;
         final cohortId = data.cohort.cohortId;
-        final courseId = data.course.courseId;
-        if (cohortId == 0 || courseId == 0) return;
+        if (cohortId == 0) return;
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
             builder: (context) => CourseContentScreen(
-              courseTitle: _resolveCourseTitle(data),
-              courseDescription: data.course.description,
-              provider: _resolveProvider(data),
-              courseId: courseId,
-              categoryId: widget.categoryId,
-              cohortId: cohortId.toString(),
-              isFree: widget.isFree,
-              providerSubtitle: widget.providerSubtitle,
-              category: widget.category,
-              categoryColor: widget.categoryColor,
-              trialExpiryDate: widget.trialExpiryDate,
-              profileId: widget.profileId,
-              courseName: data.course.courseName,
-              lessonImage: _resolveLessonImage(data),
-              trialType: widget.trialType,
-              trialValue: widget.trialValue,
-              lessonsTaken: widget.lessonsTaken,
-              cohortCost: widget.cohortCost,
+              cohortId: cohortId,
+              slug:
+                  data.cohort.slug.isNotEmpty ? data.cohort.slug : widget.slug,
             ),
           ),
         );
@@ -183,8 +128,6 @@ class _CourseWaitingScreenState extends State<CourseWaitingScreen>
     _pulseCtrl.dispose();
     super.dispose();
   }
-
-  String _pad(int n) => n.toString().padLeft(2, '0');
 
   void _maybeSyncData(UpcomingCohortDataModel data) {
     final incomingId = data.cohort.cohortId;
@@ -217,32 +160,11 @@ class _CourseWaitingScreenState extends State<CourseWaitingScreen>
     }
   }
 
-  String _normalizeMediaUrl(String raw) {
-    final value = raw.trim();
-    if (value.isEmpty) return '';
-    if (value.startsWith('http://') || value.startsWith('https://')) {
-      return value;
-    }
-    return 'https://linkskool.net/$value';
-  }
-
   String _resolveProvider(UpcomingCohortDataModel data) {
     final name = data.program.name.trim();
     if (name.isNotEmpty) return name;
     final fallback = data.course.courseName.trim();
     return fallback.isNotEmpty ? fallback : 'Program';
-  }
-
-  String _resolveCourseTitle(UpcomingCohortDataModel data) {
-    final title = data.course.courseName.trim();
-    return title.isNotEmpty ? title : 'Course';
-  }
-
-  String _resolveLessonImage(UpcomingCohortDataModel data) {
-    final raw = data.course.imageUrl.isNotEmpty
-        ? data.course.imageUrl
-        : (data.cohort.imageUrl ?? '');
-    return _normalizeMediaUrl(raw);
   }
 
   String _resolveDescription(UpcomingCohortDataModel data) {
@@ -308,10 +230,9 @@ class _CourseWaitingScreenState extends State<CourseWaitingScreen>
             return _ErrorScaffold(
               message: provider.error!,
               onRetry: () {
-                final profileId = widget.profileId;
                 final slug = widget.slug.trim();
-                if (profileId != null && slug.isNotEmpty) {
-                  provider.loadUpcomingCohort(profileId: profileId, slug: slug);
+                if (slug.isNotEmpty) {
+                  provider.loadUpcomingCohort(slug: slug);
                 }
               },
             );
@@ -372,7 +293,7 @@ class _CourseWaitingScreenState extends State<CourseWaitingScreen>
                         color: _C.text,
                       ),
                     ),
-                    onPressed: widget.onBack ?? () => Navigator.pop(context),
+                    onPressed: () => Navigator.pop(context),
                   ),
                 ),
                 SliverToBoxAdapter(
@@ -457,61 +378,61 @@ class _CourseWaitingScreenState extends State<CourseWaitingScreen>
                       ),
                     ),
                   ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                      child: Html(
-                        data: onboardingHtml,
-                        style: {
-                          "li": Style(
-                            padding: HtmlPaddings.only(bottom: 12),
-                            margin: Margins.zero,
-                            listStyleType: ListStyleType.none,
-                          ),
-                          "ul": Style(
-                            padding: HtmlPaddings.zero,
-                            margin: Margins.zero,
-                          ),
-                          "p": Style(
-                            padding: HtmlPaddings.zero,
-                            margin: Margins.zero,
-                          ),
-                        },
-                        extensions: [
-                          TagExtension(
-                            tagsToExtend: {"li"},
-                            builder: (extensionContext) {
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Icon(
-                                      Icons.check_circle_outline,
-                                      size: 20,
-                                      color: Color(0xFF10B981),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        extensionContext.innerHtml
-                                            .replaceAll(RegExp(r'<[^>]*>'), ''),
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          color: Colors.grey.shade700,
-                                          height: 1.4,
-                                        ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: Html(
+                      data: onboardingHtml,
+                      style: {
+                        "li": Style(
+                          padding: HtmlPaddings.only(bottom: 12),
+                          margin: Margins.zero,
+                          listStyleType: ListStyleType.none,
+                        ),
+                        "ul": Style(
+                          padding: HtmlPaddings.zero,
+                          margin: Margins.zero,
+                        ),
+                        "p": Style(
+                          padding: HtmlPaddings.zero,
+                          margin: Margins.zero,
+                        ),
+                      },
+                      extensions: [
+                        TagExtension(
+                          tagsToExtend: {"li"},
+                          builder: (extensionContext) {
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    Icons.check_circle_outline,
+                                    size: 20,
+                                    color: Color(0xFF10B981),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      extensionContext.innerHtml
+                                          .replaceAll(RegExp(r'<[^>]*>'), ''),
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Colors.grey.shade700,
+                                        height: 1.4,
                                       ),
                                     ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                     ),
                   ),
+                ),
                 if (hasWhatsappLink)
                   SliverToBoxAdapter(
                     child: Padding(
@@ -726,7 +647,8 @@ class _MediaHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: _C.accent,
                   borderRadius: BorderRadius.circular(20),
@@ -815,8 +737,19 @@ class _CountdownCard extends StatelessWidget {
 
   String _formatStartDate() {
     final months = [
-      '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      '',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
     final d = startDate;
     final hour = d.hour % 12 == 0 ? 12 : d.hour % 12;
@@ -1007,69 +940,6 @@ class _StartedBanner extends StatelessWidget {
                     height: 1.4,
                   ),
                 ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GoalListItem extends StatelessWidget {
-  final OnboardingStep step;
-  final bool isLast;
-
-  const _GoalListItem({
-    required this.step,
-    required this.isLast,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.check_circle_outline,
-            size: 20,
-            color: Color(0xFF10B981),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  step.title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade700,
-                    height: 1.4,
-                  ),
-                ),
-                if (step.actionLabel != null && step.onAction != null) ...[
-                  const SizedBox(height: 6),
-                  TextButton(
-                    onPressed: step.onAction,
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 0),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Text(
-                      step.actionLabel!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: _C.accent,
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

@@ -21,45 +21,13 @@ import 'package:linkschool/modules/providers/explore/courses/discussion_provider
 import 'package:linkschool/modules/services/explore/courses/discussion_service.dart';
 
 class CourseContentScreen extends StatefulWidget {
-  final String courseTitle;
-  final String courseDescription;
-  final String provider;
-  final String providerSubtitle;
-  final String category;
-  final Color categoryColor;
-  final int courseId;
-  final int categoryId;
-  final String cohortId;
-  final bool isFree;
-  final String? trialExpiryDate;
-  final int? profileId;
-  final String courseName;
-  final String lessonImage;
-  final String? trialType;
-  final int trialValue;
-  final int? lessonsTaken;
-  final int? cohortCost;
+  final int? cohortId;
+  final String slug;
 
   const CourseContentScreen({
     super.key,
-    required this.courseTitle,
-    required this.courseDescription,
-    required this.provider,
-    required this.courseId,
-    required this.categoryId,
     required this.cohortId,
-    required this.isFree,
-    this.trialExpiryDate,
-    this.providerSubtitle = 'Powered By Digital Dreams',
-    this.category = 'COURSE',
-    this.categoryColor = const Color(0xFF6366F1),
-    this.profileId,
-    required this.courseName,
-    required this.lessonImage,
-    this.trialType,
-    this.trialValue = 0,
-    this.lessonsTaken,
-    this.cohortCost,
+    required this.slug,
   });
 
   @override
@@ -83,16 +51,49 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   bool _isAppOpenAdLoaded = false;
   bool _shouldShowAdOnResume = false;
   bool _pendingShowAppOpenAd = false;
+  int? _profileId;
 
   int _resolvedCohortCost() {
-    final cost = widget.cohortCost ?? 0;
-    return cost;
+    return _parseMoneyToInt(_cohortProvider.cohort?.cost ?? '');
   }
 
   NextCourseModel? nextCourse;
 
+  String get _cohortIdString {
+    final id = widget.cohortId ?? _cohortProvider.cohort?.id;
+    return id?.toString() ?? '';
+  }
+
+  int get _courseId => _cohortProvider.cohort?.courseId ?? 0;
+  int get _categoryId => _cohortProvider.cohort?.programId ?? 0;
+  String get _courseTitle => _cohortProvider.cohort?.courseName ?? 'Course';
+  String get _courseName => _cohortProvider.cohort?.courseName ?? 'Course';
+  String get _provider =>
+      _cohortProvider.cohort?.sponsor ??
+      _cohortProvider.cohort?.courseName ??
+      'Linkskool';
+  bool get _isFree => _cohortProvider.cohort?.isFree == 1;
+  String? get _trialExpiryDate => null;
+  String? get _trialType {
+    final value = _cohortProvider.cohort?.trialType.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  int get _trialValue => _cohortProvider.cohort?.trialValue ?? 0;
+
+  String get _lessonImage {
+    final image = _cohortProvider.cohort?.imageUrl.trim() ?? '';
+    if (image.isEmpty) return '';
+    return image.startsWith('http') ? image : 'https://linkskool.net/$image';
+  }
+
+  int _parseMoneyToInt(String raw) {
+    final cleaned = raw.replaceAll(RegExp(r'[^0-9.]'), '');
+    return double.tryParse(cleaned)?.round() ?? 0;
+  }
+
   bool _isTrialDaysExpired() {
-    final expiry = widget.trialExpiryDate;
+    final expiry = _trialExpiryDate;
     if (expiry == null || expiry.trim().isEmpty) {
       return false;
     }
@@ -105,9 +106,9 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   }
 
   bool _isViewsTrialExhausted() {
-    return (widget.trialType?.toLowerCase() == 'views') &&
-        widget.trialValue > 0 &&
-        _localLessonsTaken >= widget.trialValue;
+    return (_trialType?.toLowerCase() == 'views') &&
+        _trialValue > 0 &&
+        _localLessonsTaken >= _trialValue;
   }
 
   DateTime? _parseStartDate(String? raw) {
@@ -135,7 +136,17 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     });
 
     try {
-      await _cohortProvider.loadCohort(widget.cohortId);
+      if (widget.slug.trim().isEmpty) {
+        _cohortProvider.setError('Course slug is required');
+        _courseStartDate = null;
+        _lessonsLocked = false;
+        _isStartDateLoading = false;
+        if (mounted) {
+          setState(() {});
+        }
+        return;
+      }
+      await _cohortProvider.loadCohort(widget.slug);
       if (_cohortProvider.error != null) {
         _courseStartDate = null;
         _lessonsLocked = false;
@@ -186,14 +197,15 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   void _loadLessonsNow() {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      final profileId = widget.profileId;
-      if (profileId == null) return;
+      final profileId = _profileId;
+      final cohortId = _cohortIdString;
+      if (profileId == null || cohortId.isEmpty) return;
       await context.read<LessonProvider>().loadLessons(
-            cohortId: widget.cohortId,
+            cohortId: cohortId,
             profileId: profileId,
           );
       await context.read<LessonPerformanceProvider>().loadLessonPerformance(
-            cohortId: widget.cohortId,
+            cohortId: cohortId,
             profileId: profileId,
             silent: true,
           );
@@ -356,10 +368,10 @@ class _CourseContentScreenState extends State<CourseContentScreen>
               MaterialPageRoute(
                 builder: (context) => CourseDetailScreen(
                   courseTitle: lesson.title,
-                  courseName: widget.courseTitle,
-                  courseId: widget.courseId,
+                  courseName: _courseTitle,
+                  courseId: _courseId,
                   courseDescription: lesson.description,
-                  provider: widget.provider,
+                  provider: _provider,
                   videoUrl: lesson.videoUrl,
                   assignmentUrl: null,
                   assignmentDescription: null,
@@ -367,9 +379,9 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                   zoomUrl: null,
                   recordedUrl: null,
                   classDate: null,
-                  profileId: widget.profileId,
+                  profileId: _profileId,
                   lessonId: lesson.id,
-                  cohortId: widget.cohortId,
+                  cohortId: _cohortIdString,
                   lessons: lessons,
                   lessonIndex: index,
                   onLessonCompleted: _markLessonCompleted,
@@ -395,8 +407,8 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   }
 
   String _trialViewsKey() {
-    final profileId = widget.profileId;
-    return "trial_views_${profileId ?? 'guest'}_${widget.courseId}";
+    final profileId = _profileId;
+    return "trial_views_${profileId ?? 'guest'}_$_courseId";
   }
 
   Future<void> _initTrialViewsCounter() async {
@@ -404,7 +416,7 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     final int? stored = prefs.getInt(_trialViewsKey());
 
     int effective = stored ?? 0;
-    final serverTaken = widget.lessonsTaken ?? 0;
+    const serverTaken = 0;
     if (serverTaken > effective) {
       effective = serverTaken;
     }
@@ -418,15 +430,17 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   }
 
   Future<bool> _refreshPaymentStatus() async {
-    if (widget.isFree || widget.profileId == null) {
+    final profileId = _profileId;
+    final cohortId = _cohortIdString;
+    if (_isFree || profileId == null || cohortId.isEmpty) {
       _hasPaid = true;
       return true;
     }
 
     try {
       final paid = await context.read<EnrollmentProvider>().checkPaymentStatus(
-            cohortId: widget.cohortId,
-            profileId: widget.profileId!,
+            cohortId: cohortId,
+            profileId: profileId,
           );
       if (mounted) {
         setState(() {
@@ -442,8 +456,8 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   }
 
   String _completedLessonsKey() {
-    final profileId = widget.profileId;
-    return "completed_lessons_${profileId ?? 'guest'}_${widget.courseId}";
+    final profileId = _profileId;
+    return "completed_lessons_${profileId ?? 'guest'}_$_courseId";
   }
 
   Future<void> _loadCompletedLessons() async {
@@ -481,19 +495,28 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     WidgetsBinding.instance.addObserver(this);
     _tabController = TabController(length: 3, vsync: this);
     _discussionProvider = DiscussionProvider(DiscussionService());
-    _discussionProvider.loadDiscussions(cohortId: widget.cohortId);
     _tabController.addListener(_handleTabChange);
-    _loadCompletionStatus();
-    _localLessonsTaken = 0;
-    _initTrialViewsCounter();
-    _loadCompletedLessons();
     _countdownStream = Stream<int>.periodic(
       const Duration(seconds: 1),
       (i) => i,
     ).asBroadcastStream();
     _cohortProvider = CohortProvider(CohortService());
-    _loadCohortAndMaybeLock();
+    unawaited(_bootstrapCourse());
     _loadAppOpenAd();
+  }
+
+  Future<void> _bootstrapCourse() async {
+    await _resolveProfileId();
+    await _loadCohortAndMaybeLock();
+    await _loadCompletionStatus();
+    _localLessonsTaken = 0;
+    await _initTrialViewsCounter();
+    await _loadCompletedLessons();
+
+    final cohortId = _cohortIdString;
+    if (cohortId.isNotEmpty) {
+      _discussionProvider.loadDiscussions(cohortId: cohortId);
+    }
   }
 
   void _loadAppOpenAd() {
@@ -601,6 +624,11 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     setState(() {});
   }
 
+  Future<void> _resolveProfileId() async {
+    final prefs = await SharedPreferences.getInstance();
+    _profileId = prefs.getInt('active_profile_id');
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -613,10 +641,11 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   }
 
   void _refreshPerformanceSilent() {
-    final profileId = widget.profileId;
-    if (profileId != null) {
+    final profileId = _profileId;
+    final cohortId = _cohortIdString;
+    if (profileId != null && cohortId.isNotEmpty) {
       context.read<LessonPerformanceProvider>().loadLessonPerformance(
-            cohortId: widget.cohortId,
+            cohortId: cohortId,
             profileId: profileId,
             silent: true,
           );
@@ -633,28 +662,12 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   void _navigateToNextCourse() {
     if (nextCourse == null) return;
     if (nextCourse!.isEnrolled == true) {
-      final image = "https://linkskool.net/${nextCourse!.image}";
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (context) => CourseContentScreen(
-            courseTitle: nextCourse!.courseName,
-            courseDescription: nextCourse!.description,
-            provider: widget.provider,
-            courseId: widget.courseId,
-            categoryId: widget.categoryId,
-            cohortId: nextCourse!.id.toString(),
-            isFree: widget.isFree,
-            providerSubtitle: widget.providerSubtitle,
-            category: widget.category,
-            categoryColor: widget.categoryColor,
-            profileId: widget.profileId,
-            courseName: nextCourse!.courseName,
-            lessonImage: image,
-            trialType: widget.trialType,
-            trialValue: widget.trialValue,
-            lessonsTaken: widget.lessonsTaken,
-            cohortCost: widget.cohortCost,
+            cohortId: int.tryParse(nextCourse!.id),
+            slug: nextCourse!.slug ?? nextCourse!.id,
           ),
         ),
       );
@@ -700,7 +713,7 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                 opacity: innerBoxIsScrolled ? 1.0 : 0.0,
                 duration: const Duration(milliseconds: 200),
                 child: Text(
-                  widget.courseName,
+                  _courseName,
                   overflow: TextOverflow.ellipsis,
                   maxLines: 2,
                   style: const TextStyle(
@@ -716,11 +729,9 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                 background: Stack(
                   fit: StackFit.expand,
                   children: [
-                    widget.lessonImage.isNotEmpty
+                    _lessonImage.isNotEmpty
                         ? Image.network(
-                            widget.lessonImage.startsWith('http')
-                                ? widget.lessonImage
-                                : "https://linkskool.net/${widget.lessonImage}",
+                            _lessonImage,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) =>
                                 Container(
@@ -757,7 +768,7 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                       right: 16,
                       bottom: 52, // leave space above the TabBar
                       child: Text(
-                        widget.courseName,
+                        _courseName,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 22,
@@ -812,16 +823,18 @@ class _CourseContentScreenState extends State<CourseContentScreen>
           onRefresh: () async {
             await _loadCohortAndMaybeLock();
             if (!_lessonsLocked) {
-              final profileId = widget.profileId;
+              final profileId = _profileId;
+              final cohortId = _cohortIdString;
+              if (cohortId.isEmpty) return;
               await context.read<LessonProvider>().loadLessons(
-                    cohortId: widget.cohortId,
+                    cohortId: cohortId,
                     profileId: profileId ?? 0,
                   );
               if (profileId != null) {
                 await context
                     .read<LessonPerformanceProvider>()
                     .loadLessonPerformance(
-                      cohortId: widget.cohortId,
+                      cohortId: cohortId,
                       profileId: profileId,
                       silent: false,
                     );
@@ -837,10 +850,10 @@ class _CourseContentScreenState extends State<CourseContentScreen>
               ChangeNotifierProvider.value(
                 value: _discussionProvider,
                 child: DiscussionScreen(
-                  cohortId: widget.cohortId,
-                  authorId: widget.profileId,
-                  programId: widget.categoryId,
-                  courseId: widget.courseId,
+                  cohortId: _cohortIdString,
+                  authorId: _profileId,
+                  programId: _categoryId,
+                  courseId: _courseId,
                 ),
               ),
             ],
@@ -924,11 +937,10 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                     final lesson = lessons[index];
                     final isCompleted = _completedLessonIds.contains(lesson.id);
                     final isVideo = lesson.videoUrl.isNotEmpty;
-                    const hasReading = false;
                     return GestureDetector(
                       onTap: () async {
-                        final trialType = widget.trialType?.toLowerCase();
-                        if (!widget.isFree && !_hasPaid) {
+                        final trialType = _trialType?.toLowerCase();
+                        if (!_isFree && !_hasPaid) {
                           if ((trialType == 'days' || trialType == 'day') &&
                               _isTrialDaysExpired()) {
                             _showPaymentDialog(
@@ -959,10 +971,10 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                           return;
                         }
 
-                        final isTrialCourse = !widget.isFree &&
+                        final isTrialCourse = !_isFree &&
                             !_hasPaid &&
                             trialType == 'views' &&
-                            widget.trialValue > 0;
+                            _trialValue > 0;
                         final currentLessonsTaken = _localLessonsTaken;
                         bool shouldPromptAfterView = false;
 
@@ -974,7 +986,7 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                             final savedPrefs =
                                 prefs.getInt(_trialViewsKey()) ?? 0;
 
-                            if (currentLessonsTaken >= widget.trialValue) {
+                            if (currentLessonsTaken >= _trialValue) {
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
@@ -994,7 +1006,7 @@ class _CourseContentScreenState extends State<CourseContentScreen>
 
                             final newLessonsTaken = currentLessonsTaken + 1;
                             shouldPromptAfterView =
-                                newLessonsTaken > widget.trialValue;
+                                newLessonsTaken > _trialValue;
 
                             setState(() {
                               _localLessonsTaken = newLessonsTaken;
@@ -1004,12 +1016,12 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                                   _trialViewsKey(), newLessonsTaken);
                             }
 
-                            if (widget.profileId != null) {
+                            if (_profileId != null) {
                               enrollmentProvider.updateTrialViewsSilently({
-                                'profile_id': widget.profileId,
-                                'course_id': widget.courseId,
+                                'profile_id': _profileId,
+                                'course_id': _courseId,
                                 'lessons_taken': newLessonsTaken,
-                              }, widget.courseId);
+                              }, _courseId);
                             }
                           } catch (e) {
                             // Continue to lesson if update fails
@@ -1021,10 +1033,10 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                           MaterialPageRoute(
                             builder: (context) => CourseDetailScreen(
                               courseTitle: lesson.title,
-                              courseName: widget.courseTitle,
-                              courseId: widget.courseId,
+                              courseName: _courseTitle,
+                              courseId: _courseId,
                               courseDescription: lesson.description,
-                              provider: widget.provider,
+                              provider: _provider,
                               videoUrl: lesson.videoUrl,
                               assignmentUrl: null,
                               assignmentDescription: null,
@@ -1032,9 +1044,9 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                               zoomUrl: null,
                               recordedUrl: null,
                               classDate: null,
-                              profileId: widget.profileId,
+                              profileId: _profileId,
                               lessonId: lesson.id,
-                              cohortId: widget.cohortId,
+                              cohortId: _cohortIdString,
                               lessons: lessons,
                               lessonIndex: index,
                               onLessonCompleted: _markLessonCompleted,
@@ -1133,9 +1145,7 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                                       Icon(
                                         isVideo
                                             ? Icons.play_circle_outline
-                                            : hasReading
-                                                ? Icons.article_outlined
-                                                : Icons.description_outlined,
+                                            : Icons.description_outlined,
                                         size: 18,
                                         color: Colors.grey.shade600,
                                       ),
@@ -1354,8 +1364,8 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                   context,
                   MaterialPageRoute(
                     builder: (context) => LeaderboardScreen(
-                      cohortId: widget.cohortId,
-                      profileId: widget.profileId,
+                      cohortId: _cohortIdString,
+                      profileId: _profileId,
                     ),
                   ),
                 );

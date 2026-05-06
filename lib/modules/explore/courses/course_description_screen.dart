@@ -225,25 +225,14 @@ class _CourseDescriptionScreenState extends State<CourseDescriptionScreen> {
     int? paidAmount,
   }) {
     final startDate = _parseDateTime(cohort.startDate);
-    final isFree = cohort.isFree == 1;
-    final imageUrl = cohort.imageUrl.isNotEmpty ? cohort.imageUrl : '';
 
     if (startDate != null && DateTime.now().isBefore(startDate)) {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => CourseWaitingScreen(
+            cohortId: cohort.id,
             slug: cohort.slug,
-            categoryId: cohort.programId,
-            isFree: isFree,
-            providerSubtitle: 'Powered By Digital Dreams',
-            category: (cohort.sponsor ?? cohort.courseName).toUpperCase(),
-            categoryColor: ExploreCoursesController.categoryColor(
-                cohort.sponsor ?? cohort.courseName),
-            profileId: _profileId,
-            trialType: cohort.trialType,
-            trialValue: cohort.trialValue,
-            cohortCost: paidAmount ?? _parseCostToInt(cohort.cost),
           ),
         ),
       );
@@ -254,23 +243,8 @@ class _CourseDescriptionScreenState extends State<CourseDescriptionScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => CourseContentScreen(
-          courseTitle: cohort.courseName,
-          courseDescription: cohort.courseDescription,
-          provider: cohort.sponsor ?? cohort.courseName,
-          courseId: cohort.courseId,
-          categoryId: cohort.programId,
-          cohortId: cohort.id.toString(),
-          isFree: isFree,
-          providerSubtitle: 'Powered By Digital Dreams',
-          category: (cohort.sponsor ?? cohort.courseName).toUpperCase(),
-          categoryColor: ExploreCoursesController.categoryColor(
-              cohort.sponsor ?? cohort.courseName),
-          profileId: _profileId,
-          courseName: cohort.courseName,
-          lessonImage: imageUrl,
-          trialType: cohort.trialType,
-          trialValue: cohort.trialValue,
-          cohortCost: paidAmount ?? _parseCostToInt(cohort.cost),
+          cohortId: cohort.id,
+          slug: cohort.slug,
         ),
       ),
     );
