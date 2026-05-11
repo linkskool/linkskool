@@ -10,8 +10,8 @@ import 'package:provider/provider.dart';
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback onLoginSuccess;
-  final VoidCallback? onBack; // ✅ Add back navigation callback
-  final String schoolCode; // ✅ received from SelectSchool
+  final VoidCallback? onBack;
+  final String schoolCode;
   final String? schoolName;
 
   const LoginScreen({
@@ -56,6 +56,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
+    FocusScope.of(context).unfocus();
+
     if (_formKey.currentState!.validate()) {
       _formKey.currentState!.save();
 
@@ -216,6 +218,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 controller: _passwordController,
                 focusNode: _passwordFocus,
                 obscureText: _obscurePassword,
+                textInputAction: TextInputAction.done,
                 style: AppTextStyles.normal500(
                   fontSize: 16,
                   color: AppColors.bookText,
@@ -240,6 +243,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 validator: (value) => value == null || value.isEmpty
                     ? 'Please enter a password'
                     : null,
+                onFieldSubmitted: (_) {
+                  if (!_isLoading) _login();
+                },
               ),
               const SizedBox(height: 30),
 
@@ -302,6 +308,8 @@ class _LoginScreenState extends State<LoginScreen> {
           backgroundColor: AppColors.aicircle,
           disabledBackgroundColor: AppColors.aicircle.withValues(alpha: 0.55),
           elevation: 0,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          minimumSize: const Size.fromHeight(52),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
