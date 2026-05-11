@@ -113,6 +113,14 @@ void setupServiceLocator() {
   // Register AuthProvider with AuthService dependency
   locator.registerLazySingleton<AuthProvider>(() => AuthProvider());
 
+  // Register payment services synchronously — screens access these at field-init time
+  locator.registerLazySingleton<PaymentService>(
+    () => PaymentService(locator<ApiService>()),
+  );
+  locator.registerLazySingleton<AdminPaymentProvider>(
+    () => AdminPaymentProvider(locator<PaymentService>(), locator<AuthProvider>()),
+  );
+
   // DEFERRED: Register remaining services in background after app is visible
   // This significantly reduces startup time
   Future.microtask(() => _registerDeferredServices());
@@ -200,12 +208,6 @@ void _registerDeferredServices() {
 // ************** Admin payment*****************************/
   locator.registerLazySingleton<ExpenditureService>(
     () => ExpenditureService(locator<ApiService>()),
-  );
-  locator.registerLazySingleton<PaymentService>(
-    () => PaymentService(locator<ApiService>()),
-  );
-  locator.registerLazySingleton<AdminPaymentProvider>(
-    () => AdminPaymentProvider(locator<PaymentService>(), locator<AuthProvider>()),
   );
 
 // admin comment  Api with ApiService dependency
