@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:hive/hive.dart';
+import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart';
+import 'package:linkschool/modules/services/api/service_locator.dart';
 
 import '../../../common/app_colors.dart';
 import '../../../common/text_styles.dart';
 import '../../../common/widgets/portal/profile/naira_icon.dart';
 import '../../../model/admin/payment_model.dart';
-import '../../../services/admin/payment/payment_service.dart';
-import '../../../services/api/api_service.dart';
 
 class PaymentReceivedScreen extends StatefulWidget {
   final int levelId;
@@ -33,51 +32,34 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
   String searchQuery = '';
   List<PaidInvoice> _paidInvoices = [];
   bool _isLoading = true;
-  late PaymentService _paymentService;
   late int _currentLevelId;
   late int _currentClassId;
+
+  final _provider = locator<AdminPaymentProvider>();
 
   @override
   void initState() {
     super.initState();
-    _initializeServices();
     _currentLevelId = widget.levelId;
     _currentClassId = widget.classId;
     selectedClass = widget.className;
     _loadPaidInvoices();
   }
 
-  void _initializeServices() {
-    try {
-      final userBox = Hive.box('userData');
-      final token = userBox.get('token');
-
-      if (token == null || token.toString().isEmpty) {
-        return;
-      }
-
-      final apiService = ApiService();
-      apiService.setAuthToken(token.toString());
-      _paymentService = PaymentService(apiService);
-
-    } catch (e) {
-      // Intentionally ignored.
-    }
-  }
-
   Future<void> _loadPaidInvoices() async {
     setState(() => _isLoading = true);
-
     try {
-      final invoices = await _paymentService.getPaidInvoices(
-        levelId: _currentLevelId,
-        classId: _currentClassId,
+      final invoices = await _provider.fetchPaidInvoices(
+        _currentLevelId,
+        _currentClassId,
       );
+      if (!mounted) return;
       setState(() {
         _paidInvoices = invoices;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
     }
   }
@@ -90,16 +72,13 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
     final Map<String, List<PaidInvoice>> grouped = {};
     for (final invoice in filtered) {
       final key = '${invoice.name}_${invoice.regNo}';
-      if (!grouped.containsKey(key)) {
-        grouped[key] = [];
-      }
-      grouped[key]!.add(invoice);
+      grouped.putIfAbsent(key, () => []).add(invoice);
     }
     return grouped;
   }
 
   void _showClassSelectionOverlay() {
-    final classes = _paymentService.getClassesForLevel(_currentLevelId);
+    final classes = _provider.getClassesForLevel(_currentLevelId);
 
     showModalBottomSheet(
       context: context,
@@ -107,35 +86,29 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
       backgroundColor: AppColors.backgroundLight,
       builder: (BuildContext context) {
         return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
+          padding:
+              EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.4,
-            ),
+                maxHeight: MediaQuery.of(context).size.height * 0.4),
             child: Padding(
               padding: const EdgeInsets.only(top: 16.0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Select Class',
-                    style: AppTextStyles.normal600(
-                      fontSize: 20,
-                      color: const Color.fromRGBO(47, 85, 221, 1),
-                    ),
-                  ),
+                  Text('Select Class',
+                      style: AppTextStyles.normal600(
+                          fontSize: 20,
+                          color: const Color.fromRGBO(47, 85, 221, 1))),
                   const SizedBox(height: 24),
                   Flexible(
                     child: ListView.builder(
                       itemCount: classes.length,
                       itemBuilder: (context, index) {
-                        final classModel = classes[index];
                         return Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 24, vertical: 8),
-                          child: _buildClassButton(classModel),
+                          child: _buildClassButton(classes[index]),
                         );
                       },
                     ),
@@ -166,14 +139,10 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
           color: const Color.fromRGBO(47, 85, 221, 1),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Text(
-          classModel.className,
-          style: AppTextStyles.normal500(
-            fontSize: 18,
-            color: AppColors.backgroundLight,
-          ),
-          textAlign: TextAlign.center,
-        ),
+        child: Text(classModel.className,
+            style: AppTextStyles.normal500(
+                fontSize: 18, color: AppColors.backgroundLight),
+            textAlign: TextAlign.center),
       ),
     );
   }
@@ -186,24 +155,14 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
-          icon: Image.asset(
-            'assets/icons/arrow_back.png',
-            color: AppColors.paymentTxtColor1,
-            width: 34.0,
-            height: 34.0,
-          ),
+          onPressed: () => Navigator.of(context).pop(),
+          icon: Image.asset('assets/icons/arrow_back.png',
+              color: AppColors.paymentTxtColor1, width: 34.0, height: 34.0),
         ),
         centerTitle: true,
-        title: Text(
-          'Received',
-          style: AppTextStyles.normal600(
-            fontSize: 24.0,
-            color: AppColors.paymentTxtColor1,
-          ),
-        ),
+        title: Text('Received',
+            style: AppTextStyles.normal600(
+                fontSize: 24.0, color: AppColors.paymentTxtColor1)),
         backgroundColor: AppColors.backgroundLight,
         flexibleSpace: FlexibleSpaceBar(
           background: Stack(
@@ -211,10 +170,8 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
               Positioned.fill(
                 child: Opacity(
                   opacity: opacity,
-                  child: Image.asset(
-                    'assets/images/background.png',
-                    fit: BoxFit.cover,
-                  ),
+                  child: Image.asset('assets/images/background.png',
+                      fit: BoxFit.cover),
                 ),
               )
             ],
@@ -236,11 +193,10 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                           onTap: _showClassSelectionOverlay,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 16.0,
-                              vertical: 8.0,
-                            ),
+                                horizontal: 16.0, vertical: 8.0),
                             decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey.shade300),
+                              border:
+                                  Border.all(color: Colors.grey.shade300),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Row(
@@ -256,12 +212,10 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                Icon(
-                                  Icons.arrow_drop_down,
-                                  color: selectedClass != null
-                                      ? AppColors.primaryLight
-                                      : Colors.grey,
-                                ),
+                                Icon(Icons.arrow_drop_down,
+                                    color: selectedClass != null
+                                        ? AppColors.primaryLight
+                                        : Colors.grey),
                               ],
                             ),
                           ),
@@ -274,19 +228,16 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                         hintText: 'Search...',
                         prefixIcon: const Icon(Icons.search),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(30),
-                        ),
+                            borderRadius: BorderRadius.circular(30)),
                       ),
-                      onChanged: (value) {
-                        setState(() {
-                          searchQuery = value;
-                        });
-                      },
+                      onChanged: (value) =>
+                          setState(() => searchQuery = value),
                     ),
                     const SizedBox(height: 16),
                     Expanded(
                       child: groupedInvoices.isEmpty
-                          ? const Center(child: Text('No paid invoices found'))
+                          ? const Center(
+                              child: Text('No paid invoices found'))
                           : ListView.builder(
                               itemCount: groupedInvoices.length,
                               itemBuilder: (context, index) {
@@ -294,11 +245,15 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                                     groupedInvoices.entries.elementAt(index);
                                 final studentInvoices = entry.value;
                                 final firstInvoice = studentInvoices.first;
-                                final totalAmount = studentInvoices.fold(0.0,
-                                    (sum, invoice) => sum + invoice.amount);
-
-                                return _buildStudentItem(context, firstInvoice,
-                                    totalAmount, studentInvoices);
+                                final totalAmount = studentInvoices.fold(
+                                    0.0,
+                                    (sum, invoice) =>
+                                        sum + invoice.amount);
+                                return _buildStudentItem(
+                                    context,
+                                    firstInvoice,
+                                    totalAmount,
+                                    studentInvoices);
                               },
                             ),
                     ),
@@ -312,7 +267,7 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
   Widget _buildStudentItem(BuildContext context, PaidInvoice invoice,
       double totalAmount, List<PaidInvoice> allInvoices) {
     final className =
-        _paymentService.getClassName(invoice.classId) ?? 'Unknown Class';
+        _provider.getClassName(invoice.classId) ?? 'Unknown Class';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -322,54 +277,37 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
       ),
       child: ListTile(
         leading: SvgPicture.asset('assets/icons/profile/payment_icon.svg'),
-        title: Text(
-          invoice.name,
-          style: AppTextStyles.normal500(
-            fontSize: 18,
-            color: AppColors.backgroundDark,
-          ),
-        ),
-        subtitle: Text(
-          className,
-          style: AppTextStyles.normal400(
-            fontSize: 14,
-            color: Colors.grey,
-          ),
-        ),
+        title: Text(invoice.name,
+            style: AppTextStyles.normal500(
+                fontSize: 18, color: AppColors.backgroundDark)),
+        subtitle: Text(className,
+            style: AppTextStyles.normal400(fontSize: 14, color: Colors.grey)),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             const NairaSvgIcon(color: AppColors.paymentTxtColor2),
             const SizedBox(width: 4),
-            Text(
-              totalAmount.toStringAsFixed(2),
-              style: AppTextStyles.normal700(
-                fontSize: 18,
-                color: AppColors.paymentTxtColor2,
-              ),
-            ),
+            Text(totalAmount.toStringAsFixed(2),
+                style: AppTextStyles.normal700(
+                    fontSize: 18, color: AppColors.paymentTxtColor2)),
           ],
         ),
-        onTap: () {
-          // If multiple invoices, show the first one (or you could show a selection)
-          _showReceiptOverlay(context, allInvoices.first);
-        },
+        onTap: () => _showReceiptOverlay(context, allInvoices.first),
       ),
     );
   }
 
   void _showReceiptOverlay(BuildContext context, PaidInvoice invoice) {
     final levelName =
-        _paymentService.getLevelName(invoice.levelId) ?? 'Unknown Level';
+        _provider.getLevelName(invoice.levelId) ?? 'Unknown Level';
     final className =
-        _paymentService.getClassName(invoice.classId) ?? 'Unknown Class';
+        _provider.getClassName(invoice.classId) ?? 'Unknown Class';
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (BuildContext context) {
         return DraggableScrollableSheet(
           initialChildSize: 0.72,
@@ -387,9 +325,8 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                       width: 40,
                       height: 5,
                       decoration: BoxDecoration(
-                        color: Colors.grey[300],
-                        borderRadius: BorderRadius.circular(2.5),
-                      ),
+                          color: Colors.grey[300],
+                          borderRadius: BorderRadius.circular(2.5)),
                     ),
                     const SizedBox(height: 24),
                     invoice.status == 1
@@ -402,35 +339,28 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                             width: 80,
                             height: 80),
                     const SizedBox(height: 16),
-                    Text(
-                      invoice.termText,
-                      style: AppTextStyles.normal600(
-                        fontSize: 20,
-                        color: const Color.fromRGBO(47, 85, 221, 1),
-                      ),
-                    ),
+                    Text(invoice.termText,
+                        style: AppTextStyles.normal600(
+                            fontSize: 20,
+                            color: const Color.fromRGBO(47, 85, 221, 1))),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         const NairaSvgIcon(color: AppColors.paymentTxtColor2),
                         const SizedBox(width: 4),
-                        Text(
-                          invoice.amount.toStringAsFixed(2),
-                          style: AppTextStyles.normal700(
-                            fontSize: 24,
-                            color: AppColors.paymentTxtColor2,
-                          ),
-                        ),
+                        Text(invoice.amount.toStringAsFixed(2),
+                            style: AppTextStyles.normal700(
+                                fontSize: 24,
+                                color: AppColors.paymentTxtColor2)),
                       ],
                     ),
                     const SizedBox(height: 24),
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.grey[100],
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+                          color: Colors.grey[100],
+                          borderRadius: BorderRadius.circular(8)),
                       child: Column(
                         children: [
                           _buildReceiptRow('Date', invoice.date),
@@ -452,19 +382,16 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                       child: ElevatedButton(
                         onPressed: () => Navigator.pop(context),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color.fromRGBO(47, 85, 221, 1),
+                          backgroundColor:
+                              const Color.fromRGBO(47, 85, 221, 1),
                           minimumSize: const Size(double.infinity, 50),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10.0),
-                          ),
+                              borderRadius: BorderRadius.circular(10.0)),
                         ),
-                        child: Text(
-                          'Close',
-                          style: AppTextStyles.normal500(
-                            fontSize: 18,
-                            color: AppColors.backgroundLight,
-                          ),
-                        ),
+                        child: Text('Close',
+                            style: AppTextStyles.normal500(
+                                fontSize: 18,
+                                color: AppColors.backgroundLight)),
                       ),
                     ),
                   ],
@@ -483,20 +410,12 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: AppTextStyles.normal500(
-              fontSize: 14,
-              color: Colors.grey[600]!,
-            ),
-          ),
-          Text(
-            value,
-            style: AppTextStyles.normal600(
-              fontSize: 14,
-              color: AppColors.backgroundDark,
-            ),
-          ),
+          Text(label,
+              style: AppTextStyles.normal500(
+                  fontSize: 14, color: Colors.grey[600]!)),
+          Text(value,
+              style: AppTextStyles.normal600(
+                  fontSize: 14, color: AppColors.backgroundDark)),
         ],
       ),
     );

@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:hive/hive.dart';
+import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart';
+import 'package:linkschool/modules/services/api/service_locator.dart';
+
 import '../../../common/app_colors.dart';
 import '../../../common/constants.dart';
 import '../../../common/text_styles.dart';
 import '../../../common/widgets/portal/profile/naira_icon.dart';
 import '../../../model/admin/payment_model.dart';
-import '../../../services/admin/payment/payment_service.dart';
-import '../../../services/api/api_service.dart';
 import 'student_payment_detail_screen.dart';
 
-class StudentInvoiceSelectionScreen extends StatefulWidget {
+class StudentInvoiceSelectionScreen extends StatelessWidget {
   final UnpaidStudent student;
 
   const StudentInvoiceSelectionScreen({
@@ -19,80 +19,34 @@ class StudentInvoiceSelectionScreen extends StatefulWidget {
   });
 
   @override
-  State<StudentInvoiceSelectionScreen> createState() =>
-      _StudentInvoiceSelectionScreenState();
-}
-
-class _StudentInvoiceSelectionScreenState
-    extends State<StudentInvoiceSelectionScreen> {
-  late double opacity;
-  late PaymentService _paymentService;
-
-  @override
-  void initState() {
-    super.initState();
-    _initializeServices();
-  }
-
-  void _initializeServices() {
-    try {
-      final userBox = Hive.box('userData');
-      final token = userBox.get('token');
-
-      if (token == null || token.toString().isEmpty) {
-        return;
-      }
-
-      final apiService = ApiService();
-      apiService.setAuthToken(token.toString());
-      _paymentService = PaymentService(apiService);
-
-    } catch (e) {
-      // Intentionally ignored.
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final Brightness brightness = Theme.of(context).brightness;
-    opacity = brightness == Brightness.light ? 0.1 : 0.15;
+    final provider = locator<AdminPaymentProvider>();
+    final brightness = Theme.of(context).brightness;
+    final opacity = brightness == Brightness.light ? 0.1 : 0.15;
+    final className = provider.getClassName(student.classId) ?? 'Unknown Class';
 
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
-          icon: Image.asset(
-            'assets/icons/arrow_back.png',
-            color: AppColors.paymentTxtColor1,
-            width: 34.0,
-            height: 34.0,
-          ),
+          onPressed: () => Navigator.of(context).pop(),
+          icon: Image.asset('assets/icons/arrow_back.png',
+              color: AppColors.paymentTxtColor1, width: 34.0, height: 34.0),
         ),
         centerTitle: true,
-        title: Text(
-          'Select Invoice',
-          style: AppTextStyles.normal600(
-            fontSize: 24.0,
-            color: AppColors.paymentTxtColor1,
-          ),
-        ),
+        title: Text('Select Invoice',
+            style: AppTextStyles.normal600(
+                fontSize: 24.0, color: AppColors.paymentTxtColor1)),
         backgroundColor: AppColors.backgroundLight,
         flexibleSpace: FlexibleSpaceBar(
-          background: Stack(
-            children: [
-              Positioned.fill(
-                child: Opacity(
-                  opacity: opacity,
-                  child: Image.asset(
-                    'assets/images/background.png',
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              )
-            ],
-          ),
+          background: Stack(children: [
+            Positioned.fill(
+              child: Opacity(
+                opacity: opacity,
+                child: Image.asset('assets/images/background.png',
+                    fit: BoxFit.cover),
+              ),
+            )
+          ]),
         ),
       ),
       body: Container(
@@ -111,39 +65,23 @@ class _StudentInvoiceSelectionScreenState
                 ),
                 child: Row(
                   children: [
-                    SvgPicture.asset(
-                      'assets/icons/profile/payment_icon.svg',
-                      width: 40,
-                      height: 40,
-                    ),
+                    SvgPicture.asset('assets/icons/profile/payment_icon.svg',
+                        width: 40, height: 40),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            widget.student.name,
-                            style: AppTextStyles.normal600(
-                              fontSize: 18,
-                              color: AppColors.backgroundDark,
-                            ),
-                          ),
-                          Text(
-                            'Reg No: ${widget.student.regNo}',
-                            style: AppTextStyles.normal400(
-                              fontSize: 14,
-                              color: Colors.grey[600]!,
-                            ),
-                          ),
-                          Text(
-                            _paymentService
-                                    .getClassName(widget.student.classId) ??
-                                'Unknown Class',
-                            style: AppTextStyles.normal400(
-                              fontSize: 14,
-                              color: Colors.grey[600]!,
-                            ),
-                          ),
+                          Text(student.name,
+                              style: AppTextStyles.normal600(
+                                  fontSize: 18,
+                                  color: AppColors.backgroundDark)),
+                          Text('Reg No: ${student.regNo}',
+                              style: AppTextStyles.normal400(
+                                  fontSize: 14, color: Colors.grey[600]!)),
+                          Text(className,
+                              style: AppTextStyles.normal400(
+                                  fontSize: 14, color: Colors.grey[600]!)),
                         ],
                       ),
                     ),
@@ -151,21 +89,15 @@ class _StudentInvoiceSelectionScreenState
                 ),
               ),
               const SizedBox(height: 24),
-              Text(
-                'Outstanding Invoices',
-                style: AppTextStyles.normal600(
-                  fontSize: 18,
-                  color: AppColors.backgroundDark,
-                ),
-              ),
+              Text('Outstanding Invoices',
+                  style: AppTextStyles.normal600(
+                      fontSize: 18, color: AppColors.backgroundDark)),
               const SizedBox(height: 16),
               Expanded(
                 child: ListView.builder(
-                  itemCount: widget.student.invoices.length,
-                  itemBuilder: (context, index) {
-                    final invoice = widget.student.invoices[index];
-                    return _buildInvoiceItem(context, invoice);
-                  },
+                  itemCount: student.invoices.length,
+                  itemBuilder: (context, index) =>
+                      _buildInvoiceItem(context, student.invoices[index]),
                 ),
               ),
             ],
@@ -199,20 +131,12 @@ class _StudentInvoiceSelectionScreenState
             ),
           ),
         ),
-        title: Text(
-          '${invoice.year} - Term ${invoice.term}',
-          style: AppTextStyles.normal600(
-            fontSize: 16,
-            color: AppColors.backgroundDark,
-          ),
-        ),
-        subtitle: Text(
-          invoice.sessionText,
-          style: AppTextStyles.normal400(
-            fontSize: 14,
-            color: Colors.grey[600]!,
-          ),
-        ),
+        title: Text('${invoice.year} - Term ${invoice.term}',
+            style: AppTextStyles.normal600(
+                fontSize: 16, color: AppColors.backgroundDark)),
+        subtitle: Text(invoice.sessionText,
+            style:
+                AppTextStyles.normal400(fontSize: 14, color: Colors.grey[600]!)),
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -222,36 +146,27 @@ class _StudentInvoiceSelectionScreenState
               children: [
                 const NairaSvgIcon(color: AppColors.paymentTxtColor3),
                 const SizedBox(width: 4),
-                Text(
-                  invoice.totalAmount.toStringAsFixed(2),
-                  style: AppTextStyles.normal700(
-                    fontSize: 16,
-                    color: AppColors.paymentTxtColor3,
-                  ),
-                ),
+                Text(invoice.totalAmount.toStringAsFixed(2),
+                    style: AppTextStyles.normal700(
+                        fontSize: 16, color: AppColors.paymentTxtColor3)),
               ],
             ),
             const SizedBox(height: 4),
             Text(
-              '${invoice.invoiceDetails.where((d) => d.amount > 0).length} fees',
-              style: AppTextStyles.normal400(
-                fontSize: 12,
-                color: Colors.grey[600]!,
-              ),
-            ),
+                '${invoice.invoiceDetails.where((d) => d.amount > 0).length} fees',
+                style: AppTextStyles.normal400(
+                    fontSize: 12, color: Colors.grey[600]!)),
           ],
         ),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => StudentPaymentDetailScreen(
-                student: widget.student,
-                invoice: invoice,
-              ),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => StudentPaymentDetailScreen(
+              student: student,
+              invoice: invoice,
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }

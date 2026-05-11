@@ -28,6 +28,7 @@ import 'package:linkschool/modules/providers/admin/home/manage_student_provider.
 import 'package:linkschool/modules/providers/admin/home/students_metrica.dart';
 import 'package:linkschool/modules/providers/admin/payment/account_provider.dart';
 import 'package:linkschool/modules/providers/admin/payment/fee_provider.dart';
+import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart' show AdminPaymentProvider;
 import 'package:linkschool/modules/providers/admin/skills_behavior_table_provider.dart';
 import 'package:linkschool/modules/providers/explore/ebook_provider.dart';
 import 'package:linkschool/modules/providers/explore/home/ebook_provider.dart';
@@ -202,6 +203,9 @@ void _registerDeferredServices() {
   );
   locator.registerLazySingleton<PaymentService>(
     () => PaymentService(locator<ApiService>()),
+  );
+  locator.registerLazySingleton<AdminPaymentProvider>(
+    () => AdminPaymentProvider(locator<PaymentService>(), locator<AuthProvider>()),
   );
 
 // admin comment  Api with ApiService dependency
