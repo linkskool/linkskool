@@ -83,18 +83,12 @@ class ApiService {
     _tokenRefresher = refresher;
   }
 
-  // Helper method to get current database dynamically
   String _getCurrentDatabase() {
-    try {
-      final userBox = Hive.box('userData');
-      final db = userBox.get('_db');
-      if (db == null || db.toString().isEmpty) {
-        throw Exception('No database configuration found. Please login again.');
-      }
-      return db.toString();
-    } catch (e) {
-      throw Exception('Failed to get database configuration: $e');
+    final db = Hive.box('userData').get('_db');
+    if (db == null || db.toString().isEmpty) {
+      throw Exception('No _db in session. Please login again.');
     }
+    return db.toString();
   }
 
   // Helper method to add database to query params if not already present

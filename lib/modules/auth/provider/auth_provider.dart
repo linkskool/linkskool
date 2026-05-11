@@ -108,8 +108,11 @@ class AuthProvider with ChangeNotifier {
       await _secureStorage.write(key: 'refresh_token', value: rawRefreshToken);
     }
 
-    final db = convertedData['_db'];
-    if (db != null) await userBox.put('_db', db);
+    final db = convertedData['_db']?.toString();
+    if (db == null || db.isEmpty) {
+      throw Exception('Server did not return _db. Cannot establish session.');
+    }
+    await userBox.put('_db', db);
 
     if (userData.containsKey('settings')) {
       _settings = Map<String, dynamic>.from(userData['settings'] as Map);

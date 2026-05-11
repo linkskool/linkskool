@@ -187,30 +187,14 @@ class EnvConfig {
         defaultValue: _unsetValue,
       );
 
-  // Dynamic database name - gets from current user session
-  static String get dbName {
-    try {
-      final userBox = Hive.box('userData');
-      final db = userBox.get('_db');
-      if (db != null && db.toString().isNotEmpty) {
-        return db.toString();
-      }
-      return 'aalmgzmy_linkskoo_practice';
-    } catch (e) {
-      return 'aalmgzmy_linkskoo_practice';
-    }
-  }
+  static String get dbName => getDatabaseName();
 
   static String getDatabaseName() {
-    try {
-      final userBox = Hive.box('userData');
-      final db = userBox.get('_db');
-      if (db == null || db.toString().isEmpty) {
-        throw Exception('No database configuration found. Please login again.');
-      }
-      return db.toString();
-    } catch (e) {
-      throw Exception('Failed to get database configuration: $e');
+    final userBox = Hive.box('userData');
+    final db = userBox.get('_db');
+    if (db == null || db.toString().isEmpty) {
+      throw Exception('No _db in session. Please login again.');
     }
+    return db.toString();
   }
 }
