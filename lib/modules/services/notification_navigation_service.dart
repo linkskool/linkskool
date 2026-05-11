@@ -6,7 +6,7 @@ import 'package:linkschool/modules/explore/cbt/discussion/cbt_discussion_detail_
 import 'package:linkschool/modules/explore/cbt/cbt_plans_screen.dart';
 import 'package:linkschool/modules/explore/courses/forum/topic_detail_screen.dart';
 import 'package:linkschool/modules/explore/courses/course_details_screen.dart';
-import 'package:linkschool/modules/explore/courses/course_detail_screen.dart';
+import 'package:linkschool/modules/explore/courses/course_lesson_screen.dart';
 import 'package:linkschool/modules/explore/courses/course_selection_screen.dart';
 import 'package:linkschool/modules/explore/courses/explore_courses_see_all_screen.dart';
 import 'package:linkschool/modules/explore/home/news/news_details.dart';
@@ -96,11 +96,11 @@ class NotificationNavigationService {
       case 'live_class_reminder':
       case 'assignment_due_reminder':
       case 'course_content':
-        debugPrint('Routing deep link -> CourseDetailScreen (content)');
+        debugPrint('Routing deep link -> CourseLessonScreen (content)');
         await _navigateToCourseContent(data);
         break;
       case 'course_detail':
-        debugPrint('Routing deep link -> CourseDetailScreen');
+        debugPrint('Routing deep link -> CourseLessonScreen');
         _navigateToCourseDetail(data);
         break;
       case 'course_details_by_ref':
@@ -135,11 +135,11 @@ class NotificationNavigationService {
         debugPrint('Deep link default routing check for payload: $data');
         if (_looksLikeCourseContentPayload(data)) {
           debugPrint(
-              'Routing deep link -> CourseDetailScreen (fallback content)');
+              'Routing deep link -> CourseLessonScreen (fallback content)');
           await _navigateToCourseContent(data);
         } else if (_looksLikeCoursePayload(data)) {
           debugPrint(
-              'Routing deep link -> CourseDetailScreen (fallback course)');
+              'Routing deep link -> CourseLessonScreen (fallback course)');
           _navigateToCourseDetail(data);
         } else if (_intFrom(data, ['news_id', 'newsId', 'id']) != null) {
           debugPrint('Routing deep link -> NewsDetails (fallback)');
@@ -254,7 +254,7 @@ class NotificationNavigationService {
 
     navigator.push(
       MaterialPageRoute(
-        builder: (context) => CourseDetailScreen(
+        builder: (context) => CourseLessonScreen(
           courseTitle: courseTitle,
           courseName: courseName,
           courseId: courseId,
@@ -369,7 +369,7 @@ class NotificationNavigationService {
 
     navigator.push(
       MaterialPageRoute(
-        builder: (context) => CourseDetailScreen(
+        builder: (context) => CourseLessonScreen(
           courseTitle: '', // loaded by LessonDetailProvider
           courseName: '', // loaded by LessonDetailProvider
           courseId: _intFrom(data, ['course_id', 'courseId']) ?? 0,

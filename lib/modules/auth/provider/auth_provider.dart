@@ -25,7 +25,7 @@ class AuthProvider with ChangeNotifier {
   final _secureStorage = const FlutterSecureStorage();
 
   User? _user;
-  String? _token;
+  String? _accessToken;
   bool _isLoggedIn = false;
   bool _isDemoLogin = false;
   LoginSource _loginSource = LoginSource.none;
@@ -34,7 +34,7 @@ class AuthProvider with ChangeNotifier {
   bool _isSilentLoginInProgress = false;
 
   User? get user => _user;
-  String? get token => _token;
+  String? get token => _accessToken;
   bool get isLoggedIn => _isLoggedIn;
   bool get isDemoLogin => _isDemoLogin;
   LoginSource get loginSource => _loginSource;
@@ -47,8 +47,7 @@ class AuthProvider with ChangeNotifier {
       {bool isDemoLogin = false}) async {
     try {
       final response = await _authService.login(username, password, schoolCode);
-      if (response.success && response.rawData != null) {
-        // Save login credentials securely for silent re-login
+      if (response.success && response.data != null) {
         await _saveLoginCredentials(
           username,
           password,
@@ -56,9 +55,8 @@ class AuthProvider with ChangeNotifier {
           isDemoLogin: isDemoLogin,
         );
 
-        // Process and save login data
         await _processLoginResponse(
-          response.rawData!,
+          response.data!,
           isDemoLogin: isDemoLogin,
           loginSource: LoginSource.manual,
         );
@@ -72,89 +70,64 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  /// Save login credentials securely
   Future<void> _saveLoginCredentials(
       String username, String password, String schoolCode,
       {required bool isDemoLogin}) async {
     try {
-      // Use flutter_secure_storage for sensitive data
-
       await _secureStorage.write(key: 'saved_username', value: username);
       await _secureStorage.write(key: 'saved_password', value: password);
       await _secureStorage.write(key: 'saved_school_code', value: schoolCode);
 
-      // Also save in Hive for quick access (non-sensitive flags)
       final userBox = Hive.box('userData');
       await userBox.put('has_saved_credentials', true);
-      await userBox.put('saved_username', username); // For display purposes
-      await userBox.put('saved_school_code', schoolCode);
       await userBox.put('isDemoLogin', isDemoLogin);
-
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('isDemoLogin', isDemoLogin);
-
     } catch (e) {
       // Intentionally ignored.
     }
   }
 
-  /// Process login response and save all data
   Future<void> _processLoginResponse(
     Map<String, dynamic> responseData, {
     required bool isDemoLogin,
     required LoginSource loginSource,
   }) async {
     final userBox = Hive.box('userData');
+    final convertedData = _deepConvertMap(responseData)!;
 
-    // Convert response to proper Map<String, dynamic>
-    final convertedData = _deepConvertMap(responseData);
-
-    // Save the entire API response to Hive
     await userBox.put('userData', convertedData);
-    await userBox.put('loginResponse', convertedData);
 
-    // Extract user data
-    final userData = convertedData!['data'];
+    final userData = convertedData['data'] as Map<String, dynamic>;
     _user = User.fromJson(userData);
-    _token = convertedData['token'];
+    _accessToken = convertedData['access_token']?.toString();
     _isLoggedIn = true;
     _isDemoLogin = isDemoLogin;
     _loginSource = loginSource;
 
-    // Save database identifier
-    final db = convertedData['_db'];
-    if (db != null) {
-      await userBox.put('_db', db);
+    final rawRefreshToken = convertedData['refresh_token']?.toString();
+    if (rawRefreshToken != null) {
+      await _secureStorage.write(key: 'refresh_token', value: rawRefreshToken);
     }
 
-    // Save settings data
+    final db = convertedData['_db'];
+    if (db != null) await userBox.put('_db', db);
+
     if (userData.containsKey('settings')) {
-      _settings = Map<String, dynamic>.from(userData['settings']);
+      _settings = Map<String, dynamic>.from(userData['settings'] as Map);
       await userBox.put('settings', _settings);
     }
 
-    // Save login state and user details
     await userBox.put('isLoggedIn', true);
     await userBox.put('role', _user!.role);
-    await userBox.put('token', _token);
+    await userBox.put('access_token', _accessToken);
     await userBox.put('sessionValid', true);
     await userBox.put('lastLoginTime', DateTime.now().millisecondsSinceEpoch);
     await userBox.put('isDemoLogin', _isDemoLogin);
 
-    // Set the token on ApiService for future requests
     final apiService = locator<ApiService>();
-    apiService.setAuthToken(_token!);
+    apiService.setAuthToken(_accessToken!);
+    apiService.setTokenRefresher(_doRefreshToken);
 
-    // Save role-specific data
     await _saveRoleSpecificData(userData, userBox);
-
-    // Store in SharedPreferences for additional persistence
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('role', _user!.role);
-    await prefs.setBool('isLoggedIn', true);
-    await prefs.setString('token', _token!);
-    await prefs.setBool('sessionValid', true);
-    await prefs.setBool('isDemoLogin', _isDemoLogin);
   }
 
   /// Save role-specific data based on user type
@@ -195,12 +168,8 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  /// Check login status on app startup - always attempts fresh login if credentials exist
   Future<void> checkLoginStatus() async {
     try {
-
-      final userBox = Hive.box('userData');
-
       // Check if we have saved credentials in secure storage
       final savedUsername = await _secureStorage.read(key: 'saved_username');
       final savedPassword = await _secureStorage.read(key: 'saved_password');
@@ -229,7 +198,7 @@ class AuthProvider with ChangeNotifier {
       // No valid credentials - user needs to log in manually
       _isLoggedIn = false;
       _user = null;
-      _token = null;
+      _accessToken = null;
       _isDemoLogin = false;
       _loginSource = LoginSource.none;
       _settings = null;
@@ -239,46 +208,27 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  /// Refresh session in background without blocking UI
-  void _attemptSilentLoginInBackground() {
-    Future.microtask(() async {
-      try {
-        await _attemptSilentLogin();
-      } catch (e) {
-      // Intentionally ignored.
-    }
-    });
-  }
-
-  /// Attempt silent login using saved credentials
   Future<SilentLoginResult> _attemptSilentLogin() async {
     try {
       _isSilentLoginInProgress = true;
       notifyListeners();
 
-      final prefs = await SharedPreferences.getInstance();
-
-      // Retrieve saved credentials
       final username = await _secureStorage.read(key: 'saved_username');
       final password = await _secureStorage.read(key: 'saved_password');
       final schoolCode = await _secureStorage.read(key: 'saved_school_code');
-      final demoLoginHive =
-          Hive.box('userData').get('isDemoLogin', defaultValue: false);
-      final demoLoginPrefs = prefs.getBool('isDemoLogin') ?? false;
+      final isDemoLogin =
+          Hive.box('userData').get('isDemoLogin', defaultValue: false) == true;
 
       if (username == null || password == null || schoolCode == null) {
         return SilentLoginResult.invalidCredentials;
       }
 
-
-      // Perform login in background
       final response = await _authService.login(username, password, schoolCode);
 
-      if (response.success && response.rawData != null) {
-        // Process the fresh login data
+      if (response.success && response.data != null) {
         await _processLoginResponse(
-          response.rawData!,
-          isDemoLogin: demoLoginHive == true || demoLoginPrefs == true,
+          response.data!,
+          isDemoLogin: isDemoLogin,
           loginSource: LoginSource.silent,
         );
 
@@ -308,23 +258,17 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  /// Restore from saved session (fallback method)
   Future<void> _restoreFromSavedSession() async {
     final userBox = Hive.box('userData');
-    final prefs = await SharedPreferences.getInstance();
 
-    final isLoggedInHive = userBox.get('isLoggedIn', defaultValue: false);
-    final isLoggedInPrefs = prefs.getBool('isLoggedIn') ?? false;
-    final sessionValid = userBox.get('sessionValid', defaultValue: false);
+    final isLoggedIn = userBox.get('isLoggedIn', defaultValue: false) == true;
+    final sessionValid = userBox.get('sessionValid', defaultValue: false) == true;
     final userData = userBox.get('userData');
-    final token = userBox.get('token');
-    final demoLoginHive = userBox.get('isDemoLogin', defaultValue: false);
-    final demoLoginPrefs = prefs.getBool('isDemoLogin') ?? false;
+    // Support both old 'token' key and new 'access_token' key
+    final token = userBox.get('access_token') ?? userBox.get('token');
+    final isDemoLogin = userBox.get('isDemoLogin', defaultValue: false) == true;
 
-
-    if ((isLoggedInHive || isLoggedInPrefs) &&
-        userData != null &&
-        token != null) {
+    if (isLoggedIn && sessionValid && userData != null && token != null) {
       final userDataMap = _deepConvertMap(userData);
 
       if (userDataMap == null || !userDataMap.containsKey('data')) {
@@ -340,23 +284,22 @@ class AuthProvider with ChangeNotifier {
 
       try {
         _user = User.fromJson(userDataContent);
-        _token = token.toString();
+        _accessToken = token.toString();
+
         _isLoggedIn = true;
-        _isDemoLogin = demoLoginHive == true || demoLoginPrefs == true;
+        _isDemoLogin = isDemoLogin;
         _loginSource = LoginSource.silent;
 
         final apiService = locator<ApiService>();
-        apiService.setAuthToken(_token!);
+        apiService.setAuthToken(_accessToken!);
+        apiService.setTokenRefresher(_doRefreshToken);
 
         final settings = userBox.get('settings');
         if (settings != null) {
           _settings = _deepConvertMap(settings);
         }
 
-        await userBox.put(
-            'lastLoginTime', DateTime.now().millisecondsSinceEpoch);
-
-
+        await userBox.put('lastLoginTime', DateTime.now().millisecondsSinceEpoch);
         notifyListeners();
       } catch (e) {
         await _clearCorruptedSession();
@@ -364,7 +307,7 @@ class AuthProvider with ChangeNotifier {
     } else {
       _isLoggedIn = false;
       _user = null;
-      _token = null;
+      _accessToken = null;
       _isDemoLogin = false;
       _loginSource = LoginSource.none;
       _settings = null;
@@ -372,49 +315,36 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  /// Clear saved credentials from secure storage
   Future<void> _clearSavedCredentials() async {
     try {
       await _secureStorage.delete(key: 'saved_username');
       await _secureStorage.delete(key: 'saved_password');
       await _secureStorage.delete(key: 'saved_school_code');
+      await _secureStorage.delete(key: 'refresh_token');
 
       final userBox = Hive.box('userData');
       await userBox.delete('has_saved_credentials');
-      await userBox.delete('saved_username');
-      await userBox.delete('saved_school_code');
       await userBox.delete('isDemoLogin');
-
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('isDemoLogin');
-
     } catch (e) {
       // Intentionally ignored.
     }
   }
 
-  /// Logout - clears all saved user data and credentials
   Future<void> logout() async {
     try {
-
-      // Always clear saved credentials on logout
       await _clearSavedCredentials();
 
-      // Clear Hive user data
       final userBox = Hive.box('userData');
       await userBox.clear();
 
-      // Clear SharedPreferences
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
 
-      // Clear API token
       final apiService = locator<ApiService>();
       apiService.setAuthToken('');
 
-      // Reset state
       _user = null;
-      _token = null;
+      _accessToken = null;
       _isLoggedIn = false;
       _isDemoLogin = false;
       _loginSource = LoginSource.none;
@@ -423,7 +353,7 @@ class AuthProvider with ChangeNotifier {
       notifyListeners();
     } catch (e) {
       _user = null;
-      _token = null;
+      _accessToken = null;
       _isLoggedIn = false;
       _isDemoLogin = false;
       _loginSource = LoginSource.none;
@@ -461,7 +391,6 @@ class AuthProvider with ChangeNotifier {
     return value;
   }
 
-  /// Clear corrupted session
   Future<void> _clearCorruptedSession() async {
     try {
       final userBox = Hive.box('userData');
@@ -471,7 +400,7 @@ class AuthProvider with ChangeNotifier {
       await prefs.clear();
 
       _user = null;
-      _token = null;
+      _accessToken = null;
       _isLoggedIn = false;
       _isDemoLogin = false;
       _loginSource = LoginSource.none;
@@ -483,165 +412,77 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  // Getter methods remain the same
-  Map<String, dynamic> getSettings() {
-    final userBox = Hive.box('userData');
-    final settings = userBox.get('settings');
-    if (settings != null) {
-      if (settings is Map<String, dynamic>) return settings;
-      if (settings is Map) return Map<String, dynamic>.from(settings);
-    }
-    return {};
-  }
+  Map<String, dynamic> getSettings() => _settings ?? {};
 
-  List<Map<String, dynamic>> getLevels() {
-    final userBox = Hive.box('userData');
-    final levels = userBox.get('levels');
-    if (levels != null && levels is List) {
-      return levels.map((item) {
-        if (item is Map<String, dynamic>) return item;
-        if (item is Map) return Map<String, dynamic>.from(item);
-        return <String, dynamic>{};
-      }).toList();
-    }
-    return [];
-  }
+  List<Map<String, dynamic>> getLevels() =>
+      _user?.levels.map((l) => l.toJson()).toList() ?? [];
 
-  List<Map<String, dynamic>> getClasses() {
-    final userBox = Hive.box('userData');
-    final classes = userBox.get('classes');
-    if (classes != null && classes is List) {
-      return classes.map((item) {
-        if (item is Map<String, dynamic>) return item;
-        if (item is Map) return Map<String, dynamic>.from(item);
-        return <String, dynamic>{};
-      }).toList();
-    }
-    return [];
-  }
+  List<Map<String, dynamic>> getClasses() =>
+      _user?.classes.map((c) => c.toJson()).toList() ?? [];
 
-  List<Map<String, dynamic>> getCourses() {
-    final userBox = Hive.box('userData');
-    final courses = userBox.get('courses');
-    if (courses != null && courses is List) {
-      return courses.map((item) {
-        if (item is Map<String, dynamic>) return item;
-        if (item is Map) return Map<String, dynamic>.from(item);
-        return <String, dynamic>{};
-      }).toList();
-    }
-    return [];
-  }
+  List<Map<String, dynamic>> getCourses() =>
+      _user?.courses.map((c) => c.toJson()).toList() ?? [];
 
-  List<Map<String, dynamic>> getFormClasses() {
-    final userBox = Hive.box('userData');
-    final formClasses = userBox.get('form_classes');
-    if (formClasses != null && formClasses is List) {
-      return formClasses.map((item) {
-        if (item is Map<String, dynamic>) return item;
-        if (item is Map) return Map<String, dynamic>.from(item);
-        return <String, dynamic>{};
-      }).toList();
-    }
+  List<Map<String, dynamic>> getFormClasses() =>
+      _user?.formClasses.map((fc) => fc.toJson()).toList() ?? [];
 
-    final fallback = _getNestedRoleData('form_classes');
-    if (fallback.isNotEmpty) return fallback;
-
-    return [];
-  }
-
-  List<Map<String, dynamic>> getStaffCourses() {
-    final userBox = Hive.box('userData');
-    final staffCourses = userBox.get('staff_courses');
-    if (staffCourses != null && staffCourses is List) {
-      return staffCourses.map((item) {
-        if (item is Map<String, dynamic>) return item;
-        if (item is Map) return Map<String, dynamic>.from(item);
-        return <String, dynamic>{};
-      }).toList();
-    }
-
-    final fallback = _getNestedRoleData('courses');
-    if (fallback.isNotEmpty) return fallback;
-
-    return [];
-  }
-
-  Map<String, dynamic> getStudentProfile() {
-    final userBox = Hive.box('userData');
-    final studentProfile = userBox.get('student_profile');
-    if (studentProfile != null) {
-      if (studentProfile is Map<String, dynamic>) return studentProfile;
-      if (studentProfile is Map) {
-        return Map<String, dynamic>.from(studentProfile);
-      }
-    }
-    return {};
-  }
-
-  String? getStudentId() => Hive.box('userData').get('student_id');
-  String? getClassId() => Hive.box('userData').get('class_id');
-  String? getLevelId() => Hive.box('userData').get('level_id');
-  String? getCurrentYear() => Hive.box('userData').get('current_year');
-  String? getRegistrationNo() => Hive.box('userData').get('registration_no');
+  List<Map<String, dynamic>> getStaffCourses() =>
+      _user?.staffCourses.map((sc) => sc.toJson()).toList() ?? [];
 
   Map<String, dynamic> getUserProfile() {
     final userBox = Hive.box('userData');
     final userData = userBox.get('userData');
-    if (userData != null) {
-      Map<String, dynamic> userDataMap;
-      if (userData is Map<String, dynamic>) {
-        userDataMap = userData;
-      } else if (userData is Map) {
-        userDataMap = Map<String, dynamic>.from(userData);
-      } else {
-        return {};
-      }
-
-      if (userDataMap['data'] != null) {
-        final profileData = userDataMap['data']['profile'];
-        if (profileData is Map<String, dynamic>) return profileData;
-        if (profileData is Map) return Map<String, dynamic>.from(profileData);
-      }
-    }
+    if (userData == null) return {};
+    final userDataMap = _deepConvertMap(userData);
+    if (userDataMap == null) return {};
+    final profileData = userDataMap['data']?['profile'];
+    if (profileData is Map<String, dynamic>) return profileData;
+    if (profileData is Map) return Map<String, dynamic>.from(profileData);
     return {};
   }
 
-  String getUserRole() {
-    final userBox = Hive.box('userData');
-    return userBox.get('role', defaultValue: '');
-  }
+  /// Called automatically by ApiService when a 401 is received.
+  /// Exchanges the stored refresh_token for a new access_token and persists both.
+  /// Returns the new access_token, or null if the refresh fails (triggers logout).
+  Future<String?> _doRefreshToken() async {
+    try {
+      final storedRefreshToken =
+          await _secureStorage.read(key: 'refresh_token');
+      if (storedRefreshToken == null) {
+        await logout();
+        return null;
+      }
 
-  Future<void> refreshSession() async {
-    if (_isLoggedIn && _token != null) {
-      final userBox = Hive.box('userData');
-      await userBox.put('lastLoginTime', DateTime.now().millisecondsSinceEpoch);
+      final response = await _authService.refreshToken(storedRefreshToken);
+
+      if (response.success && response.data != null) {
+        final newAccessToken = response.data!['access_token']?.toString();
+        final newRefreshToken = response.data!['refresh_token']?.toString();
+
+        if (newAccessToken == null) {
+          await logout();
+          return null;
+        }
+
+        _accessToken = newAccessToken;
+
+        final userBox = Hive.box('userData');
+        await userBox.put('access_token', newAccessToken);
+
+        if (newRefreshToken != null) {
+          await _secureStorage.write(
+              key: 'refresh_token', value: newRefreshToken);
+        }
+
+        notifyListeners();
+        return newAccessToken;
+      }
+
+      await logout();
+      return null;
+    } catch (e) {
+      return null;
     }
   }
 
-  List<Map<String, dynamic>> _getNestedRoleData(String key) {
-    final userBox = Hive.box('userData');
-    final storedLogin = userBox.get('userData') ?? userBox.get('loginResponse');
-    if (storedLogin == null) return [];
-
-    final normalized = _deepConvertMap(storedLogin);
-    if (normalized == null) return [];
-
-    dynamic data = normalized['data'];
-    if (data == null && normalized['response'] is Map) {
-      final response = normalized['response'];
-      data = response is Map ? response['data'] ?? response : null;
-    }
-    data ??= normalized;
-
-    if (data is Map && data[key] is List) {
-      return (data[key] as List).map((item) {
-        if (item is Map<String, dynamic>) return item;
-        if (item is Map) return Map<String, dynamic>.from(item);
-        return <String, dynamic>{};
-      }).toList();
-    }
-
-    return [];
-  }
 }

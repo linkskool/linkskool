@@ -106,7 +106,8 @@ void setupServiceLocator() {
       ));
 
   // Register Auth Service (required for login check)
-  locator.registerLazySingleton<AuthService>(() => AuthService());
+  locator.registerLazySingleton<AuthService>(
+      () => AuthService(locator<ApiService>()));
 
   // Register AuthProvider with AuthService dependency
   locator.registerLazySingleton<AuthProvider>(() => AuthProvider());

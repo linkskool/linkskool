@@ -24,7 +24,7 @@ class LoginScreen extends StatefulWidget {
   });
 
   @override
-  _LoginScreenState createState() => _LoginScreenState();
+  State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
@@ -68,10 +68,13 @@ class _LoginScreenState extends State<LoginScreen> {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       try {
         await authProvider.login(username, password, schoolCode);
+        if (!mounted) return;
         widget.onLoginSuccess();
         CustomToaster.toastSuccess(context, 'Success', 'Login successful!');
       } catch (e) {
-        CustomToaster.toastError(context, 'Error', 'Login failed');
+        if (!mounted) return;
+        final message = e.toString().replaceFirst('Exception: Login failed: Exception: ', '');
+        CustomToaster.toastError(context, 'Error', message);
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }
@@ -113,8 +116,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: _buildLoginForm(),
                 ),
 
-                // 👇 Bottom Sign Up
-                
               ],
             ),
           ),

@@ -68,12 +68,19 @@ class ApiService {
     'Accept': 'application/json',
   };
 
+  Future<String?> Function()? _tokenRefresher;
+  bool _isRefreshing = false;
+
   ApiService({String? baseUrl, String? apiKey})
       : baseUrl = baseUrl ?? EnvConfig.apiBaseUrl,
         apiKey = apiKey ?? EnvConfig.apiKey;
 
   void setAuthToken(String token) {
     _defaultHeaders['Authorization'] = 'Bearer $token';
+  }
+
+  void setTokenRefresher(Future<String?> Function() refresher) {
+    _tokenRefresher = refresher;
   }
 
   // Helper method to get current database dynamically
@@ -257,6 +264,30 @@ class ApiService {
           break;
       }
 
+
+      // On 401, attempt one token refresh then retry the original request.
+      if (response.statusCode == 401 &&
+          _tokenRefresher != null &&
+          !_isRefreshing) {
+        _isRefreshing = true;
+        try {
+          final newToken = await _tokenRefresher!();
+          if (newToken != null) {
+            setAuthToken(newToken);
+            return request<T>(
+              endpoint: endpoint,
+              method: method,
+              queryParams: queryParams,
+              body: body,
+              payloadType: payloadType,
+              fromJson: fromJson,
+              addDatabaseParam: addDatabaseParam,
+            );
+          }
+        } finally {
+          _isRefreshing = false;
+        }
+      }
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final jsonResponse = json.decode(response.body) as Map<String, dynamic>;

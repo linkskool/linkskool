@@ -5,7 +5,7 @@ import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/explore/courses/course_details_screen.dart';
 import 'package:linkschool/modules/explore/courses/course_leaderboard.dart';
 import 'package:provider/provider.dart';
-import 'course_detail_screen.dart';
+import 'course_lesson_screen.dart';
 import 'package:linkschool/modules/model/explore/courses/lesson_model.dart';
 import 'package:linkschool/modules/providers/explore/courses/lesson_provider.dart';
 import 'package:linkschool/modules/providers/explore/courses/enrollment_provider.dart';
@@ -154,11 +154,11 @@ class _CourseContentScreenState extends State<CourseContentScreen>
         amount: amount,
         onPaymentSuccess: () {
           Navigator.of(dialogContext).pop();
-          if (navigateOnSuccess && lesson.videoUrl.isNotEmpty) {
+          if (navigateOnSuccess) {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => CourseDetailScreen(
+                builder: (context) => CourseLessonScreen(
                   courseTitle: lesson.title,
                   courseName: _courseTitle,
                   courseId: _courseId,
@@ -736,16 +736,6 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                           }
                         }
 
-                        if (!isVideo) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content:
-                                  Text('No content available for this lesson'),
-                            ),
-                          );
-                          return;
-                        }
-
                         final isTrialCourse = !_isFree &&
                             !_hasPaid &&
                             trialType == 'views' &&
@@ -806,7 +796,7 @@ class _CourseContentScreenState extends State<CourseContentScreen>
                         await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => CourseDetailScreen(
+                            builder: (context) => CourseLessonScreen(
                               courseTitle: lesson.title,
                               courseName: _courseTitle,
                               courseId: _courseId,
