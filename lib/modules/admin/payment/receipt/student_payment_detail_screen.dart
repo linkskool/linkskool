@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:hive/hive.dart';
+import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart';
+import 'package:linkschool/modules/services/api/service_locator.dart';
 
 import '../../../common/app_colors.dart';
 import '../../../common/constants.dart';
@@ -9,7 +10,6 @@ import '../../../common/text_styles.dart';
 import '../../../common/widgets/portal/profile/naira_icon.dart';
 import '../../../model/admin/payment_model.dart';
 import '../../../services/admin/payment/payment_service.dart';
-import '../../../services/api/api_service.dart';
 
 class StudentPaymentDetailScreen extends StatefulWidget {
   final UnpaidStudent student;
@@ -29,34 +29,17 @@ class StudentPaymentDetailScreen extends StatefulWidget {
 class _StudentPaymentDetailScreenState
     extends State<StudentPaymentDetailScreen> {
   late double opacity;
-  late PaymentService _paymentService;
   final bool _isProcessingPayment = false;
   final Map<String, bool> _selectedFees = {};
   bool _selectAll = false;
 
+  final _provider = locator<AdminPaymentProvider>();
+  PaymentService get _paymentService => locator<PaymentService>();
+
   @override
   void initState() {
     super.initState();
-    _initializeServices();
     _initializeCheckboxStates();
-  }
-
-  void _initializeServices() {
-    try {
-      final userBox = Hive.box('userData');
-      final token = userBox.get('token');
-
-      if (token == null || token.toString().isEmpty) {
-        return;
-      }
-
-      final apiService = ApiService();
-      apiService.setAuthToken(token.toString());
-      _paymentService = PaymentService(apiService);
-
-    } catch (e) {
-      // Intentionally ignored.
-    }
   }
 
   void _initializeCheckboxStates() {
@@ -197,7 +180,7 @@ class _StudentPaymentDetailScreenState
                                   ),
                                 ),
                                 Text(
-                                  _paymentService.getClassName(
+                                  _provider.getClassName(
                                           widget.student.classId) ??
                                       'Unknown Class',
                                   style: AppTextStyles.normal400(

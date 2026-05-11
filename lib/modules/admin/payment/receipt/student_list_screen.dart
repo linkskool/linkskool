@@ -1,4 +1,3 @@
-// Modified student_list_screen.dart (now matches payment_outstanding_screen structure)
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
@@ -6,11 +5,10 @@ import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/custom_toaster.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
-import 'package:linkschool/modules/services/admin/payment/payment_service.dart';
+import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart';
 import 'package:linkschool/modules/services/api/service_locator.dart';
-// import 'package:linkschool/modules/admin/payment/custom_toaster.dart';
+
 import '../../../common/widgets/portal/profile/naira_icon.dart';
-import '../../../services/api/api_service.dart';
 import 'student_payment_detail_screen.dart';
 import 'student_invoice_selection_screen.dart';
 
@@ -33,17 +31,17 @@ class StudentListScreen extends StatefulWidget {
 class _StudentListScreenState extends State<StudentListScreen> {
   List<UnpaidStudent> _unpaidStudents = [];
   bool _isLoading = true;
-  late PaymentService _paymentService;
   late int _currentLevelId;
   late int _currentClassId;
   late String _currentClassName;
   String? selectedClass;
   String searchQuery = '';
 
+  final _provider = locator<AdminPaymentProvider>();
+
   @override
   void initState() {
     super.initState();
-    _paymentService = PaymentService(locator<ApiService>());
     _currentLevelId = widget.levelId;
     _currentClassId = widget.classId;
     _currentClassName = widget.className;
@@ -54,28 +52,31 @@ class _StudentListScreenState extends State<StudentListScreen> {
   Future<void> _loadStudents() async {
     setState(() => _isLoading = true);
     try {
-      final students = await _paymentService.getUnpaidInvoices(
-        levelId: _currentLevelId,
-        classId: _currentClassId,
+      final students = await _provider.fetchUnpaidInvoices(
+        _currentLevelId,
+        _currentClassId,
       );
+      if (!mounted) return;
       setState(() {
         _unpaidStudents = students;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
       CustomToaster.toastError(context, 'Error', 'Failed to load students: $e');
     }
   }
 
   List<UnpaidStudent> get filteredStudents {
-    return _unpaidStudents.where((student) {
-      return student.name.toLowerCase().contains(searchQuery.toLowerCase());
-    }).toList();
+    return _unpaidStudents
+        .where((s) =>
+            s.name.toLowerCase().contains(searchQuery.toLowerCase()))
+        .toList();
   }
 
   void _showClassSelectionOverlay() {
-    final classes = _paymentService.getClassesForLevel(_currentLevelId);
+    final classes = _provider.getClassesForLevel(_currentLevelId);
 
     showModalBottomSheet(
       context: context,
@@ -83,35 +84,29 @@ class _StudentListScreenState extends State<StudentListScreen> {
       backgroundColor: AppColors.backgroundLight,
       builder: (BuildContext context) {
         return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
+          padding:
+              EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.4,
-            ),
+                maxHeight: MediaQuery.of(context).size.height * 0.4),
             child: Padding(
               padding: const EdgeInsets.only(top: 16.0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Select Class',
-                    style: AppTextStyles.normal600(
-                      fontSize: 20,
-                      color: const Color.fromRGBO(47, 85, 221, 1),
-                    ),
-                  ),
+                  Text('Select Class',
+                      style: AppTextStyles.normal600(
+                          fontSize: 20,
+                          color: const Color.fromRGBO(47, 85, 221, 1))),
                   const SizedBox(height: 24),
                   Flexible(
                     child: ListView.builder(
                       itemCount: classes.length,
                       itemBuilder: (context, index) {
-                        final classModel = classes[index];
                         return Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 24, vertical: 8),
-                          child: _buildClassButton(classModel),
+                          child: _buildClassButton(classes[index]),
                         );
                       },
                     ),
@@ -143,14 +138,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
           color: const Color.fromRGBO(47, 85, 221, 1),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Text(
-          classModel.className,
-          style: AppTextStyles.normal500(
-            fontSize: 18,
-            color: AppColors.backgroundLight,
-          ),
-          textAlign: TextAlign.center,
-        ),
+        child: Text(classModel.className,
+            style: AppTextStyles.normal500(
+                fontSize: 18, color: AppColors.backgroundLight),
+            textAlign: TextAlign.center),
       ),
     );
   }
@@ -161,21 +152,13 @@ class _StudentListScreenState extends State<StudentListScreen> {
       appBar: AppBar(
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
-          icon: Image.asset(
-            'assets/icons/arrow_back.png',
-            color: AppColors.paymentTxtColor1,
-            width: 34.0,
-            height: 34.0,
-          ),
+          icon: Image.asset('assets/icons/arrow_back.png',
+              color: AppColors.paymentTxtColor1, width: 34.0, height: 34.0),
         ),
         centerTitle: true,
-        title: Text(
-          _currentClassName,
-          style: AppTextStyles.normal600(
-            fontSize: 24.0,
-            color: AppColors.paymentTxtColor1,
-          ),
-        ),
+        title: Text(_currentClassName,
+            style: AppTextStyles.normal600(
+                fontSize: 24.0, color: AppColors.paymentTxtColor1)),
         backgroundColor: AppColors.backgroundLight,
       ),
       body: Container(
@@ -193,11 +176,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
                           onTap: _showClassSelectionOverlay,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 16.0,
-                              vertical: 8.0,
-                            ),
+                                horizontal: 16.0, vertical: 8.0),
                             decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey.shade300),
+                              border:
+                                  Border.all(color: Colors.grey.shade300),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Row(
@@ -213,12 +195,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                Icon(
-                                  Icons.arrow_drop_down,
-                                  color: selectedClass != null
-                                      ? AppColors.primaryLight
-                                      : Colors.grey,
-                                ),
+                                Icon(Icons.arrow_drop_down,
+                                    color: selectedClass != null
+                                        ? AppColors.primaryLight
+                                        : Colors.grey),
                               ],
                             ),
                           ),
@@ -231,14 +211,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
                         hintText: 'Search...',
                         prefixIcon: const Icon(Icons.search),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(30),
-                        ),
+                            borderRadius: BorderRadius.circular(30)),
                       ),
-                      onChanged: (value) {
-                        setState(() {
-                          searchQuery = value;
-                        });
-                      },
+                      onChanged: (value) =>
+                          setState(() => searchQuery = value),
                     ),
                     const SizedBox(height: 16),
                     Expanded(
@@ -247,10 +223,9 @@ class _StudentListScreenState extends State<StudentListScreen> {
                               child: Text('No outstanding payments found'))
                           : ListView.builder(
                               itemCount: filteredStudents.length,
-                              itemBuilder: (context, index) {
-                                final student = filteredStudents[index];
-                                return _buildStudentItem(context, student);
-                              },
+                              itemBuilder: (context, index) =>
+                                  _buildStudentItem(
+                                      context, filteredStudents[index]),
                             ),
                     ),
                   ],
@@ -269,32 +244,21 @@ class _StudentListScreenState extends State<StudentListScreen> {
       ),
       child: ListTile(
         leading: SvgPicture.asset('assets/icons/profile/payment_icon.svg'),
-        title: Text(
-          student.name,
-          style: AppTextStyles.normal500(
-            fontSize: 18,
-            color: AppColors.backgroundDark,
-          ),
-        ),
+        title: Text(student.name,
+            style: AppTextStyles.normal500(
+                fontSize: 18, color: AppColors.backgroundDark)),
         subtitle: Text(
-          _paymentService.getClassName(student.classId) ?? 'Unknown Class',
-          style: AppTextStyles.normal400(
-            fontSize: 14,
-            color: Colors.grey,
-          ),
+          _provider.getClassName(student.classId) ?? 'Unknown Class',
+          style: AppTextStyles.normal400(fontSize: 14, color: Colors.grey),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             const NairaSvgIcon(color: AppColors.paymentTxtColor3),
             const SizedBox(width: 4),
-            Text(
-              student.totalAmount.toStringAsFixed(2),
-              style: AppTextStyles.normal700(
-                fontSize: 18,
-                color: AppColors.paymentTxtColor3,
-              ),
-            ),
+            Text(student.totalAmount.toStringAsFixed(2),
+                style: AppTextStyles.normal700(
+                    fontSize: 18, color: AppColors.paymentTxtColor3)),
           ],
         ),
         onTap: () {
@@ -302,9 +266,8 @@ class _StudentListScreenState extends State<StudentListScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => StudentInvoiceSelectionScreen(
-                  student: student,
-                ),
+                builder: (context) =>
+                    StudentInvoiceSelectionScreen(student: student),
               ),
             );
           } else if (student.invoices.isNotEmpty) {
