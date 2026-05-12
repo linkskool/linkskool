@@ -17,7 +17,7 @@ import '../../model/admin/payment_model.dart';
 import 'expenditure/expenditure_screen.dart';
 import 'receipt/payment_outstanding_screen.dart';
 import 'receipt/payment_received_screen.dart';
-import 'receipt/receipt_screen.dart' hide Level, ClassModel;
+import 'receipt/receipt_screen.dart';
 import 'settings/payment_setting_screen.dart';
 
 class PaymentDashboardScreen extends StatefulWidget {
