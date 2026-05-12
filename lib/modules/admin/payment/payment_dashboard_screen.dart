@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:intl/intl.dart';
 import 'package:linkschool/modules/admin/payment/transaction_receipt_screen.dart';
 import 'package:linkschool/modules/admin/payment/widget/transaction_history_screen.dart';
 import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart';
-import 'package:linkschool/modules/services/api/service_locator.dart';
+import 'package:provider/provider.dart';
 
 import '../../common/app_colors.dart';
 import '../../common/text_styles.dart';
 import '../../common/widgets/portal/profile/naira_icon.dart';
-import '../../common/widgets/portal/student/student_customized_appbar.dart';
 import '../../model/admin/payment_model.dart';
 import 'expenditure/expenditure_screen.dart';
 import 'receipt/payment_outstanding_screen.dart';
@@ -27,19 +27,13 @@ class PaymentDashboardScreen extends StatefulWidget {
 
 class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
     with TickerProviderStateMixin {
+  static final NumberFormat _moneyFormat = NumberFormat('#,##0.00');
+
   late AnimationController _fadeController;
   late AnimationController _slideController;
-  late AnimationController _bounceController;
   late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-  late Animation<double> _bounceAnimation;
 
-  late double opacity;
   bool _hideAmounts = false;
-  PaymentDashboardSummary? _dashboardData;
-  bool _isLoading = true;
-
-  final _provider = locator<AdminPaymentProvider>();
 
   @override
   void initState() {
@@ -53,49 +47,28 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
       duration: const Duration(milliseconds: 600),
       vsync: this,
     );
-    _bounceController = AnimationController(
-      duration: const Duration(milliseconds: 1200),
-      vsync: this,
-    );
-
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
     );
 
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.3),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(parent: _slideController, curve: Curves.elasticOut),
-    );
-
-    _bounceAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
-      CurvedAnimation(parent: _bounceController, curve: Curves.elasticOut),
-    );
-
-    _loadDashboardData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadDashboardData();
+    });
   }
 
   @override
   void dispose() {
     _fadeController.dispose();
     _slideController.dispose();
-    _bounceController.dispose();
     super.dispose();
   }
 
   Future<void> _loadDashboardData({bool showLoader = true}) async {
-    if (showLoader) setState(() => _isLoading = true);
-
-    await _provider.loadDashboard();
+    final provider = context.read<AdminPaymentProvider>();
+    await provider.loadDashboard(showLoader: showLoader);
 
     if (!mounted) return;
-    setState(() {
-      _dashboardData = _provider.dashboardData;
-      if (showLoader) _isLoading = false;
-    });
-
-    if (_provider.dashboardData != null) _runEntranceAnimations();
+    if (provider.dashboardData != null) _runEntranceAnimations();
   }
 
   void _runEntranceAnimations() {
@@ -103,9 +76,6 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
     _fadeController.forward();
     Future.delayed(const Duration(milliseconds: 200), () {
       if (mounted) _slideController.forward();
-    });
-    Future.delayed(const Duration(milliseconds: 400), () {
-      if (mounted) _bounceController.forward();
     });
   }
 
@@ -135,323 +105,526 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
     );
   }
 
-  Widget _buildQuickActionButton({
-    required String label,
-    required String title,
-    required IconData icon,
-    required Color backgroundColor,
-    required Color borderColor,
-    required VoidCallback onTap,
-    required int index,
-  }) {
-    return AnimatedBuilder(
-      animation: _bounceAnimation,
-      builder: (context, child) {
-        return Transform.scale(
-          scale: _bounceAnimation.value,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeInOut,
-            padding: const EdgeInsets.all(8.0),
-            decoration: BoxDecoration(
-              color: backgroundColor,
-              borderRadius: BorderRadius.circular(16.0),
-              border: Border.all(color: borderColor, width: 2),
-              boxShadow: [
-                BoxShadow(
-                  color: backgroundColor.withValues(alpha: 0.3),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween<double>(begin: 0, end: 1),
-                  duration: Duration(milliseconds: 800 + (index * 200)),
-                  curve: Curves.elasticOut,
-                  builder: (context, value, child) {
-                    return Transform.scale(
-                      scale: value,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(label,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w600,
-                                fontFamily: 'Urbanist',
-                              ),
-                              textAlign: TextAlign.center),
-                          Icon(icon, size: 24, color: Colors.white),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 8),
-                Text(title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      fontFamily: 'Urbanist',
+  @override
+  Widget build(BuildContext context) {
+    final paymentProvider = context.watch<AdminPaymentProvider>();
+    final dashboardData = paymentProvider.dashboardData;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FC),
+      body: SafeArea(
+        child: RefreshIndicator(
+          color: AppColors.eLearningBtnColor1,
+          onRefresh: () => _loadDashboardData(showLoader: false),
+          child: paymentProvider.isLoading
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    _buildHeader(),
+                    SizedBox(
+                      height: MediaQuery.of(context).size.height * 0.55,
+                      child: const Center(child: CircularProgressIndicator()),
                     ),
-                    textAlign: TextAlign.center),
-              ],
-            ),
-          ),
-        );
-      },
+                  ],
+                )
+              : SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildHeader(),
+                      const SizedBox(height: 18),
+                      _buildAnimatedCard(
+                        index: 0,
+                        child: _buildWalletCard(dashboardData),
+                      ),
+                      const SizedBox(height: 14),
+                      _buildAnimatedCard(
+                        index: 1,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _buildStatTile(
+                                title: 'Received',
+                                value: dashboardData?.income ?? 0,
+                                color: const Color(0xFF16A34A),
+                                icon: Icons.trending_up_rounded,
+                                onTap: _showLevelSelectionForReceived,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildStatTile(
+                                title: 'Outstanding',
+                                value: dashboardData?.outstanding ?? 0,
+                                color: const Color(0xFFDC2626),
+                                icon: Icons.schedule_rounded,
+                                onTap: _showLevelSelectionForOutstanding,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      _buildAnimatedCard(
+                        index: 2,
+                        child: _buildSectionHeader('Quick actions'),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildAnimatedCard(
+                        index: 3,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _buildQuickActionCard(
+                                title: 'Receipts',
+                                subtitle: 'View collections',
+                                iconPath:
+                                    'assets/icons/e_learning/receipt_icon.svg',
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const ReceiptScreen(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildQuickActionCard(
+                                title: 'Expenditure',
+                                subtitle: 'Track expenses',
+                                iconPath:
+                                    'assets/icons/e_learning/expenditure_icon.svg',
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => ExpenditureScreen(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 26),
+                      _buildAnimatedCard(
+                        index: 4,
+                        child: _buildTransactionHeader(dashboardData),
+                      ),
+                      const SizedBox(height: 10),
+                      if (dashboardData?.transactions.isNotEmpty == true)
+                        ...dashboardData!.transactions.take(10).map(
+                              (tx) => _buildAnimatedCard(
+                                index: 5,
+                                child: _buildTransactionItem(tx),
+                              ),
+                            )
+                      else
+                        _buildAnimatedCard(
+                          index: 5,
+                          child: _buildEmptyTransactions(),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final Brightness brightness = Theme.of(context).brightness;
-    opacity = brightness == Brightness.light ? 0.1 : 0.15;
-
-    final customAppBar = CustomStudentAppBar(
-      title: 'Revenue',
-      showNotification: false,
-      showSettings: true,
-      centerTitle: false,
-      onNotificationTap: () {},
-      onSettingsTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (context) =>
-                  PaymentSettingScreen(onLogout: widget.onLogout)),
-        );
-      },
-    );
-
-    return Scaffold(
-      appBar: customAppBar,
-      body: SafeArea(
-        child: Container(
-          color: Colors.white,
-          child: RefreshIndicator(
-            color: AppColors.paymentTxtColor1,
-            onRefresh: () => _loadDashboardData(showLoader: false),
-            child: _isLoading
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: [
-                      SizedBox(
-                        height: MediaQuery.of(context).size.height * 0.65,
-                        child: const Center(child: CircularProgressIndicator()),
-                      ),
-                    ],
-                  )
-                : SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildAnimatedCard(
-                            index: 0,
-                            child: Container(
-                              height: 200,
-                              decoration: BoxDecoration(
-                                color: const Color.fromRGBO(58, 49, 145, 1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(16.0),
-                                child: Column(
-                                  children: [
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: GestureDetector(
-                                        onTap: () => setState(
-                                            () => _hideAmounts = !_hideAmounts),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              _hideAmounts
-                                                  ? Icons.visibility_off
-                                                  : Icons.remove_red_eye,
-                                              color: Colors.white,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              _hideAmounts
-                                                  ? 'Show all'
-                                                  : 'Hide all',
-                                              style: const TextStyle(
-                                                  color: Colors.white),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          const Text('Expected Revenue',
-                                              style: TextStyle(
-                                                  color: Colors.white)),
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.start,
-                                            children: [
-                                              if (!_hideAmounts) ...[
-                                                const NairaSvgIcon(
-                                                    color: AppColors
-                                                        .backgroundLight),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  _dashboardData?.invoiced
-                                                          .toStringAsFixed(2) ??
-                                                      '0.00',
-                                                  style: const TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 24,
-                                                      fontWeight:
-                                                          FontWeight.bold),
-                                                ),
-                                              ] else ...[
-                                                const Text('****',
-                                                    style: TextStyle(
-                                                        color: Colors.white,
-                                                        fontSize: 24,
-                                                        fontWeight:
-                                                            FontWeight.bold)),
-                                              ],
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        _buildInfoContainer(
-                                          'Received',
-                                          _dashboardData?.income
-                                                  .toStringAsFixed(2) ??
-                                              '0.00',
-                                          _showLevelSelectionForReceived,
-                                        ),
-                                        _buildInfoContainer(
-                                          'Outstanding',
-                                          _dashboardData?.outstanding
-                                                  .toStringAsFixed(2) ??
-                                              '0.00',
-                                          _showLevelSelectionForOutstanding,
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          _buildAnimatedCard(
-                            index: 1,
-                            child: Text('Records',
-                                style: AppTextStyles.normal600(
-                                    fontSize: 18,
-                                    color: AppColors.backgroundDark)),
-                          ),
-                          const SizedBox(height: 10),
-                          _buildAnimatedCard(
-                            index: 2,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                _buildRecordContainer(
-                                  'Receipt',
-                                  'assets/icons/e_learning/receipt_icon.svg',
-                                  const Color.fromRGBO(45, 99, 255, 1),
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (context) =>
-                                            const ReceiptScreen()),
-                                  ),
-                                ),
-                                _buildRecordContainer(
-                                  'Expenditure',
-                                  'assets/icons/e_learning/expenditure_icon.svg',
-                                  const Color.fromRGBO(30, 136, 229, 1),
-                                  () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (context) =>
-                                            ExpenditureScreen()),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          _buildAnimatedCard(
-                            index: 3,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('Transaction History',
-                                    style: AppTextStyles.normal600(
-                                        fontSize: 18,
-                                        color: AppColors.backgroundDark)),
-                                GestureDetector(
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          TransactionHistoryScreen(
-                                        transactions:
-                                            _dashboardData?.transactions ?? [],
-                                      ),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'See all',
-                                    style: TextStyle(
-                                      color: AppColors.paymentTxtColor1,
-                                      fontSize: 16,
-                                      decoration: TextDecoration.underline,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          if (_dashboardData?.transactions.isNotEmpty == true)
-                            ..._dashboardData!.transactions.take(10).map(
-                                  (tx) => _buildAnimatedCard(
-                                    index: 4,
-                                    child: _buildTransactionItem(tx),
-                                  ),
-                                )
-                          else
-                            _buildAnimatedCard(
-                              index: 4,
-                              child: const Center(
-                                child: Text('No transactions available'),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Revenue',
+                  style: AppTextStyles.normal700(
+                    fontSize: 24,
+                    color: AppColors.backgroundDark,
                   ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Payment overview',
+                  style: AppTextStyles.normal500(
+                    fontSize: 13,
+                    color: AppColors.text10Light,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        PaymentSettingScreen(onLogout: widget.onLogout),
+                  ),
+                );
+              },
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE6EAF2)),
+                ),
+                child: const Icon(
+                  Icons.settings_rounded,
+                  size: 21,
+                  color: AppColors.eLearningBtnColor1,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWalletCard(PaymentDashboardSummary? dashboardData) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            AppColors.eLearningBtnColor1,
+            Color(0xFF1D4ED8),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.eLearningBtnColor1.withValues(alpha: 0.22),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Expected Revenue',
+                  style: AppTextStyles.normal500(
+                    fontSize: 13,
+                    color: Colors.white.withValues(alpha: 0.78),
+                  ),
+                ),
+              ),
+              _buildVisibilityPill(),
+            ],
+          ),
+          const SizedBox(height: 18),
+          _buildAmountText(
+            value: dashboardData?.invoiced ?? 0,
+            color: Colors.white,
+            fontSize: 32,
+            iconSize: 24,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Total invoices raised for the active term',
+            style: AppTextStyles.normal400(
+              fontSize: 12,
+              color: Colors.white.withValues(alpha: 0.72),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVisibilityPill() {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => setState(() => _hideAmounts = !_hideAmounts),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _hideAmounts
+                    ? Icons.visibility_off_rounded
+                    : Icons.visibility_rounded,
+                size: 15,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                _hideAmounts ? 'Show' : 'Hide',
+                style: AppTextStyles.normal600(
+                  fontSize: 12,
+                  color: Colors.white,
+                ),
+              ),
+            ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildStatTile({
+    required String title,
+    required double value,
+    required Color color,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 102),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE8EDF5)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, size: 17, color: color),
+                  ),
+                  const Spacer(),
+                  Icon(Icons.chevron_right_rounded,
+                      color: AppColors.text10Light.withValues(alpha: 0.6)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                style: AppTextStyles.normal500(
+                  fontSize: 12,
+                  color: AppColors.text10Light,
+                ),
+              ),
+              const SizedBox(height: 5),
+              _buildAmountText(
+                value: value,
+                color: AppColors.backgroundDark,
+                fontSize: 18,
+                iconSize: 13,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Text(
+      title,
+      style: AppTextStyles.normal700(
+        fontSize: 18,
+        color: AppColors.backgroundDark,
+      ),
+    );
+  }
+
+  Widget _buildQuickActionCard({
+    required String title,
+    required String subtitle,
+    required String iconPath,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 116),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE8EDF5)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.eLearningBtnColor1.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Center(
+                  child: SvgPicture.asset(
+                    iconPath,
+                    width: 22,
+                    height: 22,
+                    colorFilter: const ColorFilter.mode(
+                      AppColors.eLearningBtnColor1,
+                      BlendMode.srcIn,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                title,
+                style: AppTextStyles.normal700(
+                  fontSize: 15,
+                  color: AppColors.backgroundDark,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: AppTextStyles.normal400(
+                  fontSize: 12,
+                  color: AppColors.text10Light,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTransactionHeader(PaymentDashboardSummary? dashboardData) {
+    return Row(
+      children: [
+        Expanded(child: _buildSectionHeader('Recent transactions')),
+        TextButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => TransactionHistoryScreen(
+                transactions: dashboardData?.transactions ?? [],
+              ),
+            ),
+          ),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.eLearningBtnColor1,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: const Size(0, 36),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: Text(
+            'See all',
+            style: AppTextStyles.normal600(
+              fontSize: 13,
+              color: AppColors.eLearningBtnColor1,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyTransactions() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE8EDF5)),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.receipt_long_rounded,
+            size: 34,
+            color: AppColors.text10Light.withValues(alpha: 0.55),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'No transactions yet',
+            style: AppTextStyles.normal600(
+              fontSize: 15,
+              color: AppColors.backgroundDark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Recent payment activity will show here.',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.normal400(
+              fontSize: 12,
+              color: AppColors.text10Light,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAmountText({
+    required double value,
+    required Color color,
+    required double fontSize,
+    required double iconSize,
+  }) {
+    if (_hideAmounts) {
+      return Text(
+        '****',
+        style: AppTextStyles.normal700(
+          fontSize: fontSize,
+          color: color,
+        ),
+      );
+    }
+
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          NairaSvgIcon(color: color, width: iconSize, height: iconSize),
+          const SizedBox(width: 4),
+          Text(
+            _moneyFormat.format(value),
+            style: AppTextStyles.normal700(
+              fontSize: fontSize,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -463,7 +636,7 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
       _showLevelSelection(isForReceived: false);
 
   void _showLevelSelection({required bool isForReceived}) {
-    final levels = _provider.getAvailableLevels();
+    final levels = context.read<AdminPaymentProvider>().getAvailableLevels();
 
     showModalBottomSheet(
       context: context,
@@ -530,7 +703,8 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
   }
 
   void _showClassSelectionForLevel(Level level, bool isForReceived) {
-    final classes = _provider.getClassesForLevel(level.id);
+    final classes =
+        context.read<AdminPaymentProvider>().getClassesForLevel(level.id);
 
     showModalBottomSheet(
       context: context,
@@ -622,174 +796,124 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
     );
   }
 
-  Widget _buildInfoContainer(String title, String value, VoidCallback onTap) {
-    final isOutstanding = title == 'Outstanding';
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 140,
-        height: 60,
-        decoration: BoxDecoration(
-          color: AppColors.paymentCtnColor1,
-          border: Border.all(color: Colors.white),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: isOutstanding
-              ? CrossAxisAlignment.end
-              : CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Text(title,
-                  style: AppTextStyles.normal600(
-                      fontSize: 12, color: AppColors.assessmentColor1)),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Row(
-                mainAxisAlignment: title == 'Received'
-                    ? MainAxisAlignment.start
-                    : MainAxisAlignment.end,
-                children: [
-                  if (!_hideAmounts) ...[
-                    const NairaSvgIcon(color: AppColors.backgroundLight),
-                    const SizedBox(width: 4),
-                    Text(value,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold)),
-                  ] else ...[
-                    const Text('****',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold)),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRecordContainer(String title, String iconPath,
-      Color backgroundColor, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 150,
-        height: 75,
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SvgPicture.asset(iconPath,
-                width: 36, height: 36, color: Colors.white),
-            const SizedBox(height: 4),
-            Text(title,
-                style: AppTextStyles.normal600(
-                    fontSize: 14, color: AppColors.backgroundLight)),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildTransactionItem(Transaction transaction) {
-    return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) =>
-              TransactionReceiptScreen(transaction: transaction),
-        ),
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8.0),
+    final isIncome = transaction.amount >= 0;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) =>
+                  TransactionReceiptScreen(transaction: transaction),
+            ),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE8EDF5)),
+            ),
             child: Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
-                  decoration: const BoxDecoration(
-                    color: AppColors.paymentBtnColor1,
-                    shape: BoxShape.circle,
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: AppColors.eLearningBtnColor1.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(13),
                   ),
                   child: Center(
                     child: SvgPicture.asset(
-                        'assets/icons/e_learning/receipt_list_icon.svg',
-                        width: 24,
-                        height: 24,
-                        color: Colors.white),
+                      'assets/icons/e_learning/receipt_list_icon.svg',
+                      width: 21,
+                      height: 21,
+                      colorFilter: const ColorFilter.mode(
+                        AppColors.eLearningBtnColor1,
+                        BlendMode.srcIn,
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(transaction.name,
-                          style: AppTextStyles.normal600(
-                              fontSize: 16,
-                              color: AppColors.backgroundDark)),
-                      Text(transaction.date,
-                          style: AppTextStyles.normal500(
-                              fontSize: 12, color: AppColors.text10Light)),
+                      Text(
+                        transaction.name.isEmpty
+                            ? 'Unnamed transaction'
+                            : transaction.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.normal700(
+                          fontSize: 14,
+                          color: AppColors.backgroundDark,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        [
+                          transaction.date,
+                          transaction.levelName,
+                        ].where((item) => item.isNotEmpty).join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.normal500(
+                          fontSize: 12,
+                          color: AppColors.text10Light,
+                        ),
+                      ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 12),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          transaction.amount >= 0 ? '+' : '-',
+                          isIncome ? '+' : '-',
                           style: AppTextStyles.normal700(
-                              fontSize: 16,
-                              color: transaction.amount >= 0
-                                  ? AppColors.paymentTxtColor4
-                                  : AppColors.paymentTxtColor3),
+                            fontSize: 14,
+                            color: isIncome
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFFDC2626),
+                          ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 2),
                         NairaSvgIcon(
-                            color: transaction.amount >= 0
-                                ? Colors.green
-                                : Colors.red),
-                        const SizedBox(width: 4),
+                          color: isIncome
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFFDC2626),
+                          width: 12,
+                          height: 12,
+                        ),
+                        const SizedBox(width: 2),
                         Text(
-                          transaction.amount.abs().toStringAsFixed(2),
-                          style: TextStyle(
-                            color: transaction.amount >= 0
-                                ? Colors.green
-                                : Colors.red,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
+                          _moneyFormat.format(transaction.amount.abs()),
+                          style: AppTextStyles.normal700(
+                            fontSize: 14,
+                            color: isIncome
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFFDC2626),
                           ),
                         ),
                       ],
                     ),
-                    Text(transaction.levelName,
-                        style: AppTextStyles.normal500(
-                            fontSize: 12,
-                            color: AppColors.paymentTxtColor1)),
                   ],
                 ),
               ],
             ),
           ),
-          const Divider(),
-        ],
+        ),
       ),
     );
   }

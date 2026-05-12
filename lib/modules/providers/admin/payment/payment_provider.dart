@@ -21,10 +21,13 @@ class AdminPaymentProvider with ChangeNotifier {
   String get _year => _authProvider.user?.settings.year ?? '';
   int get _term => _authProvider.user?.settings.term ?? 0;
 
-  Future<void> loadDashboard() async {
-    _isLoading = true;
+  Future<void> loadDashboard({bool showLoader = true}) async {
+    if (showLoader) {
+      _isLoading = true;
+    }
     _error = null;
     notifyListeners();
+
     try {
       _dashboardData = await _service.getDashboardSummary(
         year: _year,
@@ -33,7 +36,9 @@ class AdminPaymentProvider with ChangeNotifier {
     } catch (e) {
       _error = e.toString();
     } finally {
-      _isLoading = false;
+      if (showLoader) {
+        _isLoading = false;
+      }
       notifyListeners();
     }
   }

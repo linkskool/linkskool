@@ -29,6 +29,8 @@ import 'package:linkschool/modules/providers/admin/home/students_metrica.dart';
 import 'package:linkschool/modules/providers/admin/level_provider.dart';
 import 'package:linkschool/modules/providers/admin/payment/account_provider.dart';
 import 'package:linkschool/modules/providers/admin/payment/fee_provider.dart';
+import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart'
+    show AdminPaymentProvider;
 import 'package:linkschool/modules/providers/admin/performance_provider.dart';
 import 'package:linkschool/modules/providers/admin/skills_behavior_table_provider.dart';
 import 'package:linkschool/modules/providers/admin/student_provider.dart';
@@ -133,8 +135,8 @@ List<SingleChildWidget> getAppProviders() {
         create: (_) => ChallengeSubjectProvider(ChallengeSubjectService()),
         lazy: true),
 
-        ChangeNotifierProvider(
-        create: (_) =>LeaderboardProvider( LeaderboardService()), lazy: true),
+    ChangeNotifierProvider(
+        create: (_) => LeaderboardProvider(LeaderboardService()), lazy: true),
     ChangeNotifierProvider(
         create: (_) => SubjectTopicsProvider(SubjectTopicsService()),
         lazy: true),
@@ -170,21 +172,16 @@ List<SingleChildWidget> getAppProviders() {
         create: (_) => QuestionsProvider(QuestionsService()), lazy: true),
     ChangeNotifierProvider(
         create: (_) => CourseVideoProvider(CourseVideoService()), lazy: true),
-      ChangeNotifierProvider(
-          create: (_) => AssignmentSubmissionProvider(), lazy: true),
-      ChangeNotifierProvider(
-          create: (_) => CreateUserProfileProvider(), lazy: true),
     ChangeNotifierProvider(
-        create: (_) => LessonDetailProvider(), lazy: true),
+        create: (_) => AssignmentSubmissionProvider(), lazy: true),
     ChangeNotifierProvider(
-        create: (_) => LessonQuizProvider(), lazy: true),
+        create: (_) => CreateUserProfileProvider(), lazy: true),
+    ChangeNotifierProvider(create: (_) => LessonDetailProvider(), lazy: true),
+    ChangeNotifierProvider(create: (_) => LessonQuizProvider(), lazy: true),
     ChangeNotifierProvider(
         create: (_) => ProgramCoursesProvider(ProgramCoursesService()),
         lazy: true),
-    ChangeNotifierProvider(
-        create: (_) => EnrollmentProvider(), lazy: true),
-
-     
+    ChangeNotifierProvider(create: (_) => EnrollmentProvider(), lazy: true),
 
     // Admin HomeScreen - ALL LAZY
 
@@ -202,7 +199,7 @@ List<SingleChildWidget> getAppProviders() {
       lazy: true,
     ),
     ChangeNotifierProvider<ManageStudentProvider>(
-     create: (_) => locator<ManageStudentProvider>(), lazy: true),
+        create: (_) => locator<ManageStudentProvider>(), lazy: true),
     ChangeNotifierProvider<CourseProvider>(
         create: (_) => locator<CourseProvider>(), lazy: true),
     ChangeNotifierProvider<DashboardFeedProvider>(
@@ -260,6 +257,8 @@ List<SingleChildWidget> getAppProviders() {
         create: (_) => locator<AccountProvider>(), lazy: true),
     ChangeNotifierProvider<FeeProvider>(
         create: (_) => locator<FeeProvider>(), lazy: true),
+    ChangeNotifierProvider<AdminPaymentProvider>(
+        create: (_) => locator<AdminPaymentProvider>(), lazy: true),
 
     // Level, Class, Assessment, Term - ALL LAZY
     ChangeNotifierProvider(create: (_) => LevelProvider(), lazy: true),
