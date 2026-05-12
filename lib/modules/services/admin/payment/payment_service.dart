@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
 
@@ -15,6 +18,22 @@ class PaymentService {
       queryParams: {'year': year, 'term': term},
       fromJson: (json) => PaymentDashboardSummary.fromJson(json['data']),
     );
+
+    if (kDebugMode) {
+      const encoder = JsonEncoder.withIndent('  ');
+      final rawData = response.rawData;
+      final dashboardData = rawData?['data'];
+
+      debugPrint('Payment dashboard summary server response:');
+      debugPrint(encoder.convert(rawData));
+      debugPrint('Payment dashboard transactions from server:');
+      debugPrint(encoder.convert(
+        dashboardData is Map<String, dynamic>
+            ? dashboardData['transactions']
+            : null,
+      ));
+    }
+
     return response.data;
   }
 
@@ -32,8 +51,9 @@ class PaymentService {
         'level_id': levelId,
         'class_id': classId,
       },
-      fromJson: (json) =>
-          (json['data'] as List).map((item) => PaidInvoice.fromJson(item)).toList(),
+      fromJson: (json) => (json['data'] as List)
+          .map((item) => PaidInvoice.fromJson(item))
+          .toList(),
     );
     return response.data ?? [];
   }

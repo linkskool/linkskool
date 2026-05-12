@@ -1,26 +1,38 @@
 class PaymentDashboardSummary {
   final double income;
   final double invoiced;
+  final double outstanding;
   final List<Transaction> transactions;
 
   PaymentDashboardSummary({
     required this.income,
     required this.invoiced,
+    required this.outstanding,
     required this.transactions,
   });
 
   factory PaymentDashboardSummary.fromJson(Map<String, dynamic> json) {
+    final summary = json['summary'] is Map<String, dynamic>
+        ? json['summary'] as Map<String, dynamic>
+        : json;
+
     return PaymentDashboardSummary(
-      income: (json['income'] ?? 0).toDouble(),
-      invoiced: (json['invoiced'] ?? 0).toDouble(),
+      income: _doubleValue(summary['income']),
+      invoiced: _doubleValue(
+        summary['expected'],
+      ),
+      outstanding: _doubleValue(summary['outstanding']),
       transactions: (json['transactions'] as List?)
               ?.map((t) => Transaction.fromJson(t))
               .toList() ??
           [],
     );
   }
+}
 
-  double get outstanding => invoiced - income;
+double _doubleValue(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? 0;
 }
 
 class Transaction {
@@ -107,18 +119,18 @@ class PaidInvoice {
 
   factory PaidInvoice.fromJson(Map<String, dynamic> json) {
     return PaidInvoice(
-      id: json['id'] ?? 0,
+      id: json['id'],
       reference: json['reference'] ?? '',
       regNo: json['reg_no'] ?? '',
       description: json['description'] ?? '',
-      name: json['name'] ?? '',
+      name: json['name'],
       amount: (json['amount'] ?? 0).toDouble(),
-      date: json['date'] ?? '',
-      year: json['year'] ?? '',
-      term: json['term'] ?? 0,
+      date: json['date'],
+      year: json['year'],
+      term: json['term'],
       levelId: json['level_id'] ?? 0,
       classId: json['class_id'] ?? 0,
-      status: json['status'] ?? 0,
+      status: json['status'],
     );
   }
 
@@ -218,8 +230,8 @@ class UnpaidInvoice {
       amountDue: (json['amount_due'] is num)
           ? (json['amount_due'] as num).toDouble()
           : double.tryParse(json['amount_due']?.toString() ?? '0') ?? 0.0,
-      year: json['year']?.toString() ?? '',
-      term: json['term'] ?? 0,
+      year: json['year'],
+      term: json['term'],
     );
   }
 
@@ -269,7 +281,6 @@ class InvoiceDetail {
     );
   }
 }
-
 
 class Level {
   final int id;

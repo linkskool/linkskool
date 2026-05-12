@@ -53,6 +53,7 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
         PaymentDashboardSummary(
           income: 0,
           invoiced: 0,
+          outstanding: 0,
           transactions: const [],
         );
 
@@ -148,19 +149,19 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
                 _buildTransactionHeader(dashboardData),
                 const SizedBox(height: 10),
                 if (dashboardData.transactions.isNotEmpty)
-                  ...dashboardData.transactions.take(10).map(
-                        (tx) => PaymentTransactionItem(
-                          transaction: tx,
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => TransactionReceiptScreen(
-                                transaction: tx,
-                              ),
-                            ),
+                  ...dashboardData.transactions.map(
+                    (tx) => PaymentTransactionItem(
+                      transaction: tx,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => TransactionReceiptScreen(
+                            transaction: tx,
                           ),
                         ),
-                      )
+                      ),
+                    ),
+                  )
                 else
                   const EmptyTransactionsCard(),
               ],
