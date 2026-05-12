@@ -18,7 +18,12 @@ class ExpenditureReport {
       ),
       chartData: (json['chart_data'] as List? ?? [])
           .whereType<Map>()
-          .map((item) => ChartPoint.fromJson(item.cast<String, dynamic>()))
+          .map(
+            (item) => ChartPoint.fromJson({
+              'x': item['x']?.toString() ?? '',
+              'y': _doubleValue(item['y']),
+            }),
+          )
           .toList(),
       transactions: (json['transactions'] as List? ?? [])
           .whereType<Map>()
