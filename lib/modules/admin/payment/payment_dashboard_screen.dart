@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:intl/intl.dart';
 import 'package:linkschool/modules/admin/payment/transaction_receipt_screen.dart';
+import 'package:linkschool/modules/admin/payment/widget/dashboard/empty_transactions_card.dart';
+import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_dashboard_header.dart';
+import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_quick_action_card.dart';
+import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_section_header.dart';
+import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_stat_tile.dart';
+import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_transaction_item.dart';
+import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_wallet_card.dart';
 import 'package:linkschool/modules/admin/payment/widget/transaction_history_screen.dart';
 import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart';
 import 'package:provider/provider.dart';
 
 import '../../common/app_colors.dart';
 import '../../common/text_styles.dart';
-import '../../common/widgets/portal/profile/naira_icon.dart';
 import '../../model/admin/payment_model.dart';
 import 'expenditure/expenditure_screen.dart';
 import 'receipt/payment_outstanding_screen.dart';
@@ -27,8 +31,6 @@ class PaymentDashboardScreen extends StatefulWidget {
 
 class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
     with TickerProviderStateMixin {
-  static final NumberFormat _moneyFormat = NumberFormat('#,##0.00');
-
   late AnimationController _fadeController;
   late AnimationController _slideController;
   late Animation<double> _fadeAnimation;
@@ -137,7 +139,11 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
                       const SizedBox(height: 18),
                       _buildAnimatedCard(
                         index: 0,
-                        child: _buildWalletCard(dashboardData),
+                        child: PaymentWalletCard(
+                          dashboardData: dashboardData,
+                          hideAmounts: _hideAmounts,
+                          onToggleVisibility: _toggleAmountVisibility,
+                        ),
                       ),
                       const SizedBox(height: 14),
                       _buildAnimatedCard(
@@ -145,21 +151,23 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
                         child: Row(
                           children: [
                             Expanded(
-                              child: _buildStatTile(
+                              child: PaymentStatTile(
                                 title: 'Received',
                                 value: dashboardData?.income ?? 0,
                                 color: const Color(0xFF16A34A),
                                 icon: Icons.trending_up_rounded,
+                                hideAmount: _hideAmounts,
                                 onTap: _showLevelSelectionForReceived,
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: _buildStatTile(
+                              child: PaymentStatTile(
                                 title: 'Outstanding',
                                 value: dashboardData?.outstanding ?? 0,
                                 color: const Color(0xFFDC2626),
                                 icon: Icons.schedule_rounded,
+                                hideAmount: _hideAmounts,
                                 onTap: _showLevelSelectionForOutstanding,
                               ),
                             ),
@@ -169,7 +177,8 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
                       const SizedBox(height: 24),
                       _buildAnimatedCard(
                         index: 2,
-                        child: _buildSectionHeader('Quick actions'),
+                        child:
+                            const PaymentSectionHeader(title: 'Quick actions'),
                       ),
                       const SizedBox(height: 12),
                       _buildAnimatedCard(
@@ -177,7 +186,7 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
                         child: Row(
                           children: [
                             Expanded(
-                              child: _buildQuickActionCard(
+                              child: PaymentQuickActionCard(
                                 title: 'Receipts',
                                 subtitle: 'View collections',
                                 iconPath:
@@ -192,7 +201,7 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: _buildQuickActionCard(
+                              child: PaymentQuickActionCard(
                                 title: 'Expenditure',
                                 subtitle: 'Track expenses',
                                 iconPath:
@@ -218,13 +227,24 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
                         ...dashboardData!.transactions.take(10).map(
                               (tx) => _buildAnimatedCard(
                                 index: 5,
-                                child: _buildTransactionItem(tx),
+                                child: PaymentTransactionItem(
+                                  transaction: tx,
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          TransactionReceiptScreen(
+                                        transaction: tx,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             )
                       else
                         _buildAnimatedCard(
                           index: 5,
-                          child: _buildEmptyTransactions(),
+                          child: const EmptyTransactionsCard(),
                         ),
                     ],
                   ),
@@ -235,299 +255,26 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
   }
 
   Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Revenue',
-                  style: AppTextStyles.normal700(
-                    fontSize: 24,
-                    color: AppColors.backgroundDark,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Payment overview',
-                  style: AppTextStyles.normal500(
-                    fontSize: 13,
-                    color: AppColors.text10Light,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Material(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) =>
-                        PaymentSettingScreen(onLogout: widget.onLogout),
-                  ),
-                );
-              },
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE6EAF2)),
-                ),
-                child: const Icon(
-                  Icons.settings_rounded,
-                  size: 21,
-                  color: AppColors.eLearningBtnColor1,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWalletCard(PaymentDashboardSummary? dashboardData) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            AppColors.eLearningBtnColor1,
-            Color(0xFF1D4ED8),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.eLearningBtnColor1.withValues(alpha: 0.22),
-            blurRadius: 22,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Expected Revenue',
-                  style: AppTextStyles.normal500(
-                    fontSize: 13,
-                    color: Colors.white.withValues(alpha: 0.78),
-                  ),
-                ),
-              ),
-              _buildVisibilityPill(),
-            ],
-          ),
-          const SizedBox(height: 18),
-          _buildAmountText(
-            value: dashboardData?.invoiced ?? 0,
-            color: Colors.white,
-            fontSize: 32,
-            iconSize: 24,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Total invoices raised for the active term',
-            style: AppTextStyles.normal400(
-              fontSize: 12,
-              color: Colors.white.withValues(alpha: 0.72),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildVisibilityPill() {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: () => setState(() => _hideAmounts = !_hideAmounts),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _hideAmounts
-                    ? Icons.visibility_off_rounded
-                    : Icons.visibility_rounded,
-                size: 15,
-                color: Colors.white,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                _hideAmounts ? 'Show' : 'Hide',
-                style: AppTextStyles.normal600(
-                  fontSize: 12,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
+    return PaymentDashboardHeader(
+      onSettingsTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => PaymentSettingScreen(onLogout: widget.onLogout),
         ),
       ),
     );
   }
 
-  Widget _buildStatTile({
-    required String title,
-    required double value,
-    required Color color,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 102),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE8EDF5)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(icon, size: 17, color: color),
-                  ),
-                  const Spacer(),
-                  Icon(Icons.chevron_right_rounded,
-                      color: AppColors.text10Light.withValues(alpha: 0.6)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                style: AppTextStyles.normal500(
-                  fontSize: 12,
-                  color: AppColors.text10Light,
-                ),
-              ),
-              const SizedBox(height: 5),
-              _buildAmountText(
-                value: value,
-                color: AppColors.backgroundDark,
-                fontSize: 18,
-                iconSize: 13,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Text(
-      title,
-      style: AppTextStyles.normal700(
-        fontSize: 18,
-        color: AppColors.backgroundDark,
-      ),
-    );
-  }
-
-  Widget _buildQuickActionCard({
-    required String title,
-    required String subtitle,
-    required String iconPath,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 116),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE8EDF5)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.eLearningBtnColor1.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(
-                  child: SvgPicture.asset(
-                    iconPath,
-                    width: 22,
-                    height: 22,
-                    colorFilter: const ColorFilter.mode(
-                      AppColors.eLearningBtnColor1,
-                      BlendMode.srcIn,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                title,
-                style: AppTextStyles.normal700(
-                  fontSize: 15,
-                  color: AppColors.backgroundDark,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: AppTextStyles.normal400(
-                  fontSize: 12,
-                  color: AppColors.text10Light,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  void _toggleAmountVisibility() {
+    setState(() => _hideAmounts = !_hideAmounts);
   }
 
   Widget _buildTransactionHeader(PaymentDashboardSummary? dashboardData) {
     return Row(
       children: [
-        Expanded(child: _buildSectionHeader('Recent transactions')),
+        const Expanded(
+          child: PaymentSectionHeader(title: 'Recent transactions'),
+        ),
         TextButton(
           onPressed: () => Navigator.push(
             context,
@@ -552,80 +299,6 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildEmptyTransactions() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE8EDF5)),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.receipt_long_rounded,
-            size: 34,
-            color: AppColors.text10Light.withValues(alpha: 0.55),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'No transactions yet',
-            style: AppTextStyles.normal600(
-              fontSize: 15,
-              color: AppColors.backgroundDark,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Recent payment activity will show here.',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.normal400(
-              fontSize: 12,
-              color: AppColors.text10Light,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAmountText({
-    required double value,
-    required Color color,
-    required double fontSize,
-    required double iconSize,
-  }) {
-    if (_hideAmounts) {
-      return Text(
-        '****',
-        style: AppTextStyles.normal700(
-          fontSize: fontSize,
-          color: color,
-        ),
-      );
-    }
-
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          NairaSvgIcon(color: color, width: iconSize, height: iconSize),
-          const SizedBox(width: 4),
-          Text(
-            _moneyFormat.format(value),
-            style: AppTextStyles.normal700(
-              fontSize: fontSize,
-              color: color,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -792,128 +465,6 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen>
             style: AppTextStyles.normal500(
                 fontSize: 18, color: AppColors.backgroundLight),
             textAlign: TextAlign.center),
-      ),
-    );
-  }
-
-  Widget _buildTransactionItem(Transaction transaction) {
-    final isIncome = transaction.amount >= 0;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) =>
-                  TransactionReceiptScreen(transaction: transaction),
-            ),
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE8EDF5)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: AppColors.eLearningBtnColor1.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Center(
-                    child: SvgPicture.asset(
-                      'assets/icons/e_learning/receipt_list_icon.svg',
-                      width: 21,
-                      height: 21,
-                      colorFilter: const ColorFilter.mode(
-                        AppColors.eLearningBtnColor1,
-                        BlendMode.srcIn,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        transaction.name.isEmpty
-                            ? 'Unnamed transaction'
-                            : transaction.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.normal700(
-                          fontSize: 14,
-                          color: AppColors.backgroundDark,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        [
-                          transaction.date,
-                          transaction.levelName,
-                        ].where((item) => item.isNotEmpty).join(' • '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.normal500(
-                          fontSize: 12,
-                          color: AppColors.text10Light,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          isIncome ? '+' : '-',
-                          style: AppTextStyles.normal700(
-                            fontSize: 14,
-                            color: isIncome
-                                ? const Color(0xFF16A34A)
-                                : const Color(0xFFDC2626),
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        NairaSvgIcon(
-                          color: isIncome
-                              ? const Color(0xFF16A34A)
-                              : const Color(0xFFDC2626),
-                          width: 12,
-                          height: 12,
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          _moneyFormat.format(transaction.amount.abs()),
-                          style: AppTextStyles.normal700(
-                            fontSize: 14,
-                            color: isIncome
-                                ? const Color(0xFF16A34A)
-                                : const Color(0xFFDC2626),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
