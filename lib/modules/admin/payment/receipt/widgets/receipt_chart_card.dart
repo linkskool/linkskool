@@ -62,7 +62,7 @@ class ReceiptChartCard extends StatelessWidget {
             )
           else
             SizedBox(
-              height: 220,
+              height: 300,
               child: normalizedGroupBy == null || normalizedGroupBy == 'date'
                   ? _ReceiptLineChart(chartData: chartData)
                   : _ReceiptBarChart(chartData: chartData),
