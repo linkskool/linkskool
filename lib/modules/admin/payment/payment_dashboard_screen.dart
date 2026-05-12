@@ -49,7 +49,12 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final paymentProvider = context.watch<AdminPaymentProvider>();
-    final dashboardData = paymentProvider.dashboardData;
+    final dashboardData = paymentProvider.dashboardData ??
+        PaymentDashboardSummary(
+          income: 0,
+          invoiced: 0,
+          transactions: const [],
+        );
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FC),
@@ -57,115 +62,110 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
         child: RefreshIndicator(
           color: AppColors.eLearningBtnColor1,
           onRefresh: () => _loadDashboardData(showLoader: false),
-          child: paymentProvider.isLoading
-              ? ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeader(),
+                if (paymentProvider.isLoading) ...[
+                  const SizedBox(height: 12),
+                  const LinearProgressIndicator(
+                    minHeight: 2,
+                    color: AppColors.eLearningBtnColor1,
+                    backgroundColor: Color(0xFFE6EAF2),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                PaymentWalletCard(
+                  dashboardData: dashboardData,
+                  hideAmounts: _hideAmounts,
+                  onToggleVisibility: _toggleAmountVisibility,
+                ),
+                const SizedBox(height: 14),
+                Row(
                   children: [
-                    _buildHeader(),
-                    SizedBox(
-                      height: MediaQuery.of(context).size.height * 0.55,
-                      child: const Center(child: CircularProgressIndicator()),
+                    Expanded(
+                      child: PaymentStatTile(
+                        title: 'Received',
+                        value: dashboardData.income,
+                        color: const Color(0xFF16A34A),
+                        icon: Icons.trending_up_rounded,
+                        hideAmount: _hideAmounts,
+                        onTap: _showLevelSelectionForReceived,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: PaymentStatTile(
+                        title: 'Outstanding',
+                        value: dashboardData.outstanding,
+                        color: const Color(0xFFDC2626),
+                        icon: Icons.schedule_rounded,
+                        hideAmount: _hideAmounts,
+                        onTap: _showLevelSelectionForOutstanding,
+                      ),
                     ),
                   ],
-                )
-              : SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildHeader(),
-                      const SizedBox(height: 18),
-                      PaymentWalletCard(
-                        dashboardData: dashboardData,
-                        hideAmounts: _hideAmounts,
-                        onToggleVisibility: _toggleAmountVisibility,
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: PaymentStatTile(
-                              title: 'Received',
-                              value: dashboardData?.income ?? 0,
-                              color: const Color(0xFF16A34A),
-                              icon: Icons.trending_up_rounded,
-                              hideAmount: _hideAmounts,
-                              onTap: _showLevelSelectionForReceived,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: PaymentStatTile(
-                              title: 'Outstanding',
-                              value: dashboardData?.outstanding ?? 0,
-                              color: const Color(0xFFDC2626),
-                              icon: Icons.schedule_rounded,
-                              hideAmount: _hideAmounts,
-                              onTap: _showLevelSelectionForOutstanding,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      const PaymentSectionHeader(title: 'Quick actions'),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: PaymentQuickActionCard(
-                              title: 'Receipts',
-                              subtitle: 'View collections',
-                              iconPath:
-                                  'assets/icons/e_learning/receipt_icon.svg',
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const ReceiptScreen(),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: PaymentQuickActionCard(
-                              title: 'Expenditure',
-                              subtitle: 'Track expenses',
-                              iconPath:
-                                  'assets/icons/e_learning/expenditure_icon.svg',
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ExpenditureScreen(),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 26),
-                      _buildTransactionHeader(dashboardData),
-                      const SizedBox(height: 10),
-                      if (dashboardData?.transactions.isNotEmpty == true)
-                        ...dashboardData!.transactions.take(10).map(
-                              (tx) => PaymentTransactionItem(
-                                transaction: tx,
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        TransactionReceiptScreen(
-                                      transaction: tx,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                      else
-                        const EmptyTransactionsCard(),
-                    ],
-                  ),
                 ),
+                const SizedBox(height: 24),
+                const PaymentSectionHeader(title: 'Quick actions'),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: PaymentQuickActionCard(
+                        title: 'Receipts',
+                        subtitle: 'View collections',
+                        iconPath: 'assets/icons/e_learning/receipt_icon.svg',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ReceiptScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: PaymentQuickActionCard(
+                        title: 'Expenditure',
+                        subtitle: 'Track expenses',
+                        iconPath:
+                            'assets/icons/e_learning/expenditure_icon.svg',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => ExpenditureScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 26),
+                _buildTransactionHeader(dashboardData),
+                const SizedBox(height: 10),
+                if (dashboardData.transactions.isNotEmpty)
+                  ...dashboardData.transactions.take(10).map(
+                        (tx) => PaymentTransactionItem(
+                          transaction: tx,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => TransactionReceiptScreen(
+                                transaction: tx,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                else
+                  const EmptyTransactionsCard(),
+              ],
+            ),
+          ),
         ),
       ),
     );
