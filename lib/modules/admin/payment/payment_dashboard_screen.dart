@@ -8,6 +8,7 @@ import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_stat_t
 import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_transaction_item.dart';
 import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_wallet_card.dart';
 import 'package:linkschool/modules/admin/payment/widget/transaction_history_screen.dart';
+import 'package:linkschool/modules/model/admin/payment_dashboard_summary_model.dart';
 import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -193,26 +194,40 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
         const Expanded(
           child: PaymentSectionHeader(title: 'Recent transactions'),
         ),
-        TextButton(
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => TransactionHistoryScreen(
-                transactions: dashboardData?.transactions ?? [],
+        Material(
+          color: AppColors.eLearningBtnColor1.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const TransactionHistoryScreen(),
               ),
             ),
-          ),
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.eLearningBtnColor1,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            minimumSize: const Size(0, 36),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: Text(
-            'See all',
-            style: AppTextStyles.normal600(
-              fontSize: 13,
-              color: AppColors.eLearningBtnColor1,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 9,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'See all',
+                    style: AppTextStyles.normal700(
+                      fontSize: 14,
+                      color: AppColors.eLearningBtnColor1,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: AppColors.eLearningBtnColor1,
+                    size: 17,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

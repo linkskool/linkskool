@@ -42,8 +42,7 @@ class AuthProvider with ChangeNotifier {
   bool get isSilentLoginInProgress => _isSilentLoginInProgress;
 
   /// Main login method - saves credentials for future silent login
-  Future<void> login(
-      String username, String password, String schoolCode,
+  Future<void> login(String username, String password, String schoolCode,
       {bool isDemoLogin = false}) async {
     try {
       final response = await _authService.login(username, password, schoolCode);
@@ -182,7 +181,6 @@ class AuthProvider with ChangeNotifier {
           savedPassword != null &&
           savedSchoolCode != null;
 
-
       // If we have saved credentials, always attempt a fresh login
       if (hasSecureCredentials) {
         final result = await _attemptSilentLogin();
@@ -265,7 +263,8 @@ class AuthProvider with ChangeNotifier {
     final userBox = Hive.box('userData');
 
     final isLoggedIn = userBox.get('isLoggedIn', defaultValue: false) == true;
-    final sessionValid = userBox.get('sessionValid', defaultValue: false) == true;
+    final sessionValid =
+        userBox.get('sessionValid', defaultValue: false) == true;
     final userData = userBox.get('userData');
     // Support both old 'token' key and new 'access_token' key
     final token = userBox.get('access_token') ?? userBox.get('token');
@@ -302,7 +301,8 @@ class AuthProvider with ChangeNotifier {
           _settings = _deepConvertMap(settings);
         }
 
-        await userBox.put('lastLoginTime', DateTime.now().millisecondsSinceEpoch);
+        await userBox.put(
+            'lastLoginTime', DateTime.now().millisecondsSinceEpoch);
         notifyListeners();
       } catch (e) {
         await _clearCorruptedSession();
@@ -471,6 +471,7 @@ class AuthProvider with ChangeNotifier {
 
         final userBox = Hive.box('userData');
         await userBox.put('access_token', newAccessToken);
+        locator<ApiService>().setAuthToken(newAccessToken);
 
         if (newRefreshToken != null) {
           await _secureStorage.write(
@@ -481,11 +482,15 @@ class AuthProvider with ChangeNotifier {
         return newAccessToken;
       }
 
+      if (response.statusCode >= 500 ||
+          response.message.toLowerCase().contains('network')) {
+        return null;
+      }
+
       await logout();
       return null;
     } catch (e) {
       return null;
     }
   }
-
 }

@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:linkschool/modules/auth/model/user.dart' as auth;
 import 'package:linkschool/modules/auth/provider/auth_provider.dart';
+import 'package:linkschool/modules/model/admin/payment_dashboard_summary_model.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
+import 'package:linkschool/modules/model/admin/payment_transactions_model.dart';
 import 'package:linkschool/modules/services/admin/payment/payment_service.dart';
 
 class AdminPaymentProvider with ChangeNotifier {
@@ -58,6 +60,18 @@ class AdminPaymentProvider with ChangeNotifier {
       classId: classId,
       year: _year,
       term: _term,
+    );
+  }
+
+  Future<PaymentTransactionsPage?> fetchTransactions({
+    required int page,
+    required int limit,
+  }) {
+    return _service.getTransactions(
+      year: _year,
+      term: _term,
+      page: page,
+      limit: limit,
     );
   }
 

@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/common/widgets/portal/profile/naira_icon.dart';
-import 'package:linkschool/modules/model/admin/payment_model.dart';
+import 'package:linkschool/modules/model/admin/payment_dashboard_transaction_model.dart';
 
 class PaymentTransactionItem extends StatelessWidget {
   static final NumberFormat _moneyFormat = NumberFormat('#,##0.00');

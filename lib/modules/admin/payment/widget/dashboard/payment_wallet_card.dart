@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_amount_text.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
-import 'package:linkschool/modules/model/admin/payment_model.dart';
+import 'package:linkschool/modules/model/admin/payment_dashboard_summary_model.dart';
 
 class PaymentWalletCard extends StatelessWidget {
   final PaymentDashboardSummary? dashboardData;

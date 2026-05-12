@@ -15,8 +15,7 @@ class AuthService {
         'school_code': int.parse(schoolCode),
       },
       addDatabaseParam: false,
-      fromJson: (json) =>
-          Map<String, dynamic>.from((json['response'] as Map?) ?? {}),
+      fromJson: _extractAuthPayload,
     );
   }
 
@@ -26,8 +25,12 @@ class AuthService {
       endpoint: 'portal/auth/refresh',
       body: {'refresh_token': refreshToken},
       addDatabaseParam: false,
-      fromJson: (json) =>
-          Map<String, dynamic>.from((json['response'] as Map?) ?? {}),
+      fromJson: _extractAuthPayload,
     );
+  }
+
+  Map<String, dynamic> _extractAuthPayload(Map<String, dynamic> json) {
+    final payload = json['response'] ?? json['data'] ?? json;
+    return Map<String, dynamic>.from(payload as Map);
   }
 }

@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:linkschool/modules/model/admin/payment_dashboard_summary_model.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
+import 'package:linkschool/modules/model/admin/payment_transactions_model.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
 
 class PaymentService {
@@ -32,6 +34,32 @@ class PaymentService {
             ? dashboardData['transactions']
             : null,
       ));
+    }
+
+    return response.data;
+  }
+
+  Future<PaymentTransactionsPage?> getTransactions({
+    required String year,
+    required int term,
+    required int page,
+    required int limit,
+  }) async {
+    final response = await _apiService.get<PaymentTransactionsPage>(
+      endpoint: 'portal/payments/transactions',
+      queryParams: {
+        'year': year,
+        'term': term,
+        'page': page,
+        'limit': limit,
+      },
+      fromJson: (json) => PaymentTransactionsPage.fromJson(json['data']),
+    );
+
+    if (kDebugMode) {
+      const encoder = JsonEncoder.withIndent('  ');
+      debugPrint('Payment transactions server response:');
+      debugPrint(encoder.convert(response.rawData));
     }
 
     return response.data;

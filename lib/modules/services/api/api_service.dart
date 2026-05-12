@@ -69,7 +69,7 @@ class ApiService {
   };
 
   Future<String?> Function()? _tokenRefresher;
-  bool _isRefreshing = false;
+  Future<String?>? _refreshTokenFuture;
 
   ApiService({String? baseUrl, String? apiKey})
       : baseUrl = baseUrl ?? EnvConfig.apiBaseUrl,
@@ -135,7 +135,6 @@ class ApiService {
             ?.map((key, value) => MapEntry(key, value.toString())),
       );
 
-
       http.Response response;
       switch (method) {
         case HttpMethod.GET:
@@ -173,8 +172,8 @@ class ApiService {
                 try {
                   body['_db'] = _getCurrentDatabase();
                 } catch (e) {
-      // Intentionally ignored.
-    }
+                  // Intentionally ignored.
+                }
               }
 
               body.forEach((key, value) {
@@ -258,28 +257,27 @@ class ApiService {
           break;
       }
 
-
-      // On 401, attempt one token refresh then retry the original request.
-      if (response.statusCode == 401 &&
-          _tokenRefresher != null &&
-          !_isRefreshing) {
-        _isRefreshing = true;
+      // On 401, refresh once and let concurrent failed requests wait for it.
+      if (response.statusCode == 401 && _tokenRefresher != null) {
+        String? newToken;
         try {
-          final newToken = await _tokenRefresher!();
-          if (newToken != null) {
-            setAuthToken(newToken);
-            return request<T>(
-              endpoint: endpoint,
-              method: method,
-              queryParams: queryParams,
-              body: body,
-              payloadType: payloadType,
-              fromJson: fromJson,
-              addDatabaseParam: addDatabaseParam,
-            );
-          }
+          _refreshTokenFuture ??= _tokenRefresher!();
+          newToken = await _refreshTokenFuture;
         } finally {
-          _isRefreshing = false;
+          _refreshTokenFuture = null;
+        }
+
+        if (newToken != null) {
+          setAuthToken(newToken);
+          return request<T>(
+            endpoint: endpoint,
+            method: method,
+            queryParams: queryParams,
+            body: body,
+            payloadType: payloadType,
+            fromJson: fromJson,
+            addDatabaseParam: addDatabaseParam,
+          );
         }
       }
 
@@ -394,4 +392,3 @@ class ApiService {
     );
   }
 }
-
