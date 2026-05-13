@@ -119,6 +119,7 @@ class PaymentUnpaidInvoice {
   final int id;
   final String? reference;
   final List<PaymentInvoiceDetail> invoiceDetails;
+  final List<PaymentInvoiceDetail> itemsPaid;
   final double amount;
   final double amountPaid;
   final double amountDue;
@@ -129,6 +130,7 @@ class PaymentUnpaidInvoice {
     required this.id,
     this.reference,
     required this.invoiceDetails,
+    required this.itemsPaid,
     required this.amount,
     required this.amountPaid,
     required this.amountDue,
@@ -141,6 +143,13 @@ class PaymentUnpaidInvoice {
       id: _intValue(json['id']),
       reference: json['reference']?.toString(),
       invoiceDetails: (json['invoice_details'] as List?)
+              ?.whereType<Map>()
+              .map((item) => PaymentInvoiceDetail.fromJson(
+                    item.cast<String, dynamic>(),
+                  ))
+              .toList() ??
+          [],
+      itemsPaid: (json['items_paid'] as List?)
               ?.whereType<Map>()
               .map((item) => PaymentInvoiceDetail.fromJson(
                     item.cast<String, dynamic>(),
@@ -163,6 +172,8 @@ class PaymentUnpaidInvoice {
     return amountPaid > 0 && amountPaid < amount;
   }
 
+  bool get hasPaidItems => itemsPaid.isNotEmpty;
+
   String get termText {
     switch (term) {
       case 1:
@@ -171,6 +182,19 @@ class PaymentUnpaidInvoice {
         return 'Second Term Fee Charges for';
       default:
         return 'Third Term Fee Charges for';
+    }
+  }
+
+  String get termFeesText {
+    switch (term) {
+      case 1:
+        return 'First Term Fees';
+      case 2:
+        return 'Second Term Fees';
+      case 3:
+        return 'Third Term Fees';
+      default:
+        return 'Term Fees';
     }
   }
 

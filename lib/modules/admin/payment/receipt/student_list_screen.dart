@@ -9,7 +9,7 @@ import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart
 import 'package:linkschool/modules/services/api/service_locator.dart';
 
 import '../../../common/widgets/portal/profile/naira_icon.dart';
-import 'student_payment_detail_screen.dart';
+import 'invoice_details_screen.dart';
 import 'student_invoice_selection_screen.dart';
 
 class StudentListScreen extends StatefulWidget {
@@ -271,7 +271,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => StudentPaymentDetailScreen(
+                builder: (context) => InvoiceDetailsScreen(
                   student: student,
                   invoice: student.invoices.first,
                 ),

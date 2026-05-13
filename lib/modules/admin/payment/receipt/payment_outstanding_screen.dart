@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/admin/payment/receipt/student_invoice_selection_screen.dart';
-import 'package:linkschool/modules/admin/payment/receipt/student_payment_detail_screen.dart';
+import 'package:linkschool/modules/admin/payment/receipt/invoice_details_screen.dart';
 import 'package:linkschool/modules/admin/payment/receipt/utils/payment_amount_formatter.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/paid_invoice_class_sheet.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/payment_received_search_field.dart';
@@ -190,7 +190,7 @@ class _PaymentOutstandingScreenState extends State<PaymentOutstandingScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => StudentPaymentDetailScreen(
+        builder: (context) => InvoiceDetailsScreen(
           student: student,
           invoice: student.invoices.first,
         ),
