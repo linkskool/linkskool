@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/admin/payment/receipt/controllers/payment_received_controller.dart';
+import 'package:linkschool/modules/admin/payment/receipt/payment_receipt_screen.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/paid_invoice_class_sheet.dart';
-import 'package:linkschool/modules/admin/payment/receipt/widgets/payment_receipt_preview_sheet.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/payment_received_header.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/payment_received_invoice_tile.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/payment_received_search_field.dart';
@@ -118,34 +118,26 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
   }
 
   Future<void> _openReceipt(PaymentPaidInvoice invoice) async {
-    try {
-      await _controller.fetchReceipt(invoice);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to load receipt: $e')),
-      );
-      return;
-    }
+    final receiptData = await _controller.fetchReceipt(invoice).catchError((e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to load receipt: $e')),
+        );
+      }
+      return null;
+    });
 
-    if (!mounted) return;
-    _showReceiptOverlay(invoice);
-  }
+    if (receiptData == null || !mounted) return;
 
-  void _showReceiptOverlay(PaymentPaidInvoice invoice) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return PaymentReceiptPreviewSheet(
-          invoice: invoice,
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PaymentReceiptScreen(
+          receiptData: receiptData,
           levelName: _controller.levelNameFor(invoice),
           className: _controller.classNameFor(invoice),
-        );
-      },
+        ),
+      ),
     );
   }
 }

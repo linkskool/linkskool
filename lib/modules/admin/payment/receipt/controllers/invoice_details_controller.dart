@@ -96,7 +96,6 @@ class InvoiceDetailsController extends ChangeNotifier {
         regNo: student.regNo,
         name: student.name,
         fees: fees,
-        amount: selectedTotal,
         classId: student.classId,
         levelId: student.levelId,
       );

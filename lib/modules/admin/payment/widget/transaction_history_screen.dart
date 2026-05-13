@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:linkschool/modules/admin/payment/receipt/payment_receipt_screen.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/common/widgets/portal/profile/naira_icon.dart';
+import 'package:linkschool/modules/model/admin/payment/payment_receipt_data.dart';
 import 'package:linkschool/modules/model/admin/payment_transactions_model.dart';
 import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart';
 import 'package:provider/provider.dart';
@@ -79,6 +81,55 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
           page: page,
           limit: _pageLimit,
         );
+  }
+
+  Future<void> _openTransactionReceipt(PaymentTransactionRecord tx) async {
+    if (!tx.isReceipt) return;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(
+        child: CircularProgressIndicator(color: Color(0xFF2F55DD)),
+      ),
+    );
+
+    try {
+      final provider = context.read<AdminPaymentProvider>();
+      final raw = await provider.fetchReceipt(tx.id);
+      if (!mounted) return;
+      Navigator.pop(context);
+
+      if (raw == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Receipt not available')),
+        );
+        return;
+      }
+
+      final receiptData = PaymentReceiptData.fromJson(raw);
+      final levelName =
+          provider.getLevelName(receiptData.receipt.levelId) ?? tx.levelName;
+      final className =
+          provider.getClassName(receiptData.receipt.classId) ?? '';
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PaymentReceiptScreen(
+            receiptData: receiptData,
+            levelName: levelName,
+            className: className,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to load receipt: $e')),
+      );
+    }
   }
 
   List<String> get _filterOptions => const [
@@ -177,6 +228,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                       return _TransactionMonthSection(
                         group: _visibleGroups[index],
                         currencyFormatter: _currencyFormatter,
+                        onTapTransaction: _openTransactionReceipt,
                       );
                     },
                   ),
@@ -420,10 +472,12 @@ class _SummaryCard extends StatelessWidget {
 class _TransactionMonthSection extends StatelessWidget {
   final PaymentTransactionGroup group;
   final NumberFormat currencyFormatter;
+  final ValueChanged<PaymentTransactionRecord> onTapTransaction;
 
   const _TransactionMonthSection({
     required this.group,
     required this.currencyFormatter,
+    required this.onTapTransaction,
   });
 
   @override
@@ -458,6 +512,9 @@ class _TransactionMonthSection extends StatelessWidget {
             (transaction) => _TransactionTile(
               transaction: transaction,
               currencyFormatter: currencyFormatter,
+              onTap: transaction.isReceipt
+                  ? () => onTapTransaction(transaction)
+                  : null,
             ),
           ),
         ],
@@ -469,10 +526,12 @@ class _TransactionMonthSection extends StatelessWidget {
 class _TransactionTile extends StatelessWidget {
   final PaymentTransactionRecord transaction;
   final NumberFormat currencyFormatter;
+  final VoidCallback? onTap;
 
   const _TransactionTile({
     required this.transaction,
     required this.currencyFormatter,
+    this.onTap,
   });
 
   @override
@@ -487,7 +546,6 @@ class _TransactionTile extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
@@ -502,7 +560,15 @@ class _TransactionTile extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
@@ -599,6 +665,9 @@ class _TransactionTile extends StatelessWidget {
             ],
           ),
         ],
+      ),
+          ),
+        ),
       ),
     );
   }

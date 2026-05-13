@@ -98,7 +98,6 @@ class AdminPaymentProvider with ChangeNotifier {
     required String regNo,
     required String name,
     required List<PaymentInvoiceDetail> fees,
-    required double amount,
     required int classId,
     required int levelId,
   }) {
@@ -109,7 +108,6 @@ class AdminPaymentProvider with ChangeNotifier {
       regNo: regNo,
       name: name,
       fees: fees,
-      amount: amount,
       classId: classId,
       levelId: levelId,
       year: _year,

@@ -130,7 +130,6 @@ class PaymentService {
     required String regNo,
     required String name,
     required List<PaymentInvoiceDetail> fees,
-    required double amount,
     required int classId,
     required int levelId,
     required String year,
@@ -142,14 +141,13 @@ class PaymentService {
       'reg_no': regNo,
       'name': name,
       'type': 'offline',
-      'invoice_details': fees
+      'items': fees
           .map((fee) => {
                 'fee_id': int.parse(fee.feeId),
                 'fee_name': fee.feeName,
                 'amount': fee.amount,
               })
           .toList(),
-      'amount': amount,
       'class_id': classId,
       'level_id': levelId,
       'year': int.parse(year),

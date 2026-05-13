@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:linkschool/modules/admin/payment/receipt/payment_receipt_screen.dart';
 import 'package:linkschool/modules/admin/payment/transaction_receipt_screen.dart';
 import 'package:linkschool/modules/admin/payment/widget/dashboard/empty_transactions_card.dart';
+import 'package:linkschool/modules/model/admin/payment/payment_receipt_data.dart';
 import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_dashboard_header.dart';
 import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_quick_action_card.dart';
 import 'package:linkschool/modules/admin/payment/widget/dashboard/payment_section_header.dart';
@@ -153,14 +155,7 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
                   ...dashboardData.transactions.map(
                     (tx) => PaymentTransactionItem(
                       transaction: tx,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => TransactionReceiptScreen(
-                            transaction: tx,
-                          ),
-                        ),
-                      ),
+                      onTap: () => _openTransactionReceipt(tx),
                     ),
                   )
                 else
@@ -186,6 +181,64 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
 
   void _toggleAmountVisibility() {
     setState(() => _hideAmounts = !_hideAmounts);
+  }
+
+  Future<void> _openTransactionReceipt(transaction) async {
+    if (transaction.type != 'receipts') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TransactionReceiptScreen(transaction: transaction),
+        ),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(
+        child: CircularProgressIndicator(color: Color(0xFF2F55DD)),
+      ),
+    );
+
+    try {
+      final provider = context.read<AdminPaymentProvider>();
+      final raw = await provider.fetchReceipt(transaction.id);
+      if (!mounted) return;
+      Navigator.pop(context);
+
+      if (raw == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Receipt not available')),
+        );
+        return;
+      }
+
+      final receiptData = PaymentReceiptData.fromJson(raw);
+      final levelName =
+          provider.getLevelName(receiptData.receipt.levelId) ??
+              transaction.levelName;
+      final className =
+          provider.getClassName(receiptData.receipt.classId) ?? '';
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PaymentReceiptScreen(
+            receiptData: receiptData,
+            levelName: levelName,
+            className: className,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to load receipt: $e')),
+      );
+    }
   }
 
   Widget _buildTransactionHeader(PaymentDashboardSummary? dashboardData) {

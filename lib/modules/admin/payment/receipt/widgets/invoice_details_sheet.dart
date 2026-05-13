@@ -197,6 +197,10 @@ class _InvoiceDetailsSheetState extends State<InvoiceDetailsSheet> {
                   value: _dateController.text,
                   onTap: () => _selectDate(context),
                 ),
+                if (widget.controller.isProcessingPayment) ...[
+                  const SizedBox(height: 20),
+                  const _PaymentProgressIndicator(),
+                ],
                 const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
@@ -213,12 +217,12 @@ class _InvoiceDetailsSheetState extends State<InvoiceDetailsSheet> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: widget.controller.isProcessingPayment
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : Text(
-                            'Process payment',
-                            style: AppTextStyles.normal600(fontSize: 16),
-                          ),
+                    child: Text(
+                      widget.controller.isProcessingPayment
+                          ? 'Processing payment'
+                          : 'Process payment',
+                      style: AppTextStyles.normal600(fontSize: 16),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -272,6 +276,44 @@ class _PaymentInputField extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PaymentProgressIndicator extends StatelessWidget {
+  const _PaymentProgressIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F9FC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE5EAF3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Submitting payment...',
+            style: AppTextStyles.normal600(
+              fontSize: 13,
+              color: AppColors.backgroundDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: const LinearProgressIndicator(
+              minHeight: 4,
+              backgroundColor: Color(0xFFE5EAF3),
+              color: Color(0xFFE76F51),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

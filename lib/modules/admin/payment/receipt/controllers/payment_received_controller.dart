@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:linkschool/modules/model/admin/payment/payment_receipt_data.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
 import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart';
 
@@ -82,7 +83,9 @@ class PaymentReceivedController extends ChangeNotifier {
     return _provider.getLevelName(invoice.levelId) ?? 'Unknown Level';
   }
 
-  Future<void> fetchReceipt(PaymentPaidInvoice invoice) {
-    return _provider.fetchReceipt(invoice.id);
+  Future<PaymentReceiptData?> fetchReceipt(PaymentPaidInvoice invoice) async {
+    final raw = await _provider.fetchReceipt(invoice.id);
+    if (raw == null) return null;
+    return PaymentReceiptData.fromJson(raw);
   }
 }
