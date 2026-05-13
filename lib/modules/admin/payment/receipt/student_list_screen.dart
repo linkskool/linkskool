@@ -10,7 +10,7 @@ import 'package:linkschool/modules/services/api/service_locator.dart';
 
 import '../../../common/widgets/portal/profile/naira_icon.dart';
 import 'invoice_details_screen.dart';
-import 'student_invoice_selection_screen.dart';
+import 'student_outstanding_invoices_screen.dart';
 
 class StudentListScreen extends StatefulWidget {
   final int levelId;
@@ -264,7 +264,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
               context,
               MaterialPageRoute(
                 builder: (context) =>
-                    StudentInvoiceSelectionScreen(student: student),
+                    StudentOutstandingInvoicesScreen(student: student),
               ),
             );
           } else if (student.invoices.isNotEmpty) {

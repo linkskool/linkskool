@@ -9,10 +9,10 @@ import 'package:linkschool/modules/model/admin/payment_model.dart';
 import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart';
 import 'package:linkschool/modules/services/api/service_locator.dart';
 
-class StudentInvoiceSelectionScreen extends StatelessWidget {
+class StudentOutstandingInvoicesScreen extends StatelessWidget {
   final PaymentUnpaidStudent student;
 
-  const StudentInvoiceSelectionScreen({
+  const StudentOutstandingInvoicesScreen({
     super.key,
     required this.student,
   });

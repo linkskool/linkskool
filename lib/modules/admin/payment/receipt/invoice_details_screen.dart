@@ -4,7 +4,7 @@ import 'package:linkschool/modules/admin/payment/receipt/widgets/invoice_payable
 import 'package:linkschool/modules/admin/payment/receipt/widgets/invoice_summary_card.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/paid_items_sheet.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/payment_action_bar.dart';
-import 'package:linkschool/modules/admin/payment/receipt/widgets/payment_details_sheet.dart';
+import 'package:linkschool/modules/admin/payment/receipt/widgets/invoice_details_sheet.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/partial_payment_notice.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/student_invoice_summary_card.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
@@ -143,7 +143,7 @@ class _InvoiceDetailsScreenState extends State<InvoiceDetailsScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) {
-        return PaymentDetailsSheet(
+        return InvoiceDetailsSheet(
           controller: _controller,
           onPaymentSuccess: () {
             Navigator.pop(context);
