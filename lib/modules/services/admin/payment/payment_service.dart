@@ -157,7 +157,7 @@ class PaymentService {
     };
 
     final response = await _apiService.post(
-      endpoint: 'portal/students/$studentId/make-payment',
+      endpoint: 'portal/students/$studentId/payment/initiate',
       body: payload,
     );
 

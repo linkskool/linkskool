@@ -107,9 +107,9 @@ class _PaymentOutstandingScreenState extends State<PaymentOutstandingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF8F3),
+      backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFFF8F3),
+        backgroundColor: const Color(0xFFF7F9FC),
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
