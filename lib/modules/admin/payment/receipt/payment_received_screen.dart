@@ -30,7 +30,7 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
   late double opacity;
   String? selectedClass;
   String searchQuery = '';
-  List<PaidInvoice> _paidInvoices = [];
+  List<PaymentPaidInvoice> _paidInvoices = [];
   bool _isLoading = true;
   late int _currentLevelId;
   late int _currentClassId;
@@ -64,12 +64,12 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
     }
   }
 
-  Map<String, List<PaidInvoice>> get groupedInvoices {
+  Map<String, List<PaymentPaidInvoice>> get groupedInvoices {
     final filtered = _paidInvoices.where((invoice) {
       return invoice.name.toLowerCase().contains(searchQuery.toLowerCase());
     }).toList();
 
-    final Map<String, List<PaidInvoice>> grouped = {};
+    final Map<String, List<PaymentPaidInvoice>> grouped = {};
     for (final invoice in filtered) {
       final key = '${invoice.name}_${invoice.regNo}';
       grouped.putIfAbsent(key, () => []).add(invoice);
@@ -122,7 +122,7 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
     );
   }
 
-  Widget _buildClassButton(ClassModel classModel) {
+  Widget _buildClassButton(PaymentClass classModel) {
     return GestureDetector(
       onTap: () {
         Navigator.pop(context);
@@ -195,8 +195,7 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16.0, vertical: 8.0),
                             decoration: BoxDecoration(
-                              border:
-                                  Border.all(color: Colors.grey.shade300),
+                              border: Border.all(color: Colors.grey.shade300),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Row(
@@ -230,14 +229,12 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                         border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(30)),
                       ),
-                      onChanged: (value) =>
-                          setState(() => searchQuery = value),
+                      onChanged: (value) => setState(() => searchQuery = value),
                     ),
                     const SizedBox(height: 16),
                     Expanded(
                       child: groupedInvoices.isEmpty
-                          ? const Center(
-                              child: Text('No paid invoices found'))
+                          ? const Center(child: Text('No paid invoices found'))
                           : ListView.builder(
                               itemCount: groupedInvoices.length,
                               itemBuilder: (context, index) {
@@ -245,15 +242,10 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                                     groupedInvoices.entries.elementAt(index);
                                 final studentInvoices = entry.value;
                                 final firstInvoice = studentInvoices.first;
-                                final totalAmount = studentInvoices.fold(
-                                    0.0,
-                                    (sum, invoice) =>
-                                        sum + invoice.amount);
-                                return _buildStudentItem(
-                                    context,
-                                    firstInvoice,
-                                    totalAmount,
-                                    studentInvoices);
+                                final totalAmount = studentInvoices.fold(0.0,
+                                    (sum, invoice) => sum + invoice.amount);
+                                return _buildStudentItem(context, firstInvoice,
+                                    totalAmount, studentInvoices);
                               },
                             ),
                     ),
@@ -264,8 +256,8 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
     );
   }
 
-  Widget _buildStudentItem(BuildContext context, PaidInvoice invoice,
-      double totalAmount, List<PaidInvoice> allInvoices) {
+  Widget _buildStudentItem(BuildContext context, PaymentPaidInvoice invoice,
+      double totalAmount, List<PaymentPaidInvoice> allInvoices) {
     final className =
         _provider.getClassName(invoice.classId) ?? 'Unknown Class';
 
@@ -297,7 +289,7 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
     );
   }
 
-  void _showReceiptOverlay(BuildContext context, PaidInvoice invoice) {
+  void _showReceiptOverlay(BuildContext context, PaymentPaidInvoice invoice) {
     final levelName =
         _provider.getLevelName(invoice.levelId) ?? 'Unknown Level';
     final className =
@@ -382,8 +374,7 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                       child: ElevatedButton(
                         onPressed: () => Navigator.pop(context),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              const Color.fromRGBO(47, 85, 221, 1),
+                          backgroundColor: const Color.fromRGBO(47, 85, 221, 1),
                           minimumSize: const Size(double.infinity, 50),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10.0)),

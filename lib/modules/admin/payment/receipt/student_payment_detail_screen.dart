@@ -12,8 +12,8 @@ import '../../../model/admin/payment_model.dart';
 import '../../../services/admin/payment/payment_service.dart';
 
 class StudentPaymentDetailScreen extends StatefulWidget {
-  final UnpaidStudent student;
-  final UnpaidInvoice invoice;
+  final PaymentUnpaidStudent student;
+  final PaymentUnpaidInvoice invoice;
 
   const StudentPaymentDetailScreen({
     super.key,
@@ -59,7 +59,7 @@ class _StudentPaymentDetailScreenState
         .fold(0.0, (sum, fee) => sum + fee.amount);
   }
 
-  List<InvoiceDetail> get _getSelectedFees {
+  List<PaymentInvoiceDetail> get _getSelectedFees {
     final activeFees =
         widget.invoice.invoiceDetails.where((fee) => fee.amount > 0).toList();
     return activeFees.where((fee) => _selectedFees[fee.feeId] == true).toList();
@@ -344,7 +344,7 @@ class _StudentPaymentDetailScreenState
     );
   }
 
-  Widget _buildFeeItem(InvoiceDetail fee) {
+  Widget _buildFeeItem(PaymentInvoiceDetail fee) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -437,9 +437,9 @@ class _StudentPaymentDetailScreenState
 }
 
 class _PaymentBottomSheet extends StatefulWidget {
-  final UnpaidStudent student;
-  final UnpaidInvoice invoice;
-  final List<InvoiceDetail> fees;
+  final PaymentUnpaidStudent student;
+  final PaymentUnpaidInvoice invoice;
+  final List<PaymentInvoiceDetail> fees;
   final double totalAmount;
   final PaymentService paymentService;
   final VoidCallback onPaymentSuccess;

@@ -2,7 +2,7 @@ import 'package:linkschool/modules/model/admin/payment_model.dart';
 
 class ExpenditureReport {
   final ExpenditureSummary summary;
-  final List<ChartPoint> chartData;
+  final List<PaymentChartPoint> chartData;
   final List<ExpenditureTransaction> transactions;
 
   const ExpenditureReport({
@@ -19,7 +19,7 @@ class ExpenditureReport {
       chartData: (json['chart_data'] as List? ?? [])
           .whereType<Map>()
           .map(
-            (item) => ChartPoint.fromJson({
+            (item) => PaymentChartPoint.fromJson({
               'x': item['x']?.toString() ?? '',
               'y': _doubleValue(item['y']),
             }),

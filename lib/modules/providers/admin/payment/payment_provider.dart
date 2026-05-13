@@ -45,7 +45,7 @@ class AdminPaymentProvider with ChangeNotifier {
     }
   }
 
-  Future<List<PaidInvoice>> fetchPaidInvoices(int levelId, int classId) {
+  Future<List<PaymentPaidInvoice>> fetchPaidInvoices(int levelId, int classId) {
     return _service.getPaidInvoices(
       levelId: levelId,
       classId: classId,
@@ -54,7 +54,8 @@ class AdminPaymentProvider with ChangeNotifier {
     );
   }
 
-  Future<List<UnpaidStudent>> fetchUnpaidInvoices(int levelId, int classId) {
+  Future<List<PaymentUnpaidStudent>> fetchUnpaidInvoices(
+      int levelId, int classId) {
     return _service.getUnpaidInvoices(
       levelId: levelId,
       classId: classId,
@@ -81,7 +82,7 @@ class AdminPaymentProvider with ChangeNotifier {
     required String studentId,
     required String regNo,
     required String name,
-    required List<InvoiceDetail> fees,
+    required List<PaymentInvoiceDetail> fees,
     required double amount,
     required int classId,
     required int levelId,
@@ -101,21 +102,21 @@ class AdminPaymentProvider with ChangeNotifier {
     );
   }
 
-  List<Level> getAvailableLevels() {
+  List<PaymentLevel> getAvailableLevels() {
     final authLevels = _authProvider.user?.levels ?? [];
     final authClasses = _authProvider.user?.classes ?? [];
     return authLevels
         .where((l) => authClasses
             .any((cls) => cls.levelId == l.id && cls.className.isNotEmpty))
-        .map((l) => Level(id: l.id, levelName: l.levelName))
+        .map((l) => PaymentLevel(id: l.id, levelName: l.levelName))
         .toList();
   }
 
-  List<ClassModel> getClassesForLevel(int levelId) {
+  List<PaymentClass> getClassesForLevel(int levelId) {
     final authClasses = _authProvider.user?.classes ?? [];
     return authClasses
         .where((cls) => cls.levelId == levelId && cls.className.isNotEmpty)
-        .map((cls) => ClassModel(
+        .map((cls) => PaymentClass(
               id: cls.id,
               className: cls.className,
               levelId: cls.levelId,

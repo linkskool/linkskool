@@ -6,8 +6,8 @@ import 'package:linkschool/modules/model/admin/payment_model.dart';
 
 class ReceiptFilterSheet extends StatefulWidget {
   final Map<String, dynamic> initialParams;
-  final List<Level> levels;
-  final List<ClassModel> classes;
+  final List<PaymentLevel> levels;
+  final List<PaymentClass> classes;
   final List<int> sessions;
   final ValueChanged<Map<String, dynamic>> onApply;
 

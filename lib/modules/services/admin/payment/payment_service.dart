@@ -1,6 +1,3 @@
-import 'dart:convert';
-
-import 'package:flutter/foundation.dart';
 import 'package:linkschool/modules/model/admin/payment_dashboard_summary_model.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
 import 'package:linkschool/modules/model/admin/payment_transactions_model.dart';
@@ -20,21 +17,6 @@ class PaymentService {
       queryParams: {'year': year, 'term': term},
       fromJson: (json) => PaymentDashboardSummary.fromJson(json['data']),
     );
-
-    if (kDebugMode) {
-      const encoder = JsonEncoder.withIndent('  ');
-      final rawData = response.rawData;
-      final dashboardData = rawData?['data'];
-
-      debugPrint('Payment dashboard summary server response:');
-      debugPrint(encoder.convert(rawData));
-      debugPrint('Payment dashboard transactions from server:');
-      debugPrint(encoder.convert(
-        dashboardData is Map<String, dynamic>
-            ? dashboardData['transactions']
-            : null,
-      ));
-    }
 
     return response.data;
   }
@@ -56,22 +38,16 @@ class PaymentService {
       fromJson: (json) => PaymentTransactionsPage.fromJson(json['data']),
     );
 
-    if (kDebugMode) {
-      const encoder = JsonEncoder.withIndent('  ');
-      debugPrint('Payment transactions server response:');
-      debugPrint(encoder.convert(response.rawData));
-    }
-
     return response.data;
   }
 
-  Future<List<PaidInvoice>> getPaidInvoices({
+  Future<List<PaymentPaidInvoice>> getPaidInvoices({
     required int levelId,
     required int classId,
     required String year,
     required int term,
   }) async {
-    final response = await _apiService.get<List<PaidInvoice>>(
+    final response = await _apiService.get<List<PaymentPaidInvoice>>(
       endpoint: 'portal/payments/invoices/paid',
       queryParams: {
         'year': year,
@@ -80,19 +56,23 @@ class PaymentService {
         'class_id': classId,
       },
       fromJson: (json) => (json['data'] as List)
-          .map((item) => PaidInvoice.fromJson(item))
+          .whereType<Map>()
+          .map((item) => PaymentPaidInvoice.fromJson(
+                item.cast<String, dynamic>(),
+              ))
           .toList(),
     );
+
     return response.data ?? [];
   }
 
-  Future<List<UnpaidStudent>> getUnpaidInvoices({
+  Future<List<PaymentUnpaidStudent>> getUnpaidInvoices({
     required int levelId,
     required int classId,
     required String year,
     required int term,
   }) async {
-    final response = await _apiService.get<List<UnpaidStudent>>(
+    final response = await _apiService.get<List<PaymentUnpaidStudent>>(
       endpoint: 'portal/payments/invoices/unpaid',
       queryParams: {
         'year': year,
@@ -101,7 +81,10 @@ class PaymentService {
         'class_id': classId,
       },
       fromJson: (json) => (json['data'] as List)
-          .map((item) => UnpaidStudent.fromJson(item))
+          .whereType<Map>()
+          .map((item) => PaymentUnpaidStudent.fromJson(
+                item.cast<String, dynamic>(),
+              ))
           .toList(),
     );
     return response.data ?? [];
@@ -113,7 +96,7 @@ class PaymentService {
     required String studentId,
     required String regNo,
     required String name,
-    required List<InvoiceDetail> fees,
+    required List<PaymentInvoiceDetail> fees,
     required double amount,
     required int classId,
     required int levelId,
@@ -152,14 +135,18 @@ class PaymentService {
     return true;
   }
 
-  Future<IncomeReport> getIncomeReport(Map<String, dynamic> params) async {
+  Future<PaymentIncomeReport> getIncomeReport(
+    Map<String, dynamic> params,
+  ) async {
     final response = await _apiService.post(
       endpoint: 'portal/payments/income/report/generate',
       body: params,
     );
 
     if (response.success && response.rawData != null) {
-      return IncomeReport.fromJson(response.rawData!['data']);
+      return PaymentIncomeReport.fromJson(
+        (response.rawData!['data'] as Map).cast<String, dynamic>(),
+      );
     }
 
     throw Exception(response.message);

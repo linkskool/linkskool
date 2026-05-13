@@ -11,7 +11,7 @@ import '../../../model/admin/payment_model.dart';
 import 'student_payment_detail_screen.dart';
 
 class StudentInvoiceSelectionScreen extends StatelessWidget {
-  final UnpaidStudent student;
+  final PaymentUnpaidStudent student;
 
   const StudentInvoiceSelectionScreen({
     super.key,
@@ -107,7 +107,7 @@ class StudentInvoiceSelectionScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildInvoiceItem(BuildContext context, UnpaidInvoice invoice) {
+  Widget _buildInvoiceItem(BuildContext context, PaymentUnpaidInvoice invoice) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -135,8 +135,8 @@ class StudentInvoiceSelectionScreen extends StatelessWidget {
             style: AppTextStyles.normal600(
                 fontSize: 16, color: AppColors.backgroundDark)),
         subtitle: Text(invoice.sessionText,
-            style:
-                AppTextStyles.normal400(fontSize: 14, color: Colors.grey[600]!)),
+            style: AppTextStyles.normal400(
+                fontSize: 14, color: Colors.grey[600]!)),
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,

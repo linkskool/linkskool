@@ -28,7 +28,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   late final PaymentService _paymentService;
   final AdminPaymentProvider _paymentProvider = locator<AdminPaymentProvider>();
 
-  IncomeReport? _report;
+  PaymentIncomeReport? _report;
   bool _isLoading = true;
   bool _isAmountHidden = false;
   String? _errorMessage;
@@ -74,8 +74,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   @override
   Widget build(BuildContext context) {
     final summary = _report?.summary;
-    final transactions = _report?.transactions ?? const <IncomeTransaction>[];
-    final chartData = _report?.chartData ?? const <ChartPoint>[];
+    final transactions =
+        _report?.transactions ?? const <PaymentIncomeTransaction>[];
+    final chartData = _report?.chartData ?? const <PaymentChartPoint>[];
     final totalAmount = summary?.totalAmount ?? 0;
     final totalTransactions = summary?.totalTransactions ?? 0;
     final uniqueStudents = summary?.uniqueStudents ?? 0;
@@ -237,7 +238,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       isScrollControlled: true,
       backgroundColor: AppColors.backgroundLight,
       builder: (context) {
-        return ReceiptSelectionSheet<Level>(
+        return ReceiptSelectionSheet<PaymentLevel>(
           title: 'Select level',
           items: levels,
           labelBuilder: (level) => level.levelName,
@@ -250,7 +251,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     );
   }
 
-  void _showClassSelectionSheet(Level level) {
+  void _showClassSelectionSheet(PaymentLevel level) {
     final classes = _paymentProvider.getClassesForLevel(level.id);
 
     showModalBottomSheet(
@@ -258,7 +259,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       isScrollControlled: true,
       backgroundColor: AppColors.backgroundLight,
       builder: (context) {
-        return ReceiptSelectionSheet<ClassModel>(
+        return ReceiptSelectionSheet<PaymentClass>(
           title: 'Select class',
           items: classes,
           labelBuilder: (classModel) => classModel.className,
@@ -271,7 +272,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     );
   }
 
-  void _openStudentList(ClassModel classModel) {
+  void _openStudentList(PaymentClass classModel) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -284,7 +285,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     );
   }
 
-  List<ClassModel> _allAvailableClasses() {
+  List<PaymentClass> _allAvailableClasses() {
     return _paymentProvider
         .getAvailableLevels()
         .expand((level) => _paymentProvider.getClassesForLevel(level.id))

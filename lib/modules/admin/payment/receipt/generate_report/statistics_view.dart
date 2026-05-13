@@ -22,7 +22,7 @@ class ReceiptStatisticsView extends StatefulWidget {
 }
 
 class _ReceiptStatisticsViewState extends State<ReceiptStatisticsView> {
-  IncomeReport? _incomeData;
+  PaymentIncomeReport? _incomeData;
   bool _isLoading = true;
   late Map<String, dynamic> _filterParams;
   final PaymentService _paymentService = locator<PaymentService>();

@@ -29,7 +29,7 @@ class StudentListScreen extends StatefulWidget {
 }
 
 class _StudentListScreenState extends State<StudentListScreen> {
-  List<UnpaidStudent> _unpaidStudents = [];
+  List<PaymentUnpaidStudent> _unpaidStudents = [];
   bool _isLoading = true;
   late int _currentLevelId;
   late int _currentClassId;
@@ -68,10 +68,9 @@ class _StudentListScreenState extends State<StudentListScreen> {
     }
   }
 
-  List<UnpaidStudent> get filteredStudents {
+  List<PaymentUnpaidStudent> get filteredStudents {
     return _unpaidStudents
-        .where((s) =>
-            s.name.toLowerCase().contains(searchQuery.toLowerCase()))
+        .where((s) => s.name.toLowerCase().contains(searchQuery.toLowerCase()))
         .toList();
   }
 
@@ -120,7 +119,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
     );
   }
 
-  Widget _buildClassButton(ClassModel classModel) {
+  Widget _buildClassButton(PaymentClass classModel) {
     return GestureDetector(
       onTap: () {
         Navigator.pop(context);
@@ -178,8 +177,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16.0, vertical: 8.0),
                             decoration: BoxDecoration(
-                              border:
-                                  Border.all(color: Colors.grey.shade300),
+                              border: Border.all(color: Colors.grey.shade300),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Row(
@@ -213,8 +211,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
                         border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(30)),
                       ),
-                      onChanged: (value) =>
-                          setState(() => searchQuery = value),
+                      onChanged: (value) => setState(() => searchQuery = value),
                     ),
                     const SizedBox(height: 16),
                     Expanded(
@@ -235,7 +232,7 @@ class _StudentListScreenState extends State<StudentListScreen> {
     );
   }
 
-  Widget _buildStudentItem(BuildContext context, UnpaidStudent student) {
+  Widget _buildStudentItem(BuildContext context, PaymentUnpaidStudent student) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(

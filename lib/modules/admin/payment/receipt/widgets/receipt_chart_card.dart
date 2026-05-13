@@ -7,7 +7,7 @@ import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
 
 class ReceiptChartCard extends StatelessWidget {
-  final List<ChartPoint> chartData;
+  final List<PaymentChartPoint> chartData;
   final String reportType;
   final String? groupBy;
 
@@ -80,7 +80,7 @@ class ReceiptChartCard extends StatelessWidget {
 }
 
 class _ReceiptBarChart extends StatelessWidget {
-  final List<ChartPoint> chartData;
+  final List<PaymentChartPoint> chartData;
 
   const _ReceiptBarChart({required this.chartData});
 
@@ -162,7 +162,7 @@ class _ReceiptBarChart extends StatelessWidget {
 }
 
 class _ReceiptLineChart extends StatelessWidget {
-  final List<ChartPoint> chartData;
+  final List<PaymentChartPoint> chartData;
 
   const _ReceiptLineChart({required this.chartData});
 
@@ -242,7 +242,7 @@ class _ReceiptLineChart extends StatelessWidget {
   }
 }
 
-double _maxY(List<ChartPoint> chartData) {
+double _maxY(List<PaymentChartPoint> chartData) {
   final maxValue = chartData.fold<double>(
     0,
     (max, point) => point.y > max ? point.y : max,

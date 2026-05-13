@@ -6,7 +6,7 @@ import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
 
 class ReceiptHistorySection extends StatelessWidget {
-  final List<IncomeTransaction> transactions;
+  final List<PaymentIncomeTransaction> transactions;
   final VoidCallback onSeeAll;
 
   const ReceiptHistorySection({
@@ -71,7 +71,8 @@ class ReceiptHistorySection extends StatelessWidget {
     );
   }
 
-  List<_ReceiptHistoryItem> _historyItems(List<IncomeTransaction> source) {
+  List<_ReceiptHistoryItem> _historyItems(
+      List<PaymentIncomeTransaction> source) {
     if (source.isEmpty) return [];
 
     final visibleTransactions = source.take(10).toList();
@@ -104,7 +105,7 @@ class ReceiptHistorySection extends StatelessWidget {
         .toList();
   }
 
-  String _aggregateSubtitle(IncomeTransaction transaction) {
+  String _aggregateSubtitle(PaymentIncomeTransaction transaction) {
     final parts = <String>[];
     if (transaction.totalTransactions != null) {
       parts.add('${transaction.totalTransactions} payments');

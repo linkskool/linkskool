@@ -287,7 +287,7 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
     );
   }
 
-  Widget _buildLevelButton(Level level, bool isForReceived) {
+  Widget _buildLevelButton(PaymentLevel level, bool isForReceived) {
     return GestureDetector(
       onTap: () {
         Navigator.pop(context);
@@ -308,7 +308,7 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
     );
   }
 
-  void _showClassSelectionForLevel(Level level, bool isForReceived) {
+  void _showClassSelectionForLevel(PaymentLevel level, bool isForReceived) {
     final classes =
         context.read<AdminPaymentProvider>().getClassesForLevel(level.id);
 
@@ -357,7 +357,7 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
   }
 
   Widget _buildClassButton(
-      ClassModel classModel, Level level, bool isForReceived) {
+      PaymentClass classModel, PaymentLevel level, bool isForReceived) {
     return GestureDetector(
       onTap: () {
         Navigator.pop(context);
