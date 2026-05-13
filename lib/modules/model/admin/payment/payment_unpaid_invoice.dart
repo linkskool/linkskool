@@ -53,10 +53,10 @@ class PaymentUnpaidInvoiceStats {
 
   factory PaymentUnpaidInvoiceStats.fromJson(Map<String, dynamic> json) {
     return PaymentUnpaidInvoiceStats(
-      totalAmount: _doubleValue(json['total_amount']),
-      totalAmountPaid: _doubleValue(json['total_amount_paid']),
-      totalAmountDue: _doubleValue(json['total_amount_due']),
-      invoiceCount: _intValue(json['invoice_count']),
+      totalAmount: _doubleValue(json['total_invoiced']),
+      totalAmountPaid: _doubleValue(json['total_paid']),
+      totalAmountDue: _doubleValue(json['total_outstanding']),
+      invoiceCount: 0,
       studentCount: _intValue(json['student_count']),
     );
   }
