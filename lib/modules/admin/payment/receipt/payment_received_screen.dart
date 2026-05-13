@@ -27,10 +27,11 @@ class PaymentReceivedScreen extends StatefulWidget {
 }
 
 class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
-  late double opacity;
   String? selectedClass;
   String searchQuery = '';
   List<PaymentPaidInvoice> _paidInvoices = [];
+  PaymentPaidInvoiceStats _stats =
+      const PaymentPaidInvoiceStats(totalAmount: 0, count: 0);
   bool _isLoading = true;
   late int _currentLevelId;
   late int _currentClassId;
@@ -49,13 +50,14 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
   Future<void> _loadPaidInvoices() async {
     setState(() => _isLoading = true);
     try {
-      final invoices = await _provider.fetchPaidInvoices(
+      final result = await _provider.fetchPaidInvoices(
         _currentLevelId,
         _currentClassId,
       );
       if (!mounted) return;
       setState(() {
-        _paidInvoices = invoices;
+        _paidInvoices = result.invoices;
+        _stats = result.stats;
         _isLoading = false;
       });
     } catch (e) {
@@ -83,175 +85,206 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.backgroundLight,
+      backgroundColor: Colors.transparent,
       builder: (BuildContext context) {
-        return Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.4),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 16.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Select Class',
-                      style: AppTextStyles.normal600(
-                          fontSize: 20,
-                          color: const Color.fromRGBO(47, 85, 221, 1))),
-                  const SizedBox(height: 24),
-                  Flexible(
-                    child: ListView.builder(
-                      itemCount: classes.length,
-                      itemBuilder: (context, index) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 24, vertical: 8),
-                          child: _buildClassButton(classes[index]),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        return _PaidInvoiceClassSheet(
+          levelName: widget.levelName,
+          classes: classes,
+          onSelected: (classModel) {
+            Navigator.pop(context);
+            setState(() {
+              _currentClassId = classModel.id;
+              selectedClass = classModel.className;
+            });
+            _loadPaidInvoices();
+          },
         );
       },
     );
   }
 
-  Widget _buildClassButton(PaymentClass classModel) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.pop(context);
-        setState(() {
-          _currentClassId = classModel.id;
-          selectedClass = classModel.className;
-        });
-        _loadPaidInvoices();
-      },
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-        decoration: BoxDecoration(
-          color: const Color.fromRGBO(47, 85, 221, 1),
-          borderRadius: BorderRadius.circular(10),
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF7F9FC),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.backgroundDark,
+          ),
         ),
-        child: Text(classModel.className,
-            style: AppTextStyles.normal500(
-                fontSize: 18, color: AppColors.backgroundLight),
-            textAlign: TextAlign.center),
+        title: Text(
+          'Paid invoices',
+          style: AppTextStyles.normal700(
+            fontSize: 22,
+            color: AppColors.backgroundDark,
+          ),
+        ),
+      ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          color: AppColors.eLearningBtnColor1,
+          onRefresh: _loadPaidInvoices,
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 14),
+                    _buildSearchField(),
+                    const SizedBox(height: 14),
+                    if (groupedInvoices.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 80),
+                        child: Center(child: Text('No paid invoices found')),
+                      )
+                    else
+                      ...groupedInvoices.entries.map((entry) {
+                        final studentInvoices = entry.value;
+                        final firstInvoice = studentInvoices.first;
+                        final totalAmount = studentInvoices.fold(
+                          0.0,
+                          (sum, invoice) => sum + invoice.amount,
+                        );
+                        return _buildStudentItem(
+                          context,
+                          firstInvoice,
+                          totalAmount,
+                          studentInvoices,
+                        );
+                      }),
+                  ],
+                ),
+        ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final Brightness brightness = Theme.of(context).brightness;
-    opacity = brightness == Brightness.light ? 0.1 : 0.15;
-
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          onPressed: () => Navigator.of(context).pop(),
-          icon: Image.asset('assets/icons/arrow_back.png',
-              color: AppColors.paymentTxtColor1, width: 34.0, height: 34.0),
-        ),
-        centerTitle: true,
-        title: Text('Received',
-            style: AppTextStyles.normal600(
-                fontSize: 24.0, color: AppColors.paymentTxtColor1)),
-        backgroundColor: AppColors.backgroundLight,
-        flexibleSpace: FlexibleSpaceBar(
-          background: Stack(
-            children: [
-              Positioned.fill(
-                child: Opacity(
-                  opacity: opacity,
-                  child: Image.asset('assets/images/background.png',
-                      fit: BoxFit.cover),
+  Widget _buildHeader() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: _showClassSelectionOverlay,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE5EAF3)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.class_outlined,
+                  color: AppColors.eLearningBtnColor1,
+                  size: 20,
                 ),
-              )
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '${widget.levelName} / ${selectedClass ?? widget.className}',
+                    style: AppTextStyles.normal600(
+                      fontSize: 14,
+                      color: AppColors.backgroundDark,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: AppColors.text10Light,
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-      body: Container(
-        color: Colors.white,
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        InkWell(
-                          onTap: _showClassSelectionOverlay,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16.0, vertical: 8.0),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.grey.shade300),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  selectedClass ?? 'Class',
-                                  style: AppTextStyles.normal500(
-                                    fontSize: 16.0,
-                                    color: selectedClass != null
-                                        ? AppColors.primaryLight
-                                        : Colors.grey,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Icon(Icons.arrow_drop_down,
-                                    color: selectedClass != null
-                                        ? AppColors.primaryLight
-                                        : Colors.grey),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Search...',
-                        prefixIcon: const Icon(Icons.search),
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(30)),
-                      ),
-                      onChanged: (value) => setState(() => searchQuery = value),
-                    ),
-                    const SizedBox(height: 16),
-                    Expanded(
-                      child: groupedInvoices.isEmpty
-                          ? const Center(child: Text('No paid invoices found'))
-                          : ListView.builder(
-                              itemCount: groupedInvoices.length,
-                              itemBuilder: (context, index) {
-                                final entry =
-                                    groupedInvoices.entries.elementAt(index);
-                                final studentInvoices = entry.value;
-                                final firstInvoice = studentInvoices.first;
-                                final totalAmount = studentInvoices.fold(0.0,
-                                    (sum, invoice) => sum + invoice.amount);
-                                return _buildStudentItem(context, firstInvoice,
-                                    totalAmount, studentInvoices);
-                              },
-                            ),
-                    ),
-                  ],
-                ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _buildSummaryCard(
+                title: 'Total paid',
+                value: _formatAmount(_stats.totalAmount),
               ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildSummaryCard(
+                title: 'Invoices',
+                value: _stats.count.toString(),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSummaryCard({required String title, required String value}) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE5EAF3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: AppTextStyles.normal500(
+              fontSize: 12,
+              color: AppColors.text10Light,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: AppTextStyles.normal700(
+              fontSize: 18,
+              color: AppColors.backgroundDark,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    return TextField(
+      onChanged: (value) => setState(() => searchQuery = value),
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Search student name',
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          color: AppColors.text10Light,
+        ),
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFE5EAF3)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.eLearningBtnColor1),
+        ),
       ),
     );
   }
@@ -261,30 +294,84 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
     final className =
         _provider.getClassName(invoice.classId) ?? 'Unknown Class';
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: ListTile(
-        leading: SvgPicture.asset('assets/icons/profile/payment_icon.svg'),
-        title: Text(invoice.name,
-            style: AppTextStyles.normal500(
-                fontSize: 18, color: AppColors.backgroundDark)),
-        subtitle: Text(className,
-            style: AppTextStyles.normal400(fontSize: 14, color: Colors.grey)),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
+    return InkWell(
+      onTap: () => _showReceiptOverlay(context, allInvoices.first),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: const Color(0xFFE5EAF3)),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
           children: [
-            const NairaSvgIcon(color: AppColors.paymentTxtColor2),
-            const SizedBox(width: 4),
-            Text(totalAmount.toStringAsFixed(2),
-                style: AppTextStyles.normal700(
-                    fontSize: 18, color: AppColors.paymentTxtColor2)),
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.eLearningBtnColor1.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Center(
+                child: SvgPicture.asset(
+                  'assets/icons/profile/payment_icon.svg',
+                  width: 20,
+                  height: 20,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    invoice.name,
+                    style: AppTextStyles.normal600(
+                      fontSize: 15,
+                      color: AppColors.backgroundDark,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${invoice.regNo} • $className',
+                    style: AppTextStyles.normal400(
+                      fontSize: 12,
+                      color: AppColors.text10Light,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _formatAmount(totalAmount),
+                  style: AppTextStyles.normal700(
+                    fontSize: 14,
+                    color: AppColors.backgroundDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  invoice.date,
+                  style: AppTextStyles.normal400(
+                    fontSize: 11,
+                    color: AppColors.text10Light,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
-        onTap: () => _showReceiptOverlay(context, allInvoices.first),
       ),
     );
   }
@@ -408,6 +495,136 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
               style: AppTextStyles.normal600(
                   fontSize: 14, color: AppColors.backgroundDark)),
         ],
+      ),
+    );
+  }
+
+  String _formatAmount(double amount) {
+    final value = amount.toStringAsFixed(2);
+    final parts = value.split('.');
+    final whole = parts.first.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (match) => ',',
+    );
+    return '₦$whole.${parts.last}';
+  }
+}
+
+class _PaidInvoiceClassSheet extends StatelessWidget {
+  final String levelName;
+  final List<PaymentClass> classes;
+  final ValueChanged<PaymentClass> onSelected;
+
+  const _PaidInvoiceClassSheet({
+    required this.levelName,
+    required this.classes,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.72,
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD9E1EE),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'Change class',
+              style: AppTextStyles.normal700(
+                fontSize: 20,
+                color: AppColors.backgroundDark,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              levelName,
+              style: AppTextStyles.normal400(
+                fontSize: 13,
+                color: AppColors.text10Light,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Flexible(
+              child: classes.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No classes available',
+                        style: AppTextStyles.normal500(
+                          fontSize: 14,
+                          color: AppColors.text10Light,
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: classes.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final classModel = classes[index];
+                        return InkWell(
+                          onTap: () => onSelected(classModel),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 13,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF7F9FC),
+                              borderRadius: BorderRadius.circular(14),
+                              border:
+                                  Border.all(color: const Color(0xFFE5EAF3)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.class_outlined,
+                                  color: AppColors.eLearningBtnColor1,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    classModel.className,
+                                    style: AppTextStyles.normal600(
+                                      fontSize: 15,
+                                      color: AppColors.backgroundDark,
+                                    ),
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: AppColors.text10Light,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

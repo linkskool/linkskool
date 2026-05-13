@@ -45,7 +45,8 @@ class AdminPaymentProvider with ChangeNotifier {
     }
   }
 
-  Future<List<PaymentPaidInvoice>> fetchPaidInvoices(int levelId, int classId) {
+  Future<PaymentPaidInvoicesResult> fetchPaidInvoices(
+      int levelId, int classId) {
     return _service.getPaidInvoices(
       levelId: levelId,
       classId: classId,

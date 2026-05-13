@@ -247,64 +247,24 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.backgroundLight,
+      backgroundColor: Colors.transparent,
       builder: (BuildContext context) {
-        return Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.4),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 16.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Select Level',
-                      style: AppTextStyles.normal600(
-                          fontSize: 20,
-                          color: const Color.fromRGBO(47, 85, 221, 1))),
-                  const SizedBox(height: 24),
-                  Flexible(
-                    child: ListView.builder(
-                      itemCount: levels.length,
-                      itemBuilder: (context, index) {
-                        final level = levels[index];
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 24, vertical: 8),
-                          child: _buildLevelButton(level, isForReceived),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        return _PaymentSelectionSheet<PaymentLevel>(
+          title: 'Select level',
+          subtitle: isForReceived
+              ? 'Choose a level to view paid invoices.'
+              : 'Choose a level to view outstanding invoices.',
+          items: levels,
+          emptyMessage: 'No levels available',
+          itemTitle: (level) => level.levelName,
+          itemSubtitle: (level) =>
+              '${context.read<AdminPaymentProvider>().getClassesForLevel(level.id).length} classes',
+          onSelected: (level) {
+            Navigator.pop(context);
+            _showClassSelectionForLevel(level, isForReceived);
+          },
         );
       },
-    );
-  }
-
-  Widget _buildLevelButton(PaymentLevel level, bool isForReceived) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.pop(context);
-        _showClassSelectionForLevel(level, isForReceived);
-      },
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-        decoration: BoxDecoration(
-          color: const Color.fromRGBO(47, 85, 221, 1),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(level.levelName,
-            style: AppTextStyles.normal500(
-                fontSize: 18, color: AppColors.backgroundLight),
-            textAlign: TextAlign.center),
-      ),
     );
   }
 
@@ -315,89 +275,208 @@ class _PaymentDashboardScreenState extends State<PaymentDashboardScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.backgroundLight,
+      backgroundColor: Colors.transparent,
       builder: (BuildContext context) {
-        return Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.4),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 16.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Select Class',
-                      style: AppTextStyles.normal600(
-                          fontSize: 20,
-                          color: const Color.fromRGBO(47, 85, 221, 1))),
-                  const SizedBox(height: 24),
-                  Flexible(
-                    child: ListView.builder(
-                      itemCount: classes.length,
-                      itemBuilder: (context, index) {
-                        final classModel = classes[index];
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 24, vertical: 8),
-                          child: _buildClassButton(
-                              classModel, level, isForReceived),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        return _PaymentSelectionSheet<PaymentClass>(
+          title: 'Select class',
+          subtitle: level.levelName,
+          items: classes,
+          emptyMessage: 'No classes available for this level',
+          itemTitle: (classModel) => classModel.className,
+          itemSubtitle: (classModel) =>
+              classModel.formTeacher == null || classModel.formTeacher!.isEmpty
+                  ? 'Class payments'
+                  : 'Form teacher: ${classModel.formTeacher}',
+          onSelected: (classModel) {
+            Navigator.pop(context);
+            _openClassPayments(classModel, level, isForReceived);
+          },
         );
       },
     );
   }
 
-  Widget _buildClassButton(
+  void _openClassPayments(
       PaymentClass classModel, PaymentLevel level, bool isForReceived) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.pop(context);
-        if (isForReceived) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => PaymentReceivedScreen(
-                levelId: level.id,
-                classId: classModel.id,
-                levelName: level.levelName,
-                className: classModel.className,
-              ),
-            ),
-          );
-        } else {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => PaymentOutstandingScreen(
-                levelId: level.id,
-                classId: classModel.id,
-                levelName: level.levelName,
-                className: classModel.className,
-              ),
-            ),
-          );
-        }
-      },
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-        decoration: BoxDecoration(
-          color: const Color.fromRGBO(47, 85, 221, 1),
-          borderRadius: BorderRadius.circular(10),
+    if (isForReceived) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => PaymentReceivedScreen(
+            levelId: level.id,
+            classId: classModel.id,
+            levelName: level.levelName,
+            className: classModel.className,
+          ),
         ),
-        child: Text(classModel.className,
-            style: AppTextStyles.normal500(
-                fontSize: 18, color: AppColors.backgroundLight),
-            textAlign: TextAlign.center),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PaymentOutstandingScreen(
+          levelId: level.id,
+          classId: classModel.id,
+          levelName: level.levelName,
+          className: classModel.className,
+        ),
+      ),
+    );
+  }
+}
+
+class _PaymentSelectionSheet<T> extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final List<T> items;
+  final String emptyMessage;
+  final String Function(T item) itemTitle;
+  final String Function(T item) itemSubtitle;
+  final ValueChanged<T> onSelected;
+
+  const _PaymentSelectionSheet({
+    required this.title,
+    required this.subtitle,
+    required this.items,
+    required this.emptyMessage,
+    required this.itemTitle,
+    required this.itemSubtitle,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.72,
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD9E1EE),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              title,
+              style: AppTextStyles.normal700(
+                fontSize: 20,
+                color: AppColors.backgroundDark,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: AppTextStyles.normal400(
+                fontSize: 13,
+                color: AppColors.text10Light,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Flexible(
+              child: items.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 32),
+                        child: Text(
+                          emptyMessage,
+                          style: AppTextStyles.normal500(
+                            fontSize: 14,
+                            color: AppColors.text10Light,
+                          ),
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: items.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final item = items[index];
+                        return InkWell(
+                          onTap: () => onSelected(item),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 13,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF7F9FC),
+                              borderRadius: BorderRadius.circular(14),
+                              border:
+                                  Border.all(color: const Color(0xFFE5EAF3)),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.eLearningBtnColor1
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Icon(
+                                    Icons.school_outlined,
+                                    color: AppColors.eLearningBtnColor1,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        itemTitle(item),
+                                        style: AppTextStyles.normal600(
+                                          fontSize: 15,
+                                          color: AppColors.backgroundDark,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        itemSubtitle(item),
+                                        style: AppTextStyles.normal400(
+                                          fontSize: 12,
+                                          color: AppColors.text10Light,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: AppColors.text10Light,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

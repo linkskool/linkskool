@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:linkschool/modules/model/admin/payment_dashboard_summary_model.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
 import 'package:linkschool/modules/model/admin/payment_transactions_model.dart';
@@ -41,13 +44,13 @@ class PaymentService {
     return response.data;
   }
 
-  Future<List<PaymentPaidInvoice>> getPaidInvoices({
+  Future<PaymentPaidInvoicesResult> getPaidInvoices({
     required int levelId,
     required int classId,
     required String year,
     required int term,
   }) async {
-    final response = await _apiService.get<List<PaymentPaidInvoice>>(
+    final response = await _apiService.get<dynamic>(
       endpoint: 'portal/payments/invoices/paid',
       queryParams: {
         'year': year,
@@ -55,15 +58,18 @@ class PaymentService {
         'level_id': levelId,
         'class_id': classId,
       },
-      fromJson: (json) => (json['data'] as List)
-          .whereType<Map>()
-          .map((item) => PaymentPaidInvoice.fromJson(
-                item.cast<String, dynamic>(),
-              ))
-          .toList(),
     );
 
-    return response.data ?? [];
+    if (kDebugMode) {
+      const encoder = JsonEncoder.withIndent('  ');
+      debugPrint('Paid invoices server response:');
+      debugPrint(encoder.convert(response.rawData));
+    }
+
+    final rawData = response.rawData;
+    if (rawData == null) return PaymentPaidInvoicesResult.empty();
+
+    return PaymentPaidInvoicesResult.fromJson(rawData);
   }
 
   Future<List<PaymentUnpaidStudent>> getUnpaidInvoices({
@@ -87,6 +93,7 @@ class PaymentService {
               ))
           .toList(),
     );
+
     return response.data ?? [];
   }
 

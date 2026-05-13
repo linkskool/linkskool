@@ -1,3 +1,51 @@
+class PaymentPaidInvoicesResult {
+  final PaymentPaidInvoiceStats stats;
+  final List<PaymentPaidInvoice> invoices;
+
+  const PaymentPaidInvoicesResult({
+    required this.stats,
+    required this.invoices,
+  });
+
+  factory PaymentPaidInvoicesResult.empty() {
+    return const PaymentPaidInvoicesResult(
+      stats: PaymentPaidInvoiceStats(totalAmount: 0, count: 0),
+      invoices: [],
+    );
+  }
+
+  factory PaymentPaidInvoicesResult.fromJson(Map<String, dynamic> json) {
+    final payload = (json['data'] as Map?)?.cast<String, dynamic>() ?? json;
+    final invoicesData = payload['data'];
+
+    return PaymentPaidInvoicesResult(
+      stats: PaymentPaidInvoiceStats.fromJson(
+        (payload['stats'] as Map?)?.cast<String, dynamic>() ?? {},
+      ),
+      invoices: _paidInvoiceMaps(invoicesData)
+          .map(PaymentPaidInvoice.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class PaymentPaidInvoiceStats {
+  final double totalAmount;
+  final int count;
+
+  const PaymentPaidInvoiceStats({
+    required this.totalAmount,
+    required this.count,
+  });
+
+  factory PaymentPaidInvoiceStats.fromJson(Map<String, dynamic> json) {
+    return PaymentPaidInvoiceStats(
+      totalAmount: _doubleValue(json['total_amount']),
+      count: _intValue(json['count']),
+    );
+  }
+}
+
 class PaymentPaidInvoice {
   final int id;
   final String reference;
@@ -72,6 +120,34 @@ class PaymentPaidInvoice {
         return 'Term Fees';
     }
   }
+}
+
+Iterable<Map<String, dynamic>> _paidInvoiceMaps(dynamic value) sync* {
+  if (value is List) {
+    for (final item in value) {
+      yield* _paidInvoiceMaps(item);
+    }
+    return;
+  }
+
+  if (value is Map) {
+    final map = value.cast<String, dynamic>();
+    if (_looksLikePaidInvoice(map)) {
+      yield map;
+      return;
+    }
+
+    for (final nestedValue in map.values) {
+      yield* _paidInvoiceMaps(nestedValue);
+    }
+  }
+}
+
+bool _looksLikePaidInvoice(Map<String, dynamic> value) {
+  return value.containsKey('reference') ||
+      value.containsKey('reg_no') ||
+      value.containsKey('amount') ||
+      value.containsKey('invoice_details');
 }
 
 double _doubleValue(dynamic value) {
