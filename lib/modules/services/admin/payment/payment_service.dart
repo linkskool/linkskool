@@ -97,6 +97,20 @@ class PaymentService {
     return response.data ?? [];
   }
 
+  Future<Map<String, dynamic>?> getReceipt(int id) async {
+    final response = await _apiService.get<dynamic>(
+      endpoint: 'portal/payments/receipts/$id',
+    );
+
+    if (kDebugMode) {
+      const encoder = JsonEncoder.withIndent('  ');
+      debugPrint('Payment receipt server response:');
+      debugPrint(encoder.convert(response.rawData));
+    }
+
+    return response.rawData;
+  }
+
   Future<bool> makePayment({
     required String invoiceId,
     required String reference,

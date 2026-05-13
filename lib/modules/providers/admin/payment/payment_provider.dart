@@ -65,6 +65,10 @@ class AdminPaymentProvider with ChangeNotifier {
     );
   }
 
+  Future<Map<String, dynamic>?> fetchReceipt(int id) {
+    return _service.getReceipt(id);
+  }
+
   Future<PaymentTransactionsPage?> fetchTransactions({
     required int page,
     required int limit,

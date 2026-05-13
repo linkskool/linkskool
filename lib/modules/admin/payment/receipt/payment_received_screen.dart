@@ -122,7 +122,7 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
           ),
         ),
         title: Text(
-          'Paid invoices',
+          'Received payments',
           style: AppTextStyles.normal700(
             fontSize: 22,
             color: AppColors.backgroundDark,
@@ -145,7 +145,7 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
                     if (groupedInvoices.isEmpty)
                       const Padding(
                         padding: EdgeInsets.only(top: 80),
-                        child: Center(child: Text('No paid invoices found')),
+                        child: Center(child: Text('No payments found')),
                       )
                     else
                       ...groupedInvoices.entries.map((entry) {
@@ -214,14 +214,14 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
           children: [
             Expanded(
               child: _buildSummaryCard(
-                title: 'Total paid',
+                title: 'Total received',
                 value: _formatAmount(_stats.totalAmount),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: _buildSummaryCard(
-                title: 'Invoices',
+                title: 'Transactions',
                 value: _stats.count.toString(),
               ),
             ),
@@ -295,7 +295,7 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
         _provider.getClassName(invoice.classId) ?? 'Unknown Class';
 
     return InkWell(
-      onTap: () => _showReceiptOverlay(context, allInvoices.first),
+      onTap: () => _openReceipt(context, allInvoices.first),
       borderRadius: BorderRadius.circular(14),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
@@ -374,6 +374,24 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _openReceipt(
+    BuildContext context,
+    PaymentPaidInvoice invoice,
+  ) async {
+    try {
+      await _provider.fetchReceipt(invoice.id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(this.context).showSnackBar(
+        SnackBar(content: Text('Unable to load receipt: $e')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    _showReceiptOverlay(this.context, invoice);
   }
 
   void _showReceiptOverlay(BuildContext context, PaymentPaidInvoice invoice) {
