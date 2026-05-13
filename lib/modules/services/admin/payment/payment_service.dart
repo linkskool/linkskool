@@ -144,7 +144,7 @@ class PaymentService {
       'type': 'offline',
       'invoice_details': fees
           .map((fee) => {
-                'fee_id': int.tryParse(fee.feeId) ?? 0,
+                'fee_id': int.parse(fee.feeId),
                 'fee_name': fee.feeName,
                 'amount': fee.amount,
               })
@@ -152,7 +152,7 @@ class PaymentService {
       'amount': amount,
       'class_id': classId,
       'level_id': levelId,
-      'year': int.tryParse(year) ?? DateTime.now().year,
+      'year': int.parse(year),
       'term': term,
     };
 
