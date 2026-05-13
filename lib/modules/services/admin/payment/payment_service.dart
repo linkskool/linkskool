@@ -60,16 +60,38 @@ class PaymentService {
       },
     );
 
-    if (kDebugMode) {
-      const encoder = JsonEncoder.withIndent('  ');
-      debugPrint('Paid invoices server response:');
-      debugPrint(encoder.convert(response.rawData));
-    }
-
     final rawData = response.rawData;
     if (rawData == null) return PaymentPaidInvoicesResult.empty();
 
     return PaymentPaidInvoicesResult.fromJson(rawData);
+  }
+
+  Future<PaymentUnpaidInvoicesResult> getUnpaidInvoicesResult({
+    required int levelId,
+    required int classId,
+    required String year,
+    required int term,
+  }) async {
+    final response = await _apiService.get<dynamic>(
+      endpoint: 'portal/payments/invoices/unpaid',
+      queryParams: {
+        'year': year,
+        'term': term,
+        'level_id': levelId,
+        'class_id': classId,
+      },
+    );
+
+    if (kDebugMode) {
+      const encoder = JsonEncoder.withIndent('  ');
+      debugPrint('Outstanding invoices server response:');
+      debugPrint(encoder.convert(response.rawData));
+    }
+
+    final rawData = response.rawData;
+    if (rawData == null) return PaymentUnpaidInvoicesResult.empty();
+
+    return PaymentUnpaidInvoicesResult.fromJson(rawData);
   }
 
   Future<List<PaymentUnpaidStudent>> getUnpaidInvoices({
@@ -78,23 +100,13 @@ class PaymentService {
     required String year,
     required int term,
   }) async {
-    final response = await _apiService.get<List<PaymentUnpaidStudent>>(
-      endpoint: 'portal/payments/invoices/unpaid',
-      queryParams: {
-        'year': year,
-        'term': term,
-        'level_id': levelId,
-        'class_id': classId,
-      },
-      fromJson: (json) => (json['data'] as List)
-          .whereType<Map>()
-          .map((item) => PaymentUnpaidStudent.fromJson(
-                item.cast<String, dynamic>(),
-              ))
-          .toList(),
+    final result = await getUnpaidInvoicesResult(
+      levelId: levelId,
+      classId: classId,
+      year: year,
+      term: term,
     );
-
-    return response.data ?? [];
+    return result.students;
   }
 
   Future<Map<String, dynamic>?> getReceipt(int id) async {

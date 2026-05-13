@@ -65,6 +65,16 @@ class AdminPaymentProvider with ChangeNotifier {
     );
   }
 
+  Future<PaymentUnpaidInvoicesResult> fetchUnpaidInvoicesResult(
+      int levelId, int classId) {
+    return _service.getUnpaidInvoicesResult(
+      levelId: levelId,
+      classId: classId,
+      year: _year,
+      term: _term,
+    );
+  }
+
   Future<Map<String, dynamic>?> fetchReceipt(int id) {
     return _service.getReceipt(id);
   }
