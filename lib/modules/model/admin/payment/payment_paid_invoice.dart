@@ -15,12 +15,12 @@ class PaymentPaidInvoicesResult {
   }
 
   factory PaymentPaidInvoicesResult.fromJson(Map<String, dynamic> json) {
-    final payload = (json['data'] as Map?)?.cast<String, dynamic>() ?? json;
+    final payload = (json['data'] as Map).cast<String, dynamic>();
     final invoicesData = payload['data'];
 
     return PaymentPaidInvoicesResult(
       stats: PaymentPaidInvoiceStats.fromJson(
-        (payload['stats'] as Map?)?.cast<String, dynamic>() ?? {},
+        (payload['stats'] as Map).cast<String, dynamic>(),
       ),
       invoices: _paidInvoiceMaps(invoicesData)
           .map(PaymentPaidInvoice.fromJson)
@@ -77,14 +77,14 @@ class PaymentPaidInvoice {
 
   factory PaymentPaidInvoice.fromJson(Map<String, dynamic> json) {
     return PaymentPaidInvoice(
-      id: json['id'] ?? 0,
-      reference: json['reference']?.toString() ?? '',
-      regNo: json['reg_no']?.toString() ?? '',
-      description: json['description']?.toString() ?? '',
-      name: json['name']?.toString() ?? '',
+      id: _intValue(json['id']),
+      reference: json['reference'].toString(),
+      regNo: json['reg_no'].toString(),
+      description: json['description'].toString(),
+      name: json['name'].toString(),
       amount: _doubleValue(json['amount']),
-      date: json['date']?.toString() ?? '',
-      year: json['year']?.toString() ?? '',
+      date: json['date'].toString(),
+      year: json['year'].toString(),
       term: _intValue(json['term']),
       levelId: _intValue(json['level_id']),
       classId: _intValue(json['class_id']),
@@ -104,7 +104,7 @@ class PaymentPaidInvoice {
   }
 
   String get sessionText {
-    final yearInt = int.tryParse(year) ?? 0;
+    final yearInt = int.parse(year);
     return '${yearInt - 1}/$year';
   }
 
@@ -114,10 +114,8 @@ class PaymentPaidInvoice {
         return 'First Term Fees';
       case 2:
         return 'Second Term Fees';
-      case 3:
-        return 'Third Term Fees';
       default:
-        return 'Term Fees';
+        return 'Third Term Fees';
     }
   }
 }
@@ -152,11 +150,15 @@ bool _looksLikePaidInvoice(Map<String, dynamic> value) {
 
 double _doubleValue(dynamic value) {
   if (value is num) return value.toDouble();
-  return double.tryParse(value?.toString() ?? '') ?? 0;
+  final parsed = double.tryParse(value.toString());
+  if (parsed != null) return parsed;
+  throw FormatException('Expected numeric value, got "$value".');
 }
 
 int _intValue(dynamic value) {
   if (value is int) return value;
   if (value is num) return value.toInt();
-  return int.tryParse(value?.toString() ?? '') ?? 0;
+  final parsed = int.tryParse(value.toString());
+  if (parsed != null) return parsed;
+  throw FormatException('Expected integer value, got "$value".');
 }

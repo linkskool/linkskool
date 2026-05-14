@@ -28,10 +28,15 @@ class PaymentTransactionItem extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: Colors.white,
+        elevation: 2,
+        shadowColor: Colors.black.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
+          splashColor: AppColors.eLearningBtnColor1.withValues(alpha: 0.10),
+          highlightColor: AppColors.eLearningBtnColor1.withValues(alpha: 0.04),
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(

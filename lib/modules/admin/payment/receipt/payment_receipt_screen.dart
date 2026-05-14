@@ -59,8 +59,8 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
 
   Future<Uint8List?> _generatePdf() async {
     try {
-      final boundary =
-          _receiptKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      final boundary = _receiptKey.currentContext!.findRenderObject()
+          as RenderRepaintBoundary;
       final ui.Image image = await boundary.toImage(pixelRatio: 3.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       final pngBytes = byteData!.buffer.asUint8List();
@@ -111,9 +111,9 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
     final schoolName = SettingsService.getSchoolName();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F3FB),
+      backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF0F3FB),
+        backgroundColor: const Color(0xFFF7F9FC),
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -126,7 +126,7 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
           ),
         ),
         title: Text(
-          'Payment Receipt',
+          'Payment receipt',
           style: AppTextStyles.normal700(
             fontSize: 20,
             color: AppColors.backgroundDark,
@@ -199,17 +199,13 @@ class _ReceiptDocument extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5EAF3)),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF2F55DD).withValues(alpha: 0.10),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -217,7 +213,7 @@ class _ReceiptDocument extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── 1. Blue hero ──
+          // ── 1. Receipt header ──
           _HeroSection(receipt: receipt, schoolName: schoolName),
 
           // ── 2. Student info ──
@@ -268,75 +264,94 @@ class _HeroSection extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF2F55DD), Color(0xFF1A35A8)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(color: Color(0xFF16A34A), width: 5),
         ),
       ),
-      padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (schoolName.isNotEmpty) ...[
+          Center(
+            child: Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFFAF3),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFBBF7D0)),
+              ),
+              child: const Icon(
+                Icons.receipt_long_rounded,
+                color: Color(0xFF16A34A),
+                size: 24,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (schoolName.isNotEmpty)
             Text(
               schoolName,
-              style: AppTextStyles.normal700(fontSize: 18, color: Colors.white),
+              style: AppTextStyles.normal700(
+                fontSize: 18,
+                color: AppColors.backgroundDark,
+              ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 4),
-          ],
-          Text(
-            'PAYMENT RECEIPT',
-            style: AppTextStyles.normal600(
-              fontSize: 11,
-              color: Colors.white.withValues(alpha: 0.65),
-            ).copyWith(letterSpacing: 1.6),
-          ),
+          const SizedBox(height: 12),
+          Center(child: _StatusBadge(isPaid: receipt.isPaid)),
           const SizedBox(height: 20),
-          _StatusBadge(isPaid: receipt.isPaid),
-          const SizedBox(height: 22),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const NairaSvgIcon(color: Colors.white, size: 32),
-              const SizedBox(width: 4),
-              Text(
-                _formatNumber(receipt.amount),
-                style: AppTextStyles.normal700(
-                  fontSize: 44,
-                  color: Colors.white,
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF7F9FC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE5EAF3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  'Amount paid',
+                  style: AppTextStyles.normal600(
+                    fontSize: 12,
+                    color: AppColors.text10Light,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Total Amount',
-            style: AppTextStyles.normal500(
-              fontSize: 13,
-              color: Colors.white.withValues(alpha: 0.65),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.center,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const NairaSvgIcon(
+                        color: AppColors.backgroundDark,
+                        size: 28,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _formatNumber(receipt.amount),
+                        style: AppTextStyles.normal700(
+                          fontSize: 38,
+                          color: const Color(0xFF14532D),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 20),
-          DottedLine(
-            dashColor: Colors.white.withValues(alpha: 0.22),
+          const SizedBox(height: 14),
+          const DottedLine(
+            dashColor: Color(0xFFD1D5DB),
             dashLength: 6,
             dashGapLength: 4,
             lineThickness: 1,
           ),
-          if (receipt.reference.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Text(
-              receipt.reference,
-              style: AppTextStyles.normal500(
-                fontSize: 12,
-                color: Colors.white.withValues(alpha: 0.5),
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
         ],
       ),
     );
@@ -352,25 +367,18 @@ class _StatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
       decoration: BoxDecoration(
-        color: isPaid
-            ? const Color(0xFF22C55E).withValues(alpha: 0.18)
-            : const Color(0xFFFACC15).withValues(alpha: 0.22),
+        color: isPaid ? const Color(0xFFEFFAF3) : const Color(0xFFFFF7ED),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isPaid
-              ? const Color(0xFF22C55E).withValues(alpha: 0.55)
-              : const Color(0xFFFACC15).withValues(alpha: 0.6),
+          color: isPaid ? const Color(0xFFBBF7D0) : const Color(0xFFFBD38D),
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isPaid
-                ? Icons.check_circle_rounded
-                : Icons.access_time_rounded,
-            color:
-                isPaid ? const Color(0xFF4ADE80) : const Color(0xFFFDE68A),
+            isPaid ? Icons.check_circle_rounded : Icons.access_time_rounded,
+            color: isPaid ? const Color(0xFF16A34A) : const Color(0xFFB45309),
             size: 16,
           ),
           const SizedBox(width: 7),
@@ -378,9 +386,7 @@ class _StatusBadge extends StatelessWidget {
             isPaid ? 'PAYMENT CONFIRMED' : 'PENDING',
             style: AppTextStyles.normal700(
               fontSize: 12,
-              color: isPaid
-                  ? const Color(0xFF4ADE80)
-                  : const Color(0xFFFDE68A),
+              color: isPaid ? const Color(0xFF166534) : const Color(0xFF92400E),
             ),
           ),
         ],
@@ -463,9 +469,9 @@ class _ItemsSection extends StatelessWidget {
         _SectionBand(
           icon: Icons.receipt_long_outlined,
           label: 'ITEMS PAID',
-          iconColor: const Color(0xFF2F55DD),
-          textColor: const Color(0xFF2F55DD),
-          bgColor: const Color(0xFFEEF2FF),
+          iconColor: AppColors.backgroundDark,
+          textColor: AppColors.backgroundDark,
+          bgColor: const Color(0xFFF7F9FC),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
@@ -573,9 +579,9 @@ class _InvoiceSummarySection extends StatelessWidget {
         _SectionBand(
           icon: Icons.summarize_outlined,
           label: 'INVOICE SUMMARY',
-          iconColor: const Color(0xFF2F55DD),
-          textColor: const Color(0xFF2F55DD),
-          bgColor: const Color(0xFFEEF2FF),
+          iconColor: AppColors.backgroundDark,
+          textColor: AppColors.backgroundDark,
+          bgColor: const Color(0xFFF7F9FC),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
@@ -620,9 +626,9 @@ class _DetailsSection extends StatelessWidget {
         _SectionBand(
           icon: Icons.info_outline_rounded,
           label: 'PAYMENT DETAILS',
-          iconColor: const Color(0xFF2F55DD),
-          textColor: const Color(0xFF2F55DD),
-          bgColor: const Color(0xFFEEF2FF),
+          iconColor: AppColors.backgroundDark,
+          textColor: AppColors.backgroundDark,
+          bgColor: const Color(0xFFF7F9FC),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
@@ -634,7 +640,7 @@ class _DetailsSection extends StatelessWidget {
                 _LabelValueRow(
                   label: 'Reference',
                   value: receipt.reference,
-                  valueColor: const Color(0xFF2F55DD),
+                  valueColor: AppColors.backgroundDark,
                   valueMaxLines: 2,
                 ),
               if (receipt.memo.isNotEmpty)
@@ -677,7 +683,7 @@ class _ActionBar extends StatelessWidget {
                 padding: EdgeInsets.symmetric(vertical: 10),
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  color: Color(0xFF2F55DD),
+                  color: Color(0xFF16A34A),
                 ),
               ),
             )
@@ -691,12 +697,12 @@ class _ActionBar extends StatelessWidget {
                       'Share',
                       style: AppTextStyles.normal600(
                         fontSize: 16,
-                        color: const Color(0xFF2F55DD),
+                        color: const Color(0xFF166534),
                       ),
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF2F55DD),
-                      side: const BorderSide(color: Color(0xFF2F55DD)),
+                      foregroundColor: const Color(0xFF166534),
+                      side: const BorderSide(color: Color(0xFF16A34A)),
                       minimumSize: const Size(double.infinity, 54),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -717,7 +723,7 @@ class _ActionBar extends StatelessWidget {
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2F55DD),
+                      backgroundColor: const Color(0xFF16A34A),
                       foregroundColor: Colors.white,
                       elevation: 0,
                       minimumSize: const Size(double.infinity, 54),
@@ -804,14 +810,15 @@ class _Tag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF2FF),
+        color: const Color(0xFFF7F9FC),
         borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0xFFE5EAF3)),
       ),
       child: Text(
         label,
         style: AppTextStyles.normal600(
           fontSize: 12,
-          color: const Color(0xFF2F55DD),
+          color: AppColors.backgroundDark,
         ),
       ),
     );
@@ -898,8 +905,7 @@ class _LabelValueRow extends StatelessWidget {
               value,
               textAlign: TextAlign.right,
               maxLines: valueMaxLines,
-              overflow:
-                  valueMaxLines != null ? TextOverflow.ellipsis : null,
+              overflow: valueMaxLines != null ? TextOverflow.ellipsis : null,
               style: AppTextStyles.normal600(
                 fontSize: 14,
                 color: valueColor ?? AppColors.backgroundDark,

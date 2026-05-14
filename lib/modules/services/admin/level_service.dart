@@ -9,7 +9,7 @@ class LevelService {
   Future<List<Level>> fetchLevels() async {
     try {
       final userBox = Hive.box('userData');
-      final dbName = userBox.get('_db') ?? 'aalmgzmy_linkskoo_practice';
+      final dbName = userBox.get('_db');
 
       final response = await _apiService.get(
         endpoint: 'portal/assessments',
@@ -26,7 +26,7 @@ class LevelService {
           });
         }).toList();
       } else {
-        throw Exception(response.message ?? 'Failed to load levels');
+        throw Exception(response.message);
       }
     } catch (e) {
       throw Exception('Failed to load levels: $e');
@@ -36,7 +36,7 @@ class LevelService {
   Future<Level> getLevelDetails(String levelId) async {
     try {
       final userBox = Hive.box('userData');
-      final dbName = userBox.get('_db') ?? 'aalmgzmy_linkskoo_practice';
+      final dbName = userBox.get('_db');
 
       final response = await _apiService.get(
         endpoint: 'portal/assessments/$levelId',
@@ -51,7 +51,7 @@ class LevelService {
           'assessments': levelData['assessments'],
         });
       } else {
-        throw Exception(response.message ?? 'Failed to load level details');
+        throw Exception(response.message);
       }
     } catch (e) {
       throw Exception('Failed to load level details: $e');

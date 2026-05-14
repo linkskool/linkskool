@@ -1,6 +1,3 @@
-import 'dart:convert';
-
-import 'package:flutter/foundation.dart';
 import 'package:linkschool/modules/model/admin/payment_dashboard_summary_model.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
 import 'package:linkschool/modules/model/admin/payment_transactions_model.dart';
@@ -82,12 +79,6 @@ class PaymentService {
       },
     );
 
-    if (kDebugMode) {
-      const encoder = JsonEncoder.withIndent('  ');
-      debugPrint('Outstanding invoices server response:');
-      debugPrint(encoder.convert(response.rawData));
-    }
-
     final rawData = response.rawData;
     if (rawData == null) return PaymentUnpaidInvoicesResult.empty();
 
@@ -113,12 +104,6 @@ class PaymentService {
     final response = await _apiService.get<dynamic>(
       endpoint: 'portal/payments/receipts/$id',
     );
-
-    if (kDebugMode) {
-      const encoder = JsonEncoder.withIndent('  ');
-      debugPrint('Payment receipt server response:');
-      debugPrint(encoder.convert(response.rawData));
-    }
 
     return response.rawData;
   }

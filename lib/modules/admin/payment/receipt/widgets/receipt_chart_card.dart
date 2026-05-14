@@ -1,10 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:linkschool/modules/admin/payment/receipt/utils/payment_amount_formatter.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/receipt_empty_state.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
+
+const _receivedChartColor = Color(0xFF16A34A);
+const _receivedChartDarkColor = Color(0xFF14532D);
 
 class ReceiptChartCard extends StatelessWidget {
   final List<PaymentChartPoint> chartData;
@@ -62,10 +68,27 @@ class ReceiptChartCard extends StatelessWidget {
             )
           else
             SizedBox(
-              height: 300,
-              child: normalizedGroupBy == null || normalizedGroupBy == 'date'
-                  ? _ReceiptLineChart(chartData: chartData)
-                  : _ReceiptBarChart(chartData: chartData),
+              height: 320,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final chartWidth = _chartWidth(
+                    chartData.length,
+                    constraints.maxWidth,
+                  );
+
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: SizedBox(
+                      width: chartWidth,
+                      child: normalizedGroupBy == null ||
+                              normalizedGroupBy == 'date'
+                          ? _ReceiptLineChart(chartData: chartData)
+                          : _ReceiptBarChart(chartData: chartData),
+                    ),
+                  );
+                },
+              ),
             ),
         ],
       ),
@@ -87,6 +110,7 @@ class _ReceiptBarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final maxY = _maxY(chartData);
+    final yInterval = _yInterval(maxY);
 
     return BarChart(
       BarChartData(
@@ -101,9 +125,35 @@ class _ReceiptBarChart extends StatelessWidget {
           ),
         ),
         borderData: FlBorderData(show: false),
+        barTouchData: BarTouchData(
+          touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (_) => _receivedChartDarkColor,
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            tooltipRoundedRadius: 8,
+            getTooltipItem: (group, groupIndex, rod, rodIndex) {
+              if (groupIndex < 0 || groupIndex >= chartData.length) {
+                return null;
+              }
+              return BarTooltipItem(
+                '${_shortLabel(chartData[groupIndex].x)}\n'
+                '${formatPaymentAmount(rod.toY)}',
+                AppTextStyles.normal600(
+                  fontSize: 12,
+                  color: Colors.white,
+                ),
+              );
+            },
+          ),
+        ),
         titlesData: FlTitlesData(
-          leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 48,
+              interval: yInterval,
+              getTitlesWidget: _leftTitleWidget,
+            ),
           ),
           rightTitles: const AxisTitles(
             sideTitles: SideTitles(showTitles: false),
@@ -146,7 +196,7 @@ class _ReceiptBarChart extends StatelessWidget {
                   toY: chartData[i].y,
                   width: 18,
                   borderRadius: BorderRadius.circular(6),
-                  color: AppColors.eLearningBtnColor1,
+                  color: _receivedChartColor,
                   backDrawRodData: BackgroundBarChartRodData(
                     show: true,
                     toY: maxY,
@@ -170,11 +220,12 @@ class _ReceiptLineChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = chartData.map((point) => point.x).toList();
     final maxY = _maxY(chartData);
+    final yInterval = _yInterval(maxY);
 
     return LineChart(
       LineChartData(
         minX: 0,
-        maxX: (chartData.length - 1).toDouble(),
+        maxX: chartData.length <= 1 ? 1 : (chartData.length - 1).toDouble(),
         minY: 0,
         maxY: maxY,
         gridData: FlGridData(
@@ -185,9 +236,36 @@ class _ReceiptLineChart extends StatelessWidget {
           ),
         ),
         borderData: FlBorderData(show: false),
+        lineTouchData: LineTouchData(
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => _receivedChartDarkColor,
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            tooltipRoundedRadius: 8,
+            maxContentWidth: 150,
+            getTooltipItems: (spots) {
+              return spots.map((spot) {
+                final index = spot.x.round().clamp(0, labels.length - 1);
+                return LineTooltipItem(
+                  '${_shortLabel(labels[index])}\n'
+                  '${formatPaymentAmount(spot.y)}',
+                  AppTextStyles.normal600(
+                    fontSize: 12,
+                    color: Colors.white,
+                  ),
+                );
+              }).toList();
+            },
+          ),
+        ),
         titlesData: FlTitlesData(
-          leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 48,
+              interval: yInterval,
+              getTitlesWidget: _leftTitleWidget,
+            ),
           ),
           rightTitles: const AxisTitles(
             sideTitles: SideTitles(showTitles: false),
@@ -228,12 +306,14 @@ class _ReceiptLineChart extends StatelessWidget {
                 FlSpot(i.toDouble(), chartData[i].y),
             ],
             isCurved: true,
-            color: AppColors.eLearningBtnColor1,
+            color: _receivedChartColor,
             barWidth: 3,
-            dotData: const FlDotData(show: false),
+            dotData: FlDotData(
+              show: chartData.length <= 12,
+            ),
             belowBarData: BarAreaData(
               show: true,
-              color: AppColors.eLearningBtnColor1.withValues(alpha: 0.1),
+              color: _receivedChartColor.withValues(alpha: 0.1),
             ),
           ),
         ],
@@ -249,6 +329,60 @@ double _maxY(List<PaymentChartPoint> chartData) {
   );
   if (maxValue <= 0) return 1;
   return maxValue * 1.2;
+}
+
+double _chartWidth(int pointCount, double availableWidth) {
+  if (pointCount <= 4) return availableWidth;
+  return math.max(availableWidth, pointCount * 64.0);
+}
+
+double _yInterval(double maxY) {
+  if (maxY <= 0) return 1;
+  final rawInterval = maxY / 4;
+  final exponent =
+      math.pow(10, (math.log(rawInterval) / math.ln10).floor()).toDouble();
+  final normalized = rawInterval / exponent;
+
+  final niceNormalized = normalized <= 1
+      ? 1
+      : normalized <= 2
+          ? 2
+          : normalized <= 5
+              ? 5
+              : 10;
+
+  return niceNormalized * exponent;
+}
+
+Widget _leftTitleWidget(double value, TitleMeta meta) {
+  return SideTitleWidget(
+    axisSide: meta.axisSide,
+    space: 8,
+    child: Text(
+      _compactAmount(value),
+      style: AppTextStyles.normal500(
+        fontSize: 10,
+        color: AppColors.text10Light,
+      ),
+    ),
+  );
+}
+
+String _compactAmount(double value) {
+  final absValue = value.abs();
+  if (absValue >= 1000000) {
+    return '${_trimCompactNumber(value / 1000000)}M';
+  }
+  if (absValue >= 1000) {
+    return '${_trimCompactNumber(value / 1000)}K';
+  }
+  return value.toStringAsFixed(0);
+}
+
+String _trimCompactNumber(double value) {
+  final rounded = value.roundToDouble();
+  if ((value - rounded).abs() < 0.05) return rounded.toStringAsFixed(0);
+  return value.toStringAsFixed(1);
 }
 
 String _shortLabel(String value) {

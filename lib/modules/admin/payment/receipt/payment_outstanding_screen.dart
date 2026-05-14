@@ -15,6 +15,7 @@ class PaymentOutstandingScreen extends StatefulWidget {
   final int classId;
   final String levelName;
   final String className;
+  final String title;
 
   const PaymentOutstandingScreen({
     super.key,
@@ -22,6 +23,7 @@ class PaymentOutstandingScreen extends StatefulWidget {
     required this.classId,
     required this.levelName,
     required this.className,
+    this.title = 'Outstanding payments',
   });
 
   @override
@@ -123,7 +125,7 @@ class _PaymentOutstandingScreenState extends State<PaymentOutstandingScreen> {
           ),
         ),
         title: Text(
-          'Outstanding payments',
+          widget.title,
           style: AppTextStyles.normal700(
             fontSize: 22,
             color: AppColors.backgroundDark,

@@ -71,7 +71,7 @@ class PaymentReceivedHeader extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: _SummaryCard(
-                title: 'Transactions',
+                title: 'Students',
                 value: stats.count.toString(),
               ),
             ),

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:linkschool/modules/admin/payment/receipt/generate_report/report_payment.dart';
-import 'package:linkschool/modules/admin/payment/receipt/student_list_screen.dart';
+import 'package:linkschool/modules/admin/payment/receipt/payment_outstanding_screen.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/receipt_chart_card.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/receipt_empty_state.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/receipt_filter_sheet.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/receipt_history_section.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/receipt_metric_tile.dart';
-import 'package:linkschool/modules/admin/payment/receipt/widgets/receipt_selection_sheet.dart';
+import 'package:linkschool/modules/admin/payment/receipt/widgets/payment_level_class_selection_sheet.dart';
 import 'package:linkschool/modules/admin/payment/receipt/widgets/receipt_summary_card.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
@@ -236,50 +236,33 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.backgroundLight,
+      backgroundColor: Colors.transparent,
       builder: (context) {
-        return ReceiptSelectionSheet<PaymentLevel>(
-          title: 'Select level',
-          items: levels,
-          labelBuilder: (level) => level.levelName,
-          onSelected: (level) {
+        return PaymentLevelClassSelectionSheet(
+          levels: levels,
+          levelTitle: 'Select level',
+          levelSubtitle: 'Choose a level to add a receipt.',
+          classesForLevel: _paymentProvider.getClassesForLevel,
+          classItemSubtitle: (_) => 'Add receipt',
+          onClassSelected: (level, classModel) {
             Navigator.pop(context);
-            _showClassSelectionSheet(level);
+            _openStudentList(level, classModel);
           },
         );
       },
     );
   }
 
-  void _showClassSelectionSheet(PaymentLevel level) {
-    final classes = _paymentProvider.getClassesForLevel(level.id);
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.backgroundLight,
-      builder: (context) {
-        return ReceiptSelectionSheet<PaymentClass>(
-          title: 'Select class',
-          items: classes,
-          labelBuilder: (classModel) => classModel.className,
-          onSelected: (classModel) {
-            Navigator.pop(context);
-            _openStudentList(classModel);
-          },
-        );
-      },
-    );
-  }
-
-  void _openStudentList(PaymentClass classModel) {
+  void _openStudentList(PaymentLevel level, PaymentClass classModel) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => StudentListScreen(
-          levelId: classModel.levelId,
+        builder: (context) => PaymentOutstandingScreen(
+          levelId: level.id,
           classId: classModel.id,
+          levelName: level.levelName,
           className: classModel.className,
+          title: 'Add receipt',
         ),
       ),
     );

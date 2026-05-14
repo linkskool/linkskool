@@ -23,15 +23,14 @@ class TermService {
       final responseData = loginData['response'] ?? loginData;
       final data = responseData['data'] ?? {};
       final settings = data['settings'] ?? {};
-      final db = loginData['_db'] ?? 'aalmgzmy_linkskoo_practice';
-      final year = settings['year']?.toString() ?? '2023';
-      final term = settings['term']?.toString() ?? '1';
-      final token = loginData['token'] ?? userBox.get('token');
+      final db = loginData['_db'];
+      final year = settings['year'];
+      final term = settings['term'];
+      final token = loginData['token'];
 
       if (token != null) {
         _apiService.setAuthToken(token);
       }
-
 
       final response = await _apiService.get(
         endpoint: 'portal/course-registrations/terms',
@@ -43,9 +42,8 @@ class TermService {
         },
       );
 
-
       if (!response.success) {
-        throw Exception(response.message ?? 'Failed to fetch terms');
+        throw Exception(response.message);
       }
 
       final resData = response.rawData;
@@ -90,15 +88,14 @@ class TermService {
       final responseData = loginData['response'] ?? loginData;
       final data = responseData['data'] ?? {};
       final settings = data['settings'] ?? {};
-      final db = loginData['_db'] ?? 'aalmgzmy_linkskoo_practice';
-      final year = settings['year']?.toString() ?? '2023';
-      final term = settings['term']?.toString() ?? '1';
-      final token = loginData['token'] ?? userBox.get('token');
+      final db = loginData['_db'];
+      final year = settings['year'];
+      final term = settings['term'];
+      final token = loginData['token'];
 
       if (token != null) {
         _apiService.setAuthToken(token);
       }
-
 
       final response = await _apiService.get(
         endpoint: 'portal/course-registrations/terms',
@@ -110,9 +107,8 @@ class TermService {
         },
       );
 
-
       if (!response.success) {
-        throw Exception(response.message ?? 'Failed to fetch terms');
+        throw Exception(response.message);
       }
 
       final resData = response.rawData;
@@ -159,13 +155,12 @@ class TermService {
         throw Exception('No login data available');
       }
 
-      final db = loginData['_db'] ?? 'aalmgzmy_linkskoo_practice';
-      final token = loginData['token'] ?? userBox.get('token');
+      final db = loginData['_db'];
+      final token = loginData['token'];
 
       if (token != null) {
         _apiService.setAuthToken(token);
       }
-
 
       final response = await _apiService.get(
         endpoint: 'portal/classes/$classId/course-registrations/average-scores',
@@ -176,9 +171,8 @@ class TermService {
         },
       );
 
-
       if (!response.success) {
-        throw Exception(response.message ?? 'Failed to fetch average scores');
+        throw Exception(response.message);
       }
 
       final resData = response.rawData;
@@ -201,4 +195,3 @@ class TermService {
     }
   }
 }
-

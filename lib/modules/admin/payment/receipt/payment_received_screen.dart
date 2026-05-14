@@ -31,6 +31,7 @@ class PaymentReceivedScreen extends StatefulWidget {
 
 class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
   late final PaymentReceivedController _controller;
+  int? _loadingReceiptId;
 
   @override
   void initState() {
@@ -83,18 +84,23 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
           ),
         ),
       ),
-      body: SafeArea(
-        child: RefreshIndicator(
-          color: AppColors.eLearningBtnColor1,
-          onRefresh: _controller.loadPaidInvoices,
-          child: _controller.isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _PaymentReceivedContent(
-                  controller: _controller,
-                  onChangeClass: _showClassSelectionOverlay,
-                  onReceiptTap: _openReceipt,
-                ),
-        ),
+      body: Stack(
+        children: [
+          SafeArea(
+            child: RefreshIndicator(
+              color: AppColors.eLearningBtnColor1,
+              onRefresh: _controller.loadPaidInvoices,
+              child: _controller.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _PaymentReceivedContent(
+                      controller: _controller,
+                      onChangeClass: _showClassSelectionOverlay,
+                      onReceiptTap: _openReceipt,
+                    ),
+            ),
+          ),
+          if (_loadingReceiptId != null) const _ReceiptLoadingOverlay(),
+        ],
       ),
     );
   }
@@ -118,27 +124,39 @@ class _PaymentReceivedScreenState extends State<PaymentReceivedScreen> {
   }
 
   Future<void> _openReceipt(PaymentPaidInvoice invoice) async {
-    final receiptData = await _controller.fetchReceipt(invoice).catchError((e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Unable to load receipt: $e')),
-        );
-      }
-      return null;
-    });
+    if (_loadingReceiptId != null) return;
 
-    if (receiptData == null || !mounted) return;
+    setState(() => _loadingReceiptId = invoice.id);
 
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => PaymentReceiptScreen(
-          receiptData: receiptData,
-          levelName: _controller.levelNameFor(invoice),
-          className: _controller.classNameFor(invoice),
+    try {
+      final receiptData = await _controller.fetchReceipt(invoice);
+
+      if (!mounted) return;
+
+      setState(() => _loadingReceiptId = null);
+
+      if (receiptData == null) return;
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PaymentReceiptScreen(
+            receiptData: receiptData,
+            levelName: _controller.levelNameFor(invoice),
+            className: _controller.classNameFor(invoice),
+          ),
         ),
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _loadingReceiptId = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Unable to load receipt: $e'),
+        ),
+      );
+    }
   }
 }
 
@@ -193,6 +211,67 @@ class _PaymentReceivedContent extends StatelessWidget {
             );
           }),
       ],
+    );
+  }
+}
+
+class _ReceiptLoadingOverlay extends StatelessWidget {
+  const _ReceiptLoadingOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: AbsorbPointer(
+        child: Container(
+          color: Colors.black.withValues(alpha: 0.18),
+          child: Center(
+            child: Container(
+              width: 220,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 20,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.6,
+                      color: AppColors.eLearningBtnColor1,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Loading receipt',
+                    style: AppTextStyles.normal700(
+                      fontSize: 15,
+                      color: AppColors.backgroundDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Please wait...',
+                    style: AppTextStyles.normal400(
+                      fontSize: 12,
+                      color: AppColors.text10Light,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -21,83 +21,92 @@ class PaymentReceivedInvoiceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFE5EAF3)),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: AppColors.eLearningBtnColor1.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Center(
-                child: SvgPicture.asset(
-                  'assets/icons/profile/payment_icon.svg',
-                  width: 20,
-                  height: 20,
-                ),
-              ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        elevation: 2,
+        shadowColor: Colors.black.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          splashColor: AppColors.eLearningBtnColor1.withValues(alpha: 0.10),
+          highlightColor: AppColors.eLearningBtnColor1.withValues(alpha: 0.04),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFFE5EAF3)),
+              borderRadius: BorderRadius.circular(14),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    invoice.name,
-                    style: AppTextStyles.normal600(
-                      fontSize: 15,
-                      color: AppColors.backgroundDark,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${invoice.regNo} • $className',
-                    style: AppTextStyles.normal400(
-                      fontSize: 12,
-                      color: AppColors.text10Light,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            child: Row(
               children: [
-                Text(
-                  formatPaymentAmount(totalAmount),
-                  style: AppTextStyles.normal700(
-                    fontSize: 14,
-                    color: AppColors.backgroundDark,
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: AppColors.eLearningBtnColor1.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Center(
+                    child: SvgPicture.asset(
+                      'assets/icons/profile/payment_icon.svg',
+                      width: 20,
+                      height: 20,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  invoice.date,
-                  style: AppTextStyles.normal400(
-                    fontSize: 11,
-                    color: AppColors.text10Light,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        invoice.name,
+                        style: AppTextStyles.normal600(
+                          fontSize: 15,
+                          color: AppColors.backgroundDark,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${invoice.regNo} • $className',
+                        style: AppTextStyles.normal400(
+                          fontSize: 12,
+                          color: AppColors.text10Light,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      formatPaymentAmount(totalAmount),
+                      style: AppTextStyles.normal700(
+                        fontSize: 14,
+                        color: AppColors.backgroundDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      invoice.date,
+                      style: AppTextStyles.normal400(
+                        fontSize: 11,
+                        color: AppColors.text10Light,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
