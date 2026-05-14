@@ -1,20 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:hive/hive.dart';
-import 'package:intl/intl.dart';
 import 'package:linkschool/modules/admin/payment/expenditure/add_expenditure_screen.dart';
+import 'package:linkschool/modules/admin/payment/expenditure/expenditure_report_models.dart';
 import 'package:linkschool/modules/admin/payment/expenditure/expenditure_report_payment_screen.dart';
 import 'package:linkschool/modules/admin/payment/expenditure/expense_history.dart';
+import 'package:linkschool/modules/admin/payment/expenditure/widgets/expenditure_chart_card.dart';
+import 'package:linkschool/modules/admin/payment/expenditure/widgets/expenditure_empty_state.dart';
+import 'package:linkschool/modules/admin/payment/expenditure/widgets/expenditure_filter_sheet.dart';
+import 'package:linkschool/modules/admin/payment/expenditure/widgets/expenditure_history_section.dart';
+import 'package:linkschool/modules/admin/payment/expenditure/widgets/expenditure_metric_tile.dart';
+import 'package:linkschool/modules/admin/payment/expenditure/widgets/expenditure_summary_card.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/custom_toaster.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
-import 'package:linkschool/modules/common/widgets/portal/profile/naira_icon.dart';
+import 'package:linkschool/modules/model/admin/account_model.dart';
+import 'package:linkschool/modules/model/admin/vendor/vendor_model.dart';
 import 'package:linkschool/modules/services/admin/payment/account_service.dart';
-import 'package:linkschool/modules/services/admin/payment/vendor_service.dart';
 import 'package:linkschool/modules/services/admin/payment/expenditure_service.dart';
+import 'package:linkschool/modules/services/admin/payment/vendor_service.dart';
 import 'package:linkschool/modules/services/api/service_locator.dart';
-// import 'package:linkschool/lib/widgets/naira_svg_icon.dart';
 
 class ExpenditureScreen extends StatefulWidget {
   const ExpenditureScreen({super.key});
@@ -23,1529 +27,311 @@ class ExpenditureScreen extends StatefulWidget {
   State<ExpenditureScreen> createState() => _ExpenditureScreenState();
 }
 
-class _ExpenditureScreenState extends State<ExpenditureScreen>
-    with TickerProviderStateMixin {
-  late double opacity;
+class _ExpenditureScreenState extends State<ExpenditureScreen> {
+  final ExpenditureService _expenditureService = locator<ExpenditureService>();
+  final VendorService _vendorService = locator<VendorService>();
+  final AccountService _accountService = locator<AccountService>();
+
+  ExpenditureReport? _report;
+  List<Vendor> _vendors = const [];
+  List<AccountModel> _accounts = const [];
+  bool _isLoading = true;
   bool _isAmountHidden = false;
-  bool _isExpanded = false;
-  late AnimationController _animationController;
-  late Animation<double> _animation;
-  late Animation<double> _buttonAnimation;
+  String? _errorMessage;
 
-  // Server data state
-  Map<String, dynamic>? _expenditureData;
-  bool _isDataLoading = false;
-  String _db = '';
-
-  // Filter state
   Map<String, dynamic> _filterParams = {
     'report_type': 'monthly',
     'group_by': 'month',
   };
 
-  List<String> xLabels = [];
-  Map<String, double> xIndexMap = {};
-  bool isDateFormat = false;
-
-  final List<Map<String, dynamic>> _fabButtons = [
-    {
-      'title': 'Setup report',
-      'icon': 'assets/icons/profile/setup_report.svg',
-      'onPressed': null,
-    },
-    {
-      'title': 'Add expenditure',
-      'icon': 'assets/icons/profile/add_receipt.svg',
-      'onPressed': null,
-    },
-  ];
-
-  final VendorService _vendorService = locator<VendorService>();
-  final ExpenditureService _expenditureService = locator<ExpenditureService>();
-
   @override
   void initState() {
     super.initState();
-    _initializeData();
-    _fetchVendors();
-    _fetchAccounts();
-    _animationController = AnimationController(
-      duration: const Duration(milliseconds: 300),
-      vsync: this,
-    );
-    _animation = CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOut,
-    );
-    _buttonAnimation = Tween<double>(begin: 0, end: 1).animate(_animation);
-
-    // Initialize FAB button actions
-    _fabButtons[0]['onPressed'] = () {
-      showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (BuildContext context) {
-          return FilterOverlay(
-            initialParams: _filterParams,
-            onGenerate: (params) {
-              setState(() {
-                _filterParams = params;
-              });
-              _fetchExpenditureData();
-            },
-            vendors:
-                _filterParams['vendors']?.cast<Map<String, dynamic>>() ?? [],
-            accounts:
-                _filterParams['accounts']?.cast<Map<String, dynamic>>() ?? [],
-          );
-        },
-      );
-    };
-
-    _fabButtons[1]['onPressed'] = () async {
-      final response = await _vendorService.fetchVendors();
-      if (response.success &&
-          response.data != null &&
-          response.data!.isNotEmpty) {
-        final selectedVendor = response.data![0];
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => AddExpenditureScreen(vendor: selectedVendor),
-          ),
-        );
-      } else {
-        CustomToaster.toastError(context, 'Error', 'No vendors available');
-      }
-    };
-
-    _fetchExpenditureData();
+    _loadReferenceData();
+    _loadData();
   }
 
-  void _initializeData() {
-    final userBox = Hive.box('userData');
-    _db = userBox.get('_db') ?? '';
-    if (_db.isEmpty) {
-      CustomToaster.toastError(
-          context, 'Error', 'No database configuration found');
-    }
+  Future<void> _loadReferenceData() async {
+    await Future.wait([
+      _loadVendors(),
+      _loadAccounts(),
+    ]);
   }
 
-  Future<void> _fetchVendors() async {
+  Future<void> _loadVendors() async {
     try {
       final response = await _vendorService.fetchVendors();
+      if (!mounted) return;
       if (response.success && response.data != null) {
-        setState(() {
-          _filterParams['vendors'] = response.data!
-              .map((vendor) => {
-                    'id': vendor.id,
-                    'vendor_name': vendor.vendorName,
-                  })
-              .toList();
-        });
+        setState(() => _vendors = response.data!);
       }
-    } catch (e) {
-      CustomToaster.toastError(context, 'Error', 'Failed to load vendors: $e');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _vendors = const []);
     }
   }
 
-  Future<void> _fetchAccounts() async {
+  Future<void> _loadAccounts() async {
     try {
-      final response = await locator<AccountService>().fetchAccounts();
+      final response = await _accountService.fetchAccounts();
+      if (!mounted) return;
       if (response.success && response.data != null) {
-        setState(() {
-          _filterParams['accounts'] = response.data!.data
-              .map((account) => {
-                    'id': account.id,
-                    'account_name': account.accountName,
-                  })
-              .toList();
-        });
+        setState(() => _accounts = response.data!.data);
       }
-    } catch (e) {
-      CustomToaster.toastError(context, 'Error', 'Failed to load accounts: $e');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _accounts = const []);
     }
   }
 
-  Future<void> _fetchExpenditureData() async {
-    if (_db.isEmpty) return;
-    setState(() => _isDataLoading = true);
+  Future<void> _loadData() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
     try {
-      final payload = {
-        'report_type': _filterParams['report_type'],
-        '_db': _db,
-        if (_filterParams['group_by'] != null)
-          'group_by': _filterParams['group_by'],
-        if (_filterParams['custom_type'] != null)
-          'custom_type': _filterParams['custom_type'],
-        if (_filterParams['start_date'] != null)
-          'start_date': _filterParams['start_date'],
-        if (_filterParams['end_date'] != null)
-          'end_date': _filterParams['end_date'],
-        if (_filterParams['filters']?.isNotEmpty == true)
-          'filters': _filterParams['filters'],
+      final db = Hive.box('userData').get('_db');
+      final payload = <String, dynamic>{
+        ..._filterParams,
+        '_db': db,
       };
       final response = await _expenditureService.generateReport(payload);
+
+      if (!mounted) return;
       if (response.success && response.data != null) {
         setState(() {
-          _expenditureData = response.data;
-          _prepareChartData();
+          _report = ExpenditureReport.fromJson(response.data!);
+          _isLoading = false;
         });
       } else {
-        CustomToaster.toastError(
-            context, 'Error', response.message ?? 'Failed to load data');
+        setState(() {
+          _report = null;
+          _isLoading = false;
+          _errorMessage = response.message;
+        });
       }
-    } catch (e) {
-      CustomToaster.toastError(
-          context, 'Error', 'Failed to load expenditure data: $e');
-    } finally {
-      setState(() => _isDataLoading = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _report = null;
+        _isLoading = false;
+        _errorMessage = 'Unable to load expenses.';
+      });
     }
-  }
-
-  void _prepareChartData() {
-    if (_expenditureData == null || _expenditureData!['chart_data'] == null) {
-      xLabels = [];
-      xIndexMap = {};
-      return;
-    }
-
-    final chartDataList =
-        _expenditureData!['chart_data'] as List<dynamic>? ?? [];
-    xLabels = chartDataList
-        .map((e) => (e as Map<String, dynamic>)['x']?.toString() ?? '')
-        .toSet()
-        .toList();
-
-    try {
-      xLabels.sort((a, b) => DateTime.parse(a).compareTo(DateTime.parse(b)));
-      isDateFormat = true;
-    } catch (e) {
-      xLabels.sort();
-      isDateFormat = false;
-    }
-
-    xIndexMap = {
-      for (int i = 0; i < xLabels.length; i++) xLabels[i]: i.toDouble()
-    };
-  }
-
-  @override
-  void dispose() {
-    _animationController.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final Brightness brightness = Theme.of(context).brightness;
-    opacity = brightness == Brightness.light ? 0.1 : 0.15;
-
-    final summary = _expenditureData?['summary'] ?? {};
-    final chartDataList =
-        _expenditureData?['chart_data'] as List<dynamic>? ?? [];
-    final transactionsList =
-        _expenditureData?['transactions'] as List<dynamic>? ?? [];
-
-    // Convert chartDataList to List<FlSpot>
-    final List<FlSpot> chartSpots = chartDataList.asMap().entries.map((entry) {
-      final index = entry.key;
-      final data = entry.value as Map<String, dynamic>;
-      final yValue = (data['y'] is int)
-          ? (data['y'] as int).toDouble()
-          : (data['y'] as double?) ?? 0.0;
-      return FlSpot(xIndexMap[data['x']] ?? index.toDouble(), yValue);
-    }).toList();
-
-    // Create labels for bottom axis based on dates
-    final List<String> dateLabels = chartDataList.map((data) {
-      final dateStr = (data as Map<String, dynamic>)['x']?.toString() ?? '';
-      if (isDateFormat) {
-        try {
-          final date = DateFormat('yyyy-MM-dd').parse(dateStr);
-          return DateFormat('MMM d').format(date);
-        } catch (e) {
-          return dateStr;
-        }
-      }
-      return dateStr;
-    }).toList();
+    final summary = _report?.summary;
+    final transactions =
+        _report?.transactions ?? const <ExpenditureTransaction>[];
+    final chartData = _report?.chartData ?? const [];
+    final totalAmount = summary?.totalAmount ?? 0;
+    final totalTransactions = summary?.totalTransactions ?? 0;
+    final uniqueVendors = summary?.uniqueVendors ?? 0;
+    final averageExpense =
+        totalTransactions == 0 ? 0 : totalAmount / totalTransactions;
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
+        backgroundColor: const Color(0xFFF7F9FC),
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
-          icon: Image.asset(
-            'assets/icons/arrow_back.png',
-            color: AppColors.paymentTxtColor1,
-            width: 34.0,
-            height: 34.0,
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.backgroundDark,
           ),
         ),
         title: Text(
           'Expenditures',
-          style: AppTextStyles.normal600(
-            fontSize: 24.0,
-            color: AppColors.paymentTxtColor1,
+          style: AppTextStyles.normal700(
+            fontSize: 20,
+            color: AppColors.backgroundDark,
           ),
         ),
-        backgroundColor: AppColors.backgroundLight,
-        centerTitle: true,
         actions: [
           IconButton(
-            onPressed: _isDataLoading
-                ? null
-                : () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (BuildContext context) {
-                        return FilterOverlay(
-                          initialParams: _filterParams,
-                          onGenerate: (params) {
-                            setState(() {
-                              _filterParams = params;
-                            });
-                            _fetchExpenditureData();
-                          },
-                          vendors: _filterParams['vendors']
-                                  ?.cast<Map<String, dynamic>>() ??
-                              [],
-                          accounts: _filterParams['accounts']
-                                  ?.cast<Map<String, dynamic>>() ??
-                              [],
-                        );
-                      },
-                    );
-                  },
-            icon: SvgPicture.asset(
-              'assets/icons/profile/filter_icon.svg',
-              color: _isDataLoading
-                  ? Colors.grey
-                  : const Color.fromRGBO(47, 85, 221, 1),
+            tooltip: 'Filter expenses',
+            onPressed: _showFilterSheet,
+            icon: const Icon(
+              Icons.tune_rounded,
+              color: AppColors.eLearningBtnColor1,
             ),
           ),
         ],
-        flexibleSpace: FlexibleSpaceBar(
-          background: Stack(
+      ),
+      body: RefreshIndicator(
+        color: AppColors.eLearningBtnColor1,
+        onRefresh: _loadData,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Positioned.fill(
-                child: Opacity(
-                  opacity: opacity,
-                  child: Image.asset(
-                    'assets/images/background.png',
-                    fit: BoxFit.cover,
+              if (_isLoading)
+                const LinearProgressIndicator(
+                  minHeight: 2,
+                  color: AppColors.eLearningBtnColor1,
+                  backgroundColor: Color(0xFFE6EAF2),
+                ),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 12),
+                ExpenditureEmptyState(
+                  icon: Icons.wifi_off_rounded,
+                  title: _errorMessage!,
+                  message:
+                      'Pull down to retry. The dashboard is showing zero values for now.',
+                ),
+              ],
+              const SizedBox(height: 16),
+              ExpenditureSummaryCard(
+                totalAmount: totalAmount,
+                hideAmount: _isAmountHidden,
+                onToggleAmount: () {
+                  setState(() => _isAmountHidden = !_isAmountHidden);
+                },
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: ExpenditureMetricTile(
+                      title: 'Expenses',
+                      value: totalTransactions.toString(),
+                      icon: Icons.receipt_long_rounded,
+                    ),
                   ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ExpenditureMetricTile(
+                      title: 'Vendors',
+                      value: uniqueVendors.toString(),
+                      icon: Icons.storefront_rounded,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ExpenditureMetricTile(
+                      title: 'Avg spend',
+                      value: averageExpense.toStringAsFixed(2),
+                      icon: Icons.payments_rounded,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              ExpenditureChartCard(
+                chartData: chartData,
+                reportType: _filterParams['report_type']?.toString() ?? '',
+                groupBy: _filterParams['group_by']?.toString(),
+              ),
+              const SizedBox(height: 20),
+              ExpenditureHistorySection(
+                transactions: transactions,
+                onSeeAll: _openFullReport,
+                onTransactionTap: _openTransaction,
+              ),
+            ],
+          ),
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openAddExpenditure,
+        backgroundColor: AppColors.eLearningBtnColor1,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add expense'),
+      ),
+    );
+  }
+
+  void _showFilterSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return ExpenditureFilterSheet(
+          initialParams: _filterParams,
+          vendors: _vendors
+              .map(
+                (vendor) => ExpenditureFilterOption(
+                  label: vendor.vendorName,
+                  value: vendor.id,
                 ),
               )
-            ],
-          ),
-        ),
-      ),
-      body: Stack(
-        children: [
-          Container(
-            color: Colors.white,
-            //decoration: Constants.customBoxDecoration(context),
-            child: _isDataLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _expenditureData == null
-                    ? const Center(child: Text('No data available'))
-                    : SingleChildScrollView(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8.0, vertical: 16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Row(
-                              //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              //   children: [
-                              //     GestureDetector(
-                              //       onTap: _filterParams['report_type'] == 'monthly' ? _showMonthYearPicker : null,
-                              //       child: Row(
-                              //         children: [
-                              //           Text(_isDataLoading
-                              //               ? 'Loading...'
-                              //               : _filterParams['start_date'] != null
-                              //                   ? DateFormat('MMMM yyyy').format(DateTime.parse(_filterParams['start_date']))
-                              //                   : 'September 2025'),
-                              //           if (_filterParams['report_type'] == 'monthly') const Icon(Icons.arrow_drop_down),
-                              //         ],
-                              //       ),
-                              //     ),
-                              //     GestureDetector(
-                              //       onTap: _filterParams['report_type'] == 'termly' || _filterParams['report_type'] == 'session' ? _showSessionTermPicker : null,
-                              //       child: Row(
-                              //         children: [
-                              //           Text(_isDataLoading
-                              //               ? 'Loading...'
-                              //               : '${_filterParams['filters']?['sessions']?.isNotEmpty == true ? _filterParams['filters']['sessions'][0] : '2023'}/${(_filterParams['filters']?['sessions']?.isNotEmpty == true ? _filterParams['filters']['sessions'][0] + 1 : 2024)} ${_filterParams['filters']?['terms']?.isNotEmpty == true ? '${_filterParams['filters']['terms'][0]}rd Term' : '3rd Term'}'),
-                              //           if (_filterParams['report_type'] == 'termly' || _filterParams['report_type'] == 'session') const Icon(Icons.arrow_drop_down),
-                              //         ],
-                              //       ),
-                              //     ),
-                              //   ],
-                              // ),
-                              const SizedBox(height: 16),
-                              Container(
-                                width: double.infinity,
-                                height: 118,
-                                decoration: BoxDecoration(
-                                  color: const Color.fromRGBO(47, 85, 221, 1),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Text(
-                                                'Total Expenses',
-                                                style: AppTextStyles.normal600(
-                                                    fontSize: 14,
-                                                    color: AppColors
-                                                        .backgroundLight),
-                                              ),
-                                              IconButton(
-                                                icon: Icon(
-                                                  _isAmountHidden
-                                                      ? Icons.visibility
-                                                      : Icons.visibility_off,
-                                                  color: Colors.white,
-                                                  size: 20,
-                                                ),
-                                                onPressed: () {
-                                                  setState(() {
-                                                    _isAmountHidden =
-                                                        !_isAmountHidden;
-                                                  });
-                                                },
-                                              ),
-                                            ],
-                                          ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 8, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: const Color.fromRGBO(
-                                                  198, 210, 255, 1),
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            child: Text(
-                                              _isDataLoading
-                                                  ? 'Loading...'
-                                                  : '${summary['total_transactions'] ?? 0} payments',
-                                              style: AppTextStyles.normal500(
-                                                  fontSize: 12,
-                                                  color: AppColors
-                                                      .paymentTxtColor1),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      Row(
-                                        children: [
-                                          if (!_isAmountHidden) ...[
-                                            const NairaSvgIcon(
-                                              width: 20.0,
-                                              height: 20.0,
-                                              color: Colors.white,
-                                            ),
-                                            const SizedBox(width: 4),
-                                          ],
-                                          Text(
-                                            _isAmountHidden
-                                                ? '********'
-                                                : _isDataLoading
-                                                    ? 'Loading...'
-                                                    : (summary['total_amount']
-                                                                as num?)
-                                                            ?.toStringAsFixed(
-                                                                2) ??
-                                                        '0.00',
-                                            style: AppTextStyles.normal700(
-                                                fontSize: 24,
-                                                color:
-                                                    AppColors.backgroundLight),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              SizedBox(
-                                height: 200,
-                                child: chartSpots.isEmpty
-                                    ? const Center(
-                                        child: Text('No chart data available'))
-                                    : LineChart(
-                                        LineChartData(
-                                          gridData:
-                                              const FlGridData(show: false),
-                                          titlesData: FlTitlesData(
-                                            bottomTitles: AxisTitles(
-                                              sideTitles: SideTitles(
-                                                showTitles: true,
-                                                reservedSize: 30,
-                                                getTitlesWidget: (value, meta) {
-                                                  final idx = value.toInt();
-                                                  if (idx < 0 ||
-                                                      idx >=
-                                                          dateLabels.length) {
-                                                    return const Text('');
-                                                  }
-                                                  return Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                            top: 4),
-                                                    child: Text(dateLabels[idx],
-                                                        style: const TextStyle(
-                                                            fontSize: 10)),
-                                                  );
-                                                },
-                                              ),
-                                            ),
-                                            leftTitles: const AxisTitles(
-                                                sideTitles: SideTitles(
-                                                    showTitles: false)),
-                                            topTitles: const AxisTitles(
-                                                sideTitles: SideTitles(
-                                                    showTitles: false)),
-                                            rightTitles: const AxisTitles(
-                                                sideTitles: SideTitles(
-                                                    showTitles: false)),
-                                          ),
-                                          borderData: FlBorderData(show: false),
-                                          minX: 0,
-                                          maxX: chartSpots.isNotEmpty
-                                              ? (chartSpots.length - 1)
-                                                  .toDouble()
-                                              : 2,
-                                          minY: 0,
-                                          maxY: chartSpots.isNotEmpty
-                                              ? chartSpots
-                                                      .map((spot) => spot.y)
-                                                      .reduce((a, b) =>
-                                                          a > b ? a : b) *
-                                                  1.1
-                                              : 6000,
-                                          lineBarsData: [
-                                            LineChartBarData(
-                                              spots: chartSpots,
-                                              isCurved: true,
-                                              color: AppColors.videoColor4,
-                                              barWidth: 3,
-                                              dotData:
-                                                  const FlDotData(show: false),
-                                              belowBarData: BarAreaData(
-                                                show: true,
-                                                color: const Color.fromRGBO(
-                                                    47, 85, 221, 0.102),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                              ),
-                              const SizedBox(height: 16),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Expense History',
-                                    style: AppTextStyles.normal600(
-                                        fontSize: 18,
-                                        color: AppColors.backgroundDark),
-                                  ),
-                                  GestureDetector(
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                            builder: (context) =>
-                                                ExpenditureReportPaymentScreen()),
-                                      );
-                                    },
-                                    child: const Text(
-                                      'See all',
-                                      style: TextStyle(
-                                        decoration: TextDecoration.underline,
-                                        color: Color.fromRGBO(47, 85, 221, 1),
-                                        fontSize: 16.0,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              _isDataLoading
-                                  ? const Center(
-                                      child: CircularProgressIndicator())
-                                  : transactionsList.isEmpty
-                                      ? const Center(
-                                          child:
-                                              Text('No transactions available'))
-                                      : Column(
-                                          children: transactionsList
-                                              .take(5)
-                                              .map((transaction) {
-                                            return _buildExpenseHistoryItem(
-                                              transaction['name']?.toString() ??
-                                                  'Unknown',
-                                              (transaction['amount'] is int)
-                                                  ? (transaction['amount']
-                                                          as int)
-                                                      .toDouble()
-                                                  : (transaction['amount']
-                                                          as double?) ??
-                                                      0.0,
-                                              transaction['account_name']
-                                                      ?.toString() ??
-                                                  'Unknown Account',
-                                              transaction,
-                                            );
-                                          }).toList(),
-                                        ),
-                            ],
-                          ),
-                        ),
-                      ),
-          ),
-        ],
-      ),
-      floatingActionButton: AnimatedBuilder(
-        animation: _buttonAnimation,
-        builder: (context, child) => _buildAnimatedFAB(),
-      ),
-    );
-  }
-
-  void _showMonthYearPicker() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.backgroundLight,
-      builder: (BuildContext context) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.4,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Text(
-                    'Select Month and Year',
-                    style: AppTextStyles.normal600(
-                      fontSize: 20,
-                      color: const Color.fromRGBO(47, 85, 221, 1),
-                    ),
-                  ),
+              .toList(),
+          accounts: _accounts
+              .map(
+                (account) => ExpenditureFilterOption(
+                  label: account.accountName,
+                  value: account.id,
                 ),
-                Expanded(
-                  child: ListView(
-                    children: List.generate(12, (index) {
-                      final date =
-                          DateTime.now().subtract(Duration(days: 30 * index));
-                      return ListTile(
-                        title: Text(DateFormat('MMMM yyyy').format(date)),
-                        onTap: () {
-                          setState(() {
-                            _filterParams['start_date'] =
-                                DateFormat('yyyy-MM-dd')
-                                    .format(DateTime(date.year, date.month, 1));
-                            _filterParams['end_date'] = DateFormat('yyyy-MM-dd')
-                                .format(DateTime(date.year, date.month + 1, 0));
-                            _filterParams['custom_type'] = 'this_month';
-                            _fetchExpenditureData();
-                          });
-                          Navigator.pop(context);
-                        },
-                      );
-                    }),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _showSessionTermPicker() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.backgroundLight,
-      builder: (BuildContext context) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.4,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Text(
-                    'Select Session and Term',
-                    style: AppTextStyles.normal600(
-                      fontSize: 20,
-                      color: const Color.fromRGBO(47, 85, 221, 1),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    children: [
-                      ListTile(
-                        title: const Text('2023/2024 1st Term'),
-                        onTap: () {
-                          setState(() {
-                            _filterParams['filters'] = {
-                              ...?_filterParams['filters'],
-                              'sessions': [2023],
-                              'terms': [1],
-                            };
-                            _fetchExpenditureData();
-                          });
-                          Navigator.pop(context);
-                        },
-                      ),
-                      ListTile(
-                        title: const Text('2023/2024 2nd Term'),
-                        onTap: () {
-                          setState(() {
-                            _filterParams['filters'] = {
-                              ...?_filterParams['filters'],
-                              'sessions': [2023],
-                              'terms': [2],
-                            };
-                            _fetchExpenditureData();
-                          });
-                          Navigator.pop(context);
-                        },
-                      ),
-                      ListTile(
-                        title: const Text('2023/2024 3rd Term'),
-                        onTap: () {
-                          setState(() {
-                            _filterParams['filters'] = {
-                              ...?_filterParams['filters'],
-                              'sessions': [2023],
-                              'terms': [3],
-                            };
-                            _fetchExpenditureData();
-                          });
-                          Navigator.pop(context);
-                        },
-                      ),
-                      ListTile(
-                        title: const Text('2022/2023 3rd Term'),
-                        onTap: () {
-                          setState(() {
-                            _filterParams['filters'] = {
-                              ...?_filterParams['filters'],
-                              'sessions': [2022],
-                              'terms': [3],
-                            };
-                            _fetchExpenditureData();
-                          });
-                          Navigator.pop(context);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildAnimatedFAB() {
-    final bool showLabels = _buttonAnimation.value == 1;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.end,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        if (_isExpanded) ...[
-          ..._fabButtons.map((button) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 16.0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (showLabels)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12.0, vertical: 6.0),
-                        decoration: BoxDecoration(
-                          color: const Color.fromRGBO(47, 85, 221, 1),
-                          borderRadius: BorderRadius.circular(4.0),
-                        ),
-                        child: Text(
-                          button['title'],
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14.0,
-                          ),
-                        ),
-                      ),
-                    ),
-                  FloatingActionButton(
-                    heroTag: button['title'],
-                    mini: true,
-                    onPressed: button['onPressed'],
-                    backgroundColor: const Color.fromRGBO(47, 85, 221, 1),
-                    child: SvgPicture.asset(button['icon']),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
-        FloatingActionButton(
-          backgroundColor: AppColors.videoColor4,
-          onPressed: () {
-            setState(() {
-              _isExpanded = !_isExpanded;
-              if (_isExpanded) {
-                _animationController.forward();
-              } else {
-                _animationController.reverse();
-              }
-            });
-          },
-          child: AnimatedRotation(
-            duration: const Duration(milliseconds: 300),
-            turns: _isExpanded ? 0.125 : 0,
-            child: SvgPicture.asset(
-              _isExpanded
-                  ? 'assets/icons/profile/inverted_add_icon.svg'
-                  : 'assets/icons/profile/add_icon.svg',
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildExpenseHistoryItem(String name, double amount,
-      String accountName, Map<String, dynamic> transaction) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ExpenseHistoryScreen(
-              grade: accountName,
-              amount: amount,
-              name: name,
-              transaction: transaction,
-            ),
-          ),
-        );
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8.0),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey.shade300),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: ListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
-          leading: SvgPicture.asset('assets/icons/profile/payment_icon.svg'),
-          title: Text(
-            name,
-            style: AppTextStyles.normal600(
-                fontSize: 18, color: AppColors.backgroundDark),
-          ),
-          subtitle: Text(
-            transaction['date']?.toString() ?? '07-03-2018  17:23',
-            style: AppTextStyles.normal500(
-                fontSize: 12, color: AppColors.text10Light),
-          ),
-          trailing: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    '-',
-                    style: TextStyle(
-                        fontSize: 18,
-                        color: Colors.red,
-                        fontWeight: FontWeight.w700),
-                  ),
-                  const NairaSvgIcon(
-                    width: 14.0,
-                    height: 14.0,
-                    color: Colors.red,
-                  ),
-                  const SizedBox(width: 2),
-                  Text(
-                    amount.toStringAsFixed(2),
-                    style: AppTextStyles.normal700(
-                        fontSize: 18, color: Colors.red),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                accountName,
-                style: AppTextStyles.normal500(
-                    fontSize: 12, color: AppColors.text10Light),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class FilterOverlay extends StatefulWidget {
-  final Map<String, dynamic>? initialParams;
-  final Function(Map<String, dynamic>) onGenerate;
-  final List<Map<String, dynamic>> vendors;
-  final List<Map<String, dynamic>> accounts;
-
-  const FilterOverlay({
-    super.key,
-    this.initialParams,
-    required this.onGenerate,
-    required this.vendors,
-    required this.accounts,
-  });
-
-  @override
-  State<FilterOverlay> createState() => _FilterOverlayState();
-}
-
-class _FilterOverlayState extends State<FilterOverlay> {
-  String selectedReport = 'Monthly';
-  String selectedCustomType = 'This Month';
-  String selectedGrouping = 'Month';
-  DateTime fromDate = DateTime.now().subtract(const Duration(days: 30));
-  DateTime toDate = DateTime.now();
-  Map<String, List<dynamic>> selectedFilters = {};
-
-  final List<String> reportTypes = ['Termly', 'Session', 'Monthly', 'Custom'];
-  final List<String> customTypes = [
-    'Range',
-    'Today',
-    'Yesterday',
-    'This Week',
-    'Last Week',
-    'Last 30 Days',
-    'This Month',
-    'Last Month'
-  ];
-  final List<String> groupingOptions = ['Vendor', 'Account', 'Month'];
-  final List<String> filterByOptions = [
-    'Vendors',
-    'Accounts',
-    'Sessions',
-    'Terms'
-  ];
-
-  bool get isCustom => selectedReport == 'Custom';
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.initialParams != null) {
-      selectedReport =
-          (widget.initialParams!['report_type'] as String).capitalize();
-      if (widget.initialParams!.containsKey('group_by')) {
-        selectedGrouping =
-            (widget.initialParams!['group_by'] as String).capitalize();
-      }
-      if (isCustom) {
-        if (widget.initialParams!.containsKey('custom_type')) {
-          String ctype = widget.initialParams!['custom_type'];
-          selectedCustomType =
-              ctype.split('_').map((e) => e.capitalize()).join(' ');
-        }
-        if (widget.initialParams!.containsKey('start_date')) {
-          fromDate = DateTime.parse(widget.initialParams!['start_date']);
-        }
-        if (widget.initialParams!.containsKey('end_date')) {
-          toDate = DateTime.parse(widget.initialParams!['end_date']);
-        }
-        if (widget.initialParams!.containsKey('filters')) {
-          selectedFilters = Map.from(widget.initialParams!['filters']).map(
-            (key, value) => MapEntry(key, List<dynamic>.from(value)),
-          );
-        }
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => Navigator.pop(context),
-      child: Container(
-        color: Colors.black54.withValues(alpha: 0.5),
-        child: GestureDetector(
-          onTap: () {},
-          child: Container(
-            height: MediaQuery.of(context).size.height * 0.60,
-            margin:
-                EdgeInsets.only(top: MediaQuery.of(context).size.height * 0.4),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-            ),
-            child: Column(
-              children: [
-                Container(
-                  height: 60,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: reportTypes.map((type) {
-                        bool isSelected = selectedReport == type;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                selectedReport = type;
-                                selectedGrouping = '';
-                                selectedFilters = {};
-                                if (type != 'Custom') {
-                                  selectedCustomType = 'This Month';
-                                  fromDate = DateTime.now()
-                                      .subtract(const Duration(days: 30));
-                                  toDate = DateTime.now();
-                                }
-                              });
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? const Color.fromRGBO(228, 234, 255, 1)
-                                    : const Color.fromRGBO(247, 247, 247, 1),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                type,
-                                style: TextStyle(
-                                  color: isSelected
-                                      ? const Color.fromRGBO(47, 85, 221, 1)
-                                      : const Color.fromRGBO(65, 65, 65, 1),
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: DefaultTabController(
-                    length: isCustom ? 3 : 1,
-                    child: Column(
-                      children: [
-                        TabBar(
-                          tabs: isCustom
-                              ? const [
-                                  Tab(text: 'Date Range'),
-                                  Tab(text: 'Grouping'),
-                                  Tab(text: 'Filter by'),
-                                ]
-                              : const [
-                                  Tab(text: 'Grouping'),
-                                ],
-                        ),
-                        Expanded(
-                          child: TabBarView(
-                            children: isCustom
-                                ? [
-                                    _buildDateRangeTab(),
-                                    _buildGroupingTab(),
-                                    _buildFilterByTab(),
-                                  ]
-                                : [
-                                    _buildGroupingTab(),
-                                  ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          child: ElevatedButton(
-                            onPressed: _generateReport,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor:
-                                  const Color.fromRGBO(47, 85, 221, 1),
-                              minimumSize: const Size(double.infinity, 50),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10.0),
-                              ),
-                            ),
-                            child: const Text(
-                              'Generate Report',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDateRangeTab() {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: customTypes.map((option) {
-                  bool isSelected = selectedCustomType == option;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          selectedCustomType = option;
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? const Color.fromRGBO(47, 85, 221, 1)
-                              : const Color.fromRGBO(212, 222, 255, 1),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          option,
-                          style: TextStyle(
-                            color: isSelected
-                                ? Colors.white
-                                : AppColors.paymentTxtColor1,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            if (selectedCustomType == 'Range') ...[
-              const SizedBox(height: 20),
-              _buildDatePicker('From', fromDate, (date) {
-                setState(() {
-                  fromDate = date;
-                });
-              }),
-              const SizedBox(height: 10),
-              _buildDatePicker('To', toDate, (date) {
-                setState(() {
-                  toDate = date;
-                });
-              }),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDatePicker(
-      String label, DateTime date, Function(DateTime) onChanged) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: AppTextStyles.normal600(fontSize: 16)),
-        const SizedBox(height: 5),
-        GestureDetector(
-          onTap: () async {
-            final picked = await showDatePicker(
-              context: context,
-              initialDate: date,
-              firstDate: DateTime(2000),
-              lastDate: DateTime(2030),
-              builder: (context, child) {
-                return Theme(
-                  data: Theme.of(context).copyWith(
-                    colorScheme: const ColorScheme.light(
-                      primary: Color.fromRGBO(47, 85, 221, 1),
-                      onPrimary: Colors.white,
-                      surface: Colors.white,
-                      onSurface: Colors.black,
-                    ),
-                    dialogTheme: DialogThemeData(backgroundColor: Colors.white),
-                  ),
-                  child: child!,
-                );
-              },
-            );
-            if (picked != null) {
-              onChanged(picked);
-            }
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey.shade300),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  DateFormat('yyyy-MM-dd').format(date),
-                  style: AppTextStyles.normal500(
-                      fontSize: 14, color: Colors.black),
-                ),
-                const Icon(Icons.calendar_today,
-                    color: Color.fromRGBO(47, 85, 221, 1)),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildGroupingTab() {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        children: groupingOptions.map((option) {
-          bool isSelected = selectedGrouping == option;
-          return GestureDetector(
-            onTap: () {
-              setState(() {
-                selectedGrouping = isSelected ? '' : option;
-              });
-            },
-            child: Container(
-              width: double.infinity,
-              height: 42,
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? const Color.fromRGBO(47, 85, 221, 1)
-                    : const Color.fromRGBO(229, 229, 229, 1),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Center(
-                child: Text(
-                  option,
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.black,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildFilterByTab() {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        children: filterByOptions.map((option) {
-          final count = selectedFilters[option.toLowerCase()]?.length ?? 0;
-          return GestureDetector(
-            onTap: () => _showFilterBottomSheet(option),
-            child: Container(
-              width: double.infinity,
-              height: 42,
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: const Color.fromRGBO(229, 229, 229, 1),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Center(
-                child: Text(
-                  '$option: $count selected',
-                  style: AppTextStyles.normal500(
-                      fontSize: 16, color: Colors.black),
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  void _showFilterBottomSheet(String option) {
-    List<Map<String, dynamic>> items = [];
-    switch (option.toLowerCase()) {
-      case 'vendors':
-        items = widget.vendors;
-        break;
-      case 'accounts':
-        items = widget.accounts;
-        break;
-      case 'sessions':
-        final userBox = Hive.box('userData');
-        final currentYear = userBox.get('current_year') ?? 2025;
-        items = List.generate(currentYear - 1999 + 1, (index) {
-          final year = currentYear - index;
-          return {'name': '${year - 1}/$year', 'value': year};
-        });
-        break;
-      case 'terms':
-        items = [
-          {'name': 'First Term', 'value': 1},
-          {'name': 'Second Term', 'value': 2},
-          {'name': 'Third Term', 'value': 3},
-        ];
-        break;
-    }
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.backgroundLight,
-      builder: (context) {
-        return _buildSelectionBottomSheet(
-          title: 'Select $option',
-          items: items,
-          onItemSelected: (selectedValues) {
-            setState(() {
-              final key = option.toLowerCase();
-              selectedFilters[key] = selectedValues;
-            });
+              )
+              .toList(),
+          sessions: _availableSessions(),
+          onApply: (params) {
+            setState(() => _filterParams = params);
+            _loadData();
           },
         );
       },
     );
   }
 
-  Widget _buildSelectionBottomSheet({
-    required String title,
-    required List<Map<String, dynamic>> items,
-    required Function(List<dynamic>) onItemSelected,
-  }) {
-    return StatefulBuilder(
-      builder: (context, setModalState) {
-        final key = title.toLowerCase().contains('vendor')
-            ? 'vendors'
-            : title.toLowerCase().contains('account')
-                ? 'accounts'
-                : title.toLowerCase().contains('session')
-                    ? 'sessions'
-                    : 'terms';
-        final selectedValues = selectedFilters[key] != null
-            ? List<dynamic>.from(selectedFilters[key]!)
-            : <dynamic>[];
-
-        return Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.5),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 16.0),
-                  child: Text(
-                    title,
-                    style: AppTextStyles.normal600(
-                        fontSize: 20,
-                        color: const Color.fromRGBO(47, 85, 221, 1)),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      final value = item['value'] ?? item['id'];
-                      final name = item['name'] ??
-                          item['vendor_name'] ??
-                          item['account_name'] ??
-                          'Unknown';
-                      final isSelected = selectedValues.contains(value);
-                      return GestureDetector(
-                        onTap: () {
-                          setModalState(() {
-                            if (isSelected) {
-                              selectedValues.remove(value);
-                            } else {
-                              selectedValues.add(value);
-                            }
-                          });
-                          setState(() {
-                            selectedFilters[key] =
-                                List<dynamic>.from(selectedValues);
-                          });
-                        },
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(
-                              vertical: 4, horizontal: 16),
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 12, horizontal: 16),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.grey.withValues(alpha: 0.2),
-                                spreadRadius: 1,
-                                blurRadius: 3,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  style: AppTextStyles.normal500(
-                                      fontSize: 16, color: Colors.black),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (isSelected)
-                                const Icon(Icons.check,
-                                    color: Color.fromRGBO(47, 85, 221, 1)),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: ElevatedButton(
-                    onPressed: () {
-                      onItemSelected(selectedValues);
-                      Navigator.pop(context);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color.fromRGBO(47, 85, 221, 1),
-                      minimumSize: const Size(double.infinity, 50),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                      elevation: 2,
-                      shadowColor: Colors.grey.withValues(alpha: 0.5),
-                    ),
-                    child: const Text(
-                      'Apply',
-                      style: TextStyle(color: Colors.white, fontSize: 18),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+  void _openFullReport() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ExpenditureReportPaymentScreen(
+          initialParams: _filterParams,
+        ),
+      ),
     );
   }
 
-  void _generateReport() {
-    if (isCustom && selectedCustomType == 'Range' && fromDate.isAfter(toDate)) {
-      CustomToaster.toastError(
-          context, 'Error', 'Start date cannot be after end date');
+  Future<void> _openAddExpenditure() async {
+    if (_vendors.isEmpty) {
+      CustomToaster.toastError(context, 'Error', 'No vendors available');
+      await _loadVendors();
       return;
     }
 
-    Map<String, dynamic> params = {
-      'report_type': selectedReport.toLowerCase(),
-    };
+    final shouldRefresh = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddExpenditureScreen(vendor: _vendors.first),
+      ),
+    );
 
-    if (selectedGrouping.isNotEmpty) {
-      params['group_by'] = selectedGrouping.toLowerCase();
+    if (shouldRefresh == true) {
+      _loadData();
     }
-
-    if (isCustom) {
-      String ctype = selectedCustomType.toLowerCase().replaceAll(' ', '_');
-      params['custom_type'] = ctype;
-      if (ctype == 'range') {
-        params['start_date'] = DateFormat('yyyy-MM-dd').format(fromDate);
-        params['end_date'] = DateFormat('yyyy-MM-dd').format(toDate);
-      }
-      if (selectedFilters.isNotEmpty) {
-        params['filters'] = selectedFilters;
-      }
-    }
-
-    widget.onGenerate(params);
-    Navigator.pop(context);
   }
-}
 
-extension StringExtension on String {
-  String capitalize() {
-    if (isEmpty) return this;
-    return "${this[0].toUpperCase()}${substring(1).toLowerCase()}";
+  void _openTransaction(ExpenditureTransaction transaction) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ExpenseHistoryScreen(
+          grade: transaction.accountName ?? 'Unknown account',
+          amount: transaction.amount,
+          name: transaction.name,
+          transaction: transaction.raw,
+        ),
+      ),
+    );
+  }
+
+  List<int> _availableSessions() {
+    final settings = Hive.box('userData').get('settings');
+    final currentYear = int.tryParse(settings?['year']?.toString() ?? '') ??
+        DateTime.now().year;
+    return [for (int year = currentYear; year >= 2000; year--) year];
   }
 }

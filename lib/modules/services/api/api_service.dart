@@ -68,6 +68,9 @@ class ApiService {
     'Accept': 'application/json',
   };
 
+  Future<String?> Function()? _tokenRefresher;
+  Future<String?>? _refreshTokenFuture;
+
   ApiService({String? baseUrl, String? apiKey})
       : baseUrl = baseUrl ?? EnvConfig.apiBaseUrl,
         apiKey = apiKey ?? EnvConfig.apiKey;
@@ -76,18 +79,16 @@ class ApiService {
     _defaultHeaders['Authorization'] = 'Bearer $token';
   }
 
-  // Helper method to get current database dynamically
+  void setTokenRefresher(Future<String?> Function() refresher) {
+    _tokenRefresher = refresher;
+  }
+
   String _getCurrentDatabase() {
-    try {
-      final userBox = Hive.box('userData');
-      final db = userBox.get('_db');
-      if (db == null || db.toString().isEmpty) {
-        throw Exception('No database configuration found. Please login again.');
-      }
-      return db.toString();
-    } catch (e) {
-      throw Exception('Failed to get database configuration: $e');
+    final db = Hive.box('userData').get('_db');
+    if (db == null || db.toString().isEmpty) {
+      throw Exception('No _db in session. Please login again.');
     }
+    return db.toString();
   }
 
   // Helper method to add database to query params if not already present
@@ -134,7 +135,6 @@ class ApiService {
             ?.map((key, value) => MapEntry(key, value.toString())),
       );
 
-
       http.Response response;
       switch (method) {
         case HttpMethod.GET:
@@ -172,8 +172,8 @@ class ApiService {
                 try {
                   body['_db'] = _getCurrentDatabase();
                 } catch (e) {
-      // Intentionally ignored.
-    }
+                  // Intentionally ignored.
+                }
               }
 
               body.forEach((key, value) {
@@ -257,6 +257,29 @@ class ApiService {
           break;
       }
 
+      // On 401, refresh once and let concurrent failed requests wait for it.
+      if (response.statusCode == 401 && _tokenRefresher != null) {
+        String? newToken;
+        try {
+          _refreshTokenFuture ??= _tokenRefresher!();
+          newToken = await _refreshTokenFuture;
+        } finally {
+          _refreshTokenFuture = null;
+        }
+
+        if (newToken != null) {
+          setAuthToken(newToken);
+          return request<T>(
+            endpoint: endpoint,
+            method: method,
+            queryParams: queryParams,
+            body: body,
+            payloadType: payloadType,
+            fromJson: fromJson,
+            addDatabaseParam: addDatabaseParam,
+          );
+        }
+      }
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final jsonResponse = json.decode(response.body) as Map<String, dynamic>;
@@ -369,4 +392,3 @@ class ApiService {
     );
   }
 }
-

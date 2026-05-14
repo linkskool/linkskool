@@ -7,6 +7,8 @@ class CbtPlanModel {
   final int freeTrialDays;
   final String currency;
   final List<String> features;
+  // Must match the product ID you create in Google Play Console exactly.
+  final String googlePlayProductId;
 
   const CbtPlanModel({
     required this.id,
@@ -17,6 +19,7 @@ class CbtPlanModel {
     required this.freeTrialDays,
     required this.currency,
     required this.features,
+    required this.googlePlayProductId,
   });
 
   factory CbtPlanModel.fromJson(Map<String, dynamic> json) {
@@ -32,6 +35,8 @@ class CbtPlanModel {
               ?.map((e) => e.toString())
               .toList() ??
           const [],
+      googlePlayProductId:
+          json['google_play_product_id'] as String? ?? '',
     );
   }
 
@@ -45,6 +50,7 @@ class CbtPlanModel {
       'free_trial_days': freeTrialDays,
       'currency': currency,
       'features': features,
+      'google_play_product_id': googlePlayProductId,
     };
   }
 }

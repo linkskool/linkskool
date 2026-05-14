@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
-import 'package:linkschool/modules/common/buttons/custom_medium_elevated_button.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 
@@ -11,8 +10,8 @@ import 'package:provider/provider.dart';
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback onLoginSuccess;
-  final VoidCallback? onBack; // ✅ Add back navigation callback
-  final String schoolCode; // ✅ received from SelectSchool
+  final VoidCallback? onBack;
+  final String schoolCode;
   final String? schoolName;
 
   const LoginScreen({
@@ -24,7 +23,7 @@ class LoginScreen extends StatefulWidget {
   });
 
   @override
-  _LoginScreenState createState() => _LoginScreenState();
+  State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
@@ -33,6 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordFocus = FocusNode();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  static const double _inputHeight = 52;
 
   bool _obscurePassword = true;
   bool _isLoading = false;
@@ -56,22 +56,29 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
+    FocusScope.of(context).unfocus();
+
     if (_formKey.currentState!.validate()) {
       _formKey.currentState!.save();
 
       setState(() => _isLoading = true);
 
-      final username = _usernameController.text;
+      final username = _usernameController.text.trim();
       final password = _passwordController.text;
       final schoolCode = widget.schoolCode;
 
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       try {
         await authProvider.login(username, password, schoolCode);
+        if (!mounted) return;
         widget.onLoginSuccess();
         CustomToaster.toastSuccess(context, 'Success', 'Login successful!');
       } catch (e) {
-        CustomToaster.toastError(context, 'Error', 'Login failed');
+        if (!mounted) return;
+        final message = e
+            .toString()
+            .replaceFirst('Exception: Login failed: Exception: ', '');
+        CustomToaster.toastError(context, 'Error', message);
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }
@@ -80,10 +87,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        _navigateBack();
-        return false;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _navigateBack();
       },
       child: Scaffold(
         body: Container(
@@ -112,9 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   left: 0,
                   child: _buildLoginForm(),
                 ),
-
-                // 👇 Bottom Sign Up
-                
+                if (_isLoading) _buildLoadingOverlay(),
               ],
             ),
           ),
@@ -195,16 +200,11 @@ class _LoginScreenState extends State<LoginScreen> {
               TextFormField(
                 controller: _usernameController,
                 focusNode: _usernameFocus,
-                decoration: InputDecoration(
-                  hintText: 'Enter Username',
-                  filled: true,
-                  fillColor: AppColors.assessmentColor1,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide.none),
-                  contentPadding:
-                      const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                style: AppTextStyles.normal500(
+                  fontSize: 16,
+                  color: AppColors.bookText,
                 ),
+                decoration: _inputDecoration('Enter Username'),
                 validator: (value) => value == null || value.isEmpty
                     ? 'Please enter a username'
                     : null,
@@ -218,19 +218,24 @@ class _LoginScreenState extends State<LoginScreen> {
                 controller: _passwordController,
                 focusNode: _passwordFocus,
                 obscureText: _obscurePassword,
-                decoration: InputDecoration(
-                  hintText: 'Enter Password',
-                  filled: true,
-                  fillColor: AppColors.assessmentColor1,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide.none),
-                  contentPadding:
-                      const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                textInputAction: TextInputAction.done,
+                style: AppTextStyles.normal500(
+                  fontSize: 16,
+                  color: AppColors.bookText,
+                ),
+                decoration: _inputDecoration(
+                  'Enter Password',
                   suffixIcon: IconButton(
-                    icon: Icon(_obscurePassword
-                        ? Icons.visibility_off
-                        : Icons.visibility),
+                    constraints: const BoxConstraints(
+                      minHeight: _inputHeight,
+                      minWidth: _inputHeight,
+                    ),
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
+                      color: AppColors.assessmentColor2,
+                    ),
                     onPressed: () =>
                         setState(() => _obscurePassword = !_obscurePassword),
                   ),
@@ -238,23 +243,129 @@ class _LoginScreenState extends State<LoginScreen> {
                 validator: (value) => value == null || value.isEmpty
                     ? 'Please enter a password'
                     : null,
+                onFieldSubmitted: (_) {
+                  if (!_isLoading) _login();
+                },
               ),
               const SizedBox(height: 30),
 
-              // 🚀 Login Button
-              CustomBlueElevatedButton(
-                text: _isLoading ? 'Signing in...' : 'Login',
-                onPressed: _isLoading ? null : _login,
-                backgroundColor: AppColors.aicircle,
-                textStyle: AppTextStyles.italicTitle700(
-                    fontSize: 14, color: AppColors.assessmentColor1),
-                padding:
-                    const EdgeInsets.symmetric(vertical: 14, horizontal: 140),
-              ),
+              _buildLoginButton(),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  InputDecoration _inputDecoration(String hintText, {Widget? suffixIcon}) {
+    return InputDecoration(
+      hintText: hintText,
+      hintStyle: AppTextStyles.normal400(
+        fontSize: 16,
+        color: AppColors.assessmentColor2,
+      ),
+      filled: true,
+      fillColor: Colors.white.withValues(alpha: 0.92),
+      isDense: true,
+      constraints: const BoxConstraints(minHeight: _inputHeight),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 16,
+      ),
+      suffixIcon: suffixIcon,
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(
+          color: AppColors.assessmentColor2.withValues(alpha: 0.18),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(
+          color: AppColors.aicircle.withValues(alpha: 0.65),
+          width: 1.4,
+        ),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.redAccent),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.redAccent, width: 1.4),
+      ),
+    );
+  }
+
+  Widget _buildLoginButton() {
+    return Container(
+      width: double.infinity,
+      height: 52,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      child: ElevatedButton(
+        onPressed: _isLoading ? null : _login,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.aicircle,
+          disabledBackgroundColor: AppColors.aicircle.withValues(alpha: 0.55),
+          elevation: 0,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          minimumSize: const Size.fromHeight(52),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        child: Text(
+          'Login',
+          style: AppTextStyles.normal700(
+            fontSize: 16,
+            color: AppColors.assessmentColor1,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingOverlay() {
+    return Positioned.fill(
+      child: AbsorbPointer(
+        child: Container(
+          color: Colors.black.withValues(alpha: 0.18),
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(
+                    strokeWidth: 3,
+                    valueColor:
+                        AlwaysStoppedAnimation<Color>(AppColors.aicircle),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Signing in...',
+                    style: AppTextStyles.normal600(
+                      fontSize: 15,
+                      color: AppColors.bookText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

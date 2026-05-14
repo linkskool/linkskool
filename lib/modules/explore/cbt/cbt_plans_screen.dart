@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/model/cbt_plan_model.dart';
 import 'package:linkschool/modules/providers/cbt_plan_provider.dart';
 import 'package:linkschool/modules/providers/cbt_user_provider.dart';
-import 'package:linkschool/modules/explore/cbt/widgets/cbt_plan_payment_dialog.dart';
 import 'package:linkschool/modules/services/cbt_license_service.dart';
 import 'package:linkschool/modules/services/cbt_subscription_service.dart';
 import 'package:provider/provider.dart';
@@ -38,7 +38,7 @@ class _CbtPlansScreenState extends State<CbtPlansScreen> {
   bool _didLoad = false;
   bool _isLoadingTrial = true;
   bool _isStartingTrial = false;
-  bool _isOpeningPaymentDialog = false;
+  bool _isLaunchingPurchase = false;
   bool _didScheduleAutoClose = false;
   bool _isRefreshingExpiredTrial = false;
   _TrialActionState _trialActionState = _TrialActionState.startTrial;
@@ -235,9 +235,9 @@ class _CbtPlansScreenState extends State<CbtPlansScreen> {
                                     child: SizedBox(
                                       height: 54,
                                       child: ElevatedButton(
-                                        onPressed: _isOpeningPaymentDialog
+                                        onPressed: _isLaunchingPurchase
                                             ? null
-                                            : () => _openPaymentDialog(plans),
+                                            : () => _launchPurchase(plans),
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: AppColors.barColor3,
                                           shape: RoundedRectangleBorder(
@@ -248,13 +248,22 @@ class _CbtPlansScreenState extends State<CbtPlansScreen> {
                                           shadowColor: Colors.black
                                               .withValues(alpha: 0.25),
                                         ),
-                                        child: Text(
-                                          'Pay Now',
-                                          style: AppTextStyles.normal700(
-                                            fontSize: 16,
-                                            color: Colors.black,
-                                          ),
-                                        ),
+                                        child: _isLaunchingPurchase
+                                            ? const SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child: CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: Colors.black,
+                                                ),
+                                              )
+                                            : Text(
+                                                'Subscribe',
+                                                style: AppTextStyles.normal700(
+                                                  fontSize: 16,
+                                                  color: Colors.black,
+                                                ),
+                                              ),
                                       ),
                                     ),
                                   ),
@@ -306,34 +315,71 @@ class _CbtPlansScreenState extends State<CbtPlansScreen> {
     );
   }
 
-  Future<void> _openPaymentDialog(List<CbtPlanModel> plans) async {
-    if (_isOpeningPaymentDialog) return;
+  Future<void> _launchPurchase(List<CbtPlanModel> plans) async {
+    if (_isLaunchingPurchase) return;
 
     final selectedPlan = plans.isNotEmpty
         ? plans[_currentIndex.clamp(0, plans.length - 1)]
         : null;
     if (selectedPlan == null) return;
 
-    _isOpeningPaymentDialog = true;
-    try {
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      if (!mounted) return;
+    final iapAvailable = await InAppPurchase.instance.isAvailable();
+    if (!mounted) return;
 
-      final result = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => CbtPlanPaymentDialog(
-          plan: selectedPlan,
+    if (!iapAvailable) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Google Play is not available on this device.'),
+          backgroundColor: Colors.red,
         ),
       );
+      return;
+    }
 
-      if (!mounted || result != true) {
+    setState(() => _isLaunchingPurchase = true);
+
+    try {
+      // Product ID must match exactly what you create in Play Console.
+      // Convention: use the plan name lowercased + billing period, e.g. "linkskool_cbt_monthly"
+      final productId = selectedPlan.googlePlayProductId;
+
+      final response = await InAppPurchase.instance
+          .queryProductDetails({productId});
+
+      if (!mounted) return;
+
+      if (response.notFoundIDs.isNotEmpty || response.productDetails.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'This plan is not available yet. Please try again later.',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
         return;
       }
 
-      Navigator.of(context).pop(true);
+      final productDetails = response.productDetails.first;
+      final purchaseParam = PurchaseParam(productDetails: productDetails);
+      await InAppPurchase.instance.buyNonConsumable(
+        purchaseParam: purchaseParam,
+      );
+      // Google's purchase sheet now takes over.
+      // The result comes back via InAppPurchase.instance.purchaseStream —
+      // wire that up in a higher-level provider or at app startup to
+      // verify the token with your backend and activate the license.
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_cleanError(e.toString())),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } finally {
-      _isOpeningPaymentDialog = false;
+      if (mounted) setState(() => _isLaunchingPurchase = false);
     }
   }
 

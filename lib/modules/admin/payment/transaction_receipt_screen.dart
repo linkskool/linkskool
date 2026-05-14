@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../common/app_colors.dart';
 import '../../common/text_styles.dart';
 import '../../common/widgets/portal/profile/naira_icon.dart';
-import '../../model/admin/payment_model.dart';
+import '../../model/admin/payment_dashboard_transaction_model.dart';
 
 class TransactionReceiptScreen extends StatelessWidget {
   final Transaction transaction;

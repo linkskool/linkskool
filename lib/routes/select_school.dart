@@ -24,14 +24,19 @@ class SelectSchool extends StatefulWidget {
 
 class _SelectSchoolState extends State<SelectSchool> {
   String query = '';
-  final bool _isDemoLoading = false;
-  final String _loadingRole = '';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     Future.microtask(() =>
         Provider.of<SchoolProvider>(context, listen: false).fetchSchools());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _showDemoRoleDialog() {
@@ -356,7 +361,7 @@ class _SelectSchoolState extends State<SelectSchool> {
 
     return PopScope(
       canPop: false, // Disable physical back button
-      onPopInvoked: (didPop) {
+      onPopInvokedWithResult: (didPop, result) {
         if (!didPop && widget.onBack != null) {
           // If back was attempted but prevented, call the callback
           widget.onBack!();
@@ -404,7 +409,8 @@ class _SelectSchoolState extends State<SelectSchool> {
                           gradient: LinearGradient(
                             colors: [
                               AppColors.eLearningBtnColor1,
-                              AppColors.eLearningBtnColor1.withValues(alpha: 0.8),
+                              AppColors.eLearningBtnColor1
+                                  .withValues(alpha: 0.8),
                             ],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
@@ -412,8 +418,8 @@ class _SelectSchoolState extends State<SelectSchool> {
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color:
-                                  AppColors.eLearningBtnColor1.withValues(alpha: 0.3),
+                              color: AppColors.eLearningBtnColor1
+                                  .withValues(alpha: 0.3),
                               blurRadius: 8,
                               offset: const Offset(0, 4),
                             ),
@@ -435,12 +441,11 @@ class _SelectSchoolState extends State<SelectSchool> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                 
                                   const SizedBox(width: 8),
                                   Text(
                                     'Add a school',
                                     style: AppTextStyles.normal700(
-                                      fontSize: 15,
+                                      fontSize: 16,
                                       color: Colors.white,
                                     ),
                                   ),
@@ -459,7 +464,8 @@ class _SelectSchoolState extends State<SelectSchool> {
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: AppColors.primaryLight.withValues(alpha: 0.3),
+                            color:
+                                AppColors.primaryLight.withValues(alpha: 0.3),
                             width: 1.5,
                           ),
                         ),
@@ -473,12 +479,11 @@ class _SelectSchoolState extends State<SelectSchool> {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                 
                                   const SizedBox(width: 8),
                                   Text(
                                     'Try Demo',
                                     style: AppTextStyles.normal600(
-                                      fontSize: 15,
+                                      fontSize: 16,
                                       color: AppColors.primaryLight,
                                     ),
                                   ),
@@ -491,9 +496,14 @@ class _SelectSchoolState extends State<SelectSchool> {
                     ),
                   ],
                 ),
-                 SizedBox(height: 18),
-                 TextField(
+                SizedBox(height: 18),
+                TextField(
+                  controller: _searchController,
                   onChanged: (value) => setState(() => query = value),
+                  style: AppTextStyles.normal500(
+                    fontSize: 16,
+                    color: AppColors.backgroundDark,
+                  ),
                   decoration: InputDecoration(
                     hintText: 'Search',
                     filled: true,
@@ -501,12 +511,24 @@ class _SelectSchoolState extends State<SelectSchool> {
                     contentPadding:
                         const EdgeInsets.symmetric(vertical: 8, horizontal: 22),
                     prefixIcon: const Icon(Icons.search),
+                    suffixIcon: query.trim().isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => query = '');
+                            },
+                          ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(50),
                       borderSide: BorderSide(
                           width: 0.5, color: AppColors.assessmentColor1),
                     ),
-                    hintStyle: TextStyle(color: AppColors.admissionTitle),
+                    hintStyle: AppTextStyles.normal500(
+                      fontSize: 16,
+                      color: AppColors.admissionTitle,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -515,7 +537,7 @@ class _SelectSchoolState extends State<SelectSchool> {
                   child: Text(
                     "Select Your Institution",
                     style: AppTextStyles.normal700(
-                        fontSize: 20, color: AppColors.aboutTitle),
+                        fontSize: 24, color: AppColors.aboutTitle),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -523,12 +545,12 @@ class _SelectSchoolState extends State<SelectSchool> {
                   child: Text(
                     "Please select your School/Institution below",
                     style: AppTextStyles.normal500(
-                        fontSize: 12, color: AppColors.admissionTitle),
+                        fontSize: 15, color: AppColors.admissionTitle),
                     textAlign: TextAlign.center,
                   ),
                 ),
                 const SizedBox(height: 8),
-                
+
                 const SizedBox(height: 10),
                 if (schoolProvider.isLoading)
                   const Expanded(
@@ -706,7 +728,7 @@ Widget _selectSchoolItems({
             Text(
               title,
               style: AppTextStyles.normal500(
-                fontSize: 14,
+                fontSize: 17,
                 color: AppColors.backgroundDark,
               ),
               maxLines: 2,
@@ -716,7 +738,7 @@ Widget _selectSchoolItems({
               Text(
                 address,
                 style: AppTextStyles.normal500(
-                  fontSize: 10,
+                  fontSize: 14,
                   color: AppColors.backgroundDark,
                 ),
                 maxLines: 2,

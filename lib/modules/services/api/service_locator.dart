@@ -28,6 +28,7 @@ import 'package:linkschool/modules/providers/admin/home/manage_student_provider.
 import 'package:linkschool/modules/providers/admin/home/students_metrica.dart';
 import 'package:linkschool/modules/providers/admin/payment/account_provider.dart';
 import 'package:linkschool/modules/providers/admin/payment/fee_provider.dart';
+import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart' show AdminPaymentProvider;
 import 'package:linkschool/modules/providers/admin/skills_behavior_table_provider.dart';
 import 'package:linkschool/modules/providers/explore/ebook_provider.dart';
 import 'package:linkschool/modules/providers/explore/home/ebook_provider.dart';
@@ -106,10 +107,19 @@ void setupServiceLocator() {
       ));
 
   // Register Auth Service (required for login check)
-  locator.registerLazySingleton<AuthService>(() => AuthService());
+  locator.registerLazySingleton<AuthService>(
+      () => AuthService(locator<ApiService>()));
 
   // Register AuthProvider with AuthService dependency
   locator.registerLazySingleton<AuthProvider>(() => AuthProvider());
+
+  // Register payment services synchronously — screens access these at field-init time
+  locator.registerLazySingleton<PaymentService>(
+    () => PaymentService(locator<ApiService>()),
+  );
+  locator.registerLazySingleton<AdminPaymentProvider>(
+    () => AdminPaymentProvider(locator<PaymentService>(), locator<AuthProvider>()),
+  );
 
   // DEFERRED: Register remaining services in background after app is visible
   // This significantly reduces startup time
@@ -198,9 +208,6 @@ void _registerDeferredServices() {
 // ************** Admin payment*****************************/
   locator.registerLazySingleton<ExpenditureService>(
     () => ExpenditureService(locator<ApiService>()),
-  );
-  locator.registerLazySingleton<PaymentService>(
-    () => PaymentService(locator<ApiService>()),
   );
 
 // admin comment  Api with ApiService dependency

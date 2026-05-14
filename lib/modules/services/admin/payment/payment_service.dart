@@ -1,5 +1,6 @@
-import 'package:hive/hive.dart';
+import 'package:linkschool/modules/model/admin/payment_dashboard_summary_model.dart';
 import 'package:linkschool/modules/model/admin/payment_model.dart';
+import 'package:linkschool/modules/model/admin/payment_transactions_model.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
 
 class PaymentService {
@@ -7,102 +8,104 @@ class PaymentService {
 
   PaymentService(this._apiService);
 
-  Future<PaymentDashboardSummary?> getDashboardSummary() async {
-    try {
-      final userBox = Hive.box('userData');
-      final settings = userBox.get('settings');
+  Future<PaymentDashboardSummary?> getDashboardSummary({
+    required String year,
+    required int term,
+  }) async {
+    final response = await _apiService.get<PaymentDashboardSummary>(
+      endpoint: 'portal/payments/dashboard/summary',
+      queryParams: {'year': year, 'term': term},
+      fromJson: (json) => PaymentDashboardSummary.fromJson(json['data']),
+    );
 
-      if (settings == null) {
-        throw Exception('No settings found. Please login again.');
-      }
-
-      final year = settings['year'];
-      final term = settings['term'];
-
-      final response = await _apiService.request<PaymentDashboardSummary>(
-        endpoint: 'portal/payments/dashboard/summary',
-        method: HttpMethod.GET,
-        queryParams: {
-          'year': year,
-          'term': term,
-        },
-        fromJson: (json) => PaymentDashboardSummary.fromJson(json['data']),
-      );
-
-      return response.data;
-    } catch (e) {
-      return null;
-    }
+    return response.data;
   }
 
-  Future<List<PaidInvoice>> getPaidInvoices({
-    required int levelId,
-    required int classId,
+  Future<PaymentTransactionsPage?> getTransactions({
+    required String year,
+    required int term,
+    required int page,
+    required int limit,
   }) async {
-    try {
-      final userBox = Hive.box('userData');
-      final settings = userBox.get('settings');
+    final response = await _apiService.get<PaymentTransactionsPage>(
+      endpoint: 'portal/payments/transactions',
+      queryParams: {
+        'year': year,
+        'term': term,
+        'page': page,
+        'limit': limit,
+      },
+      fromJson: (json) => PaymentTransactionsPage.fromJson(json['data']),
+    );
 
-      if (settings == null) {
-        throw Exception('No settings found. Please login again.');
-      }
-
-      final year = settings['year'];
-      final term = settings['term'];
-
-      final response = await _apiService.request<List<PaidInvoice>>(
-        endpoint: 'portal/payments/invoices/paid',
-        method: HttpMethod.GET,
-        queryParams: {
-          'year': year,
-          'term': term,
-          'level_id': levelId,
-          'class_id': classId,
-        },
-        fromJson: (json) => (json['data'] as List)
-            .map((item) => PaidInvoice.fromJson(item))
-            .toList(),
-      );
-
-      return response.data ?? [];
-    } catch (e) {
-      return [];
-    }
+    return response.data;
   }
 
-  Future<List<UnpaidStudent>> getUnpaidInvoices({
+  Future<PaymentPaidInvoicesResult> getPaidInvoices({
     required int levelId,
     required int classId,
+    required String year,
+    required int term,
   }) async {
-    try {
-      final userBox = Hive.box('userData');
-      final settings = userBox.get('settings');
+    final response = await _apiService.get<dynamic>(
+      endpoint: 'portal/payments/invoices/paid',
+      queryParams: {
+        'year': year,
+        'term': term,
+        'level_id': levelId,
+        'class_id': classId,
+      },
+    );
 
-      if (settings == null) {
-        throw Exception('No settings found. Please login again.');
-      }
+    final rawData = response.rawData;
+    if (rawData == null) return PaymentPaidInvoicesResult.empty();
 
-      final year = settings['year'];
-      final term = settings['term'];
+    return PaymentPaidInvoicesResult.fromJson(rawData);
+  }
 
-      final response = await _apiService.request<List<UnpaidStudent>>(
-        endpoint: 'portal/payments/invoices/unpaid',
-        method: HttpMethod.GET,
-        queryParams: {
-          'year': year,
-          'term': term,
-          'level_id': levelId,
-          'class_id': classId,
-        },
-        fromJson: (json) => (json['data'] as List)
-            .map((item) => UnpaidStudent.fromJson(item))
-            .toList(),
-      );
+  Future<PaymentUnpaidInvoicesResult> getUnpaidInvoicesResult({
+    required int levelId,
+    required int classId,
+    required String year,
+    required int term,
+  }) async {
+    final response = await _apiService.get<dynamic>(
+      endpoint: 'portal/payments/invoices/unpaid',
+      queryParams: {
+        'year': year,
+        'term': term,
+        'level_id': levelId,
+        'class_id': classId,
+      },
+    );
 
-      return response.data ?? [];
-    } catch (e) {
-      return [];
-    }
+    final rawData = response.rawData;
+    if (rawData == null) return PaymentUnpaidInvoicesResult.empty();
+
+    return PaymentUnpaidInvoicesResult.fromJson(rawData);
+  }
+
+  Future<List<PaymentUnpaidStudent>> getUnpaidInvoices({
+    required int levelId,
+    required int classId,
+    required String year,
+    required int term,
+  }) async {
+    final result = await getUnpaidInvoicesResult(
+      levelId: levelId,
+      classId: classId,
+      year: year,
+      term: term,
+    );
+    return result.students;
+  }
+
+  Future<Map<String, dynamic>?> getReceipt(int id) async {
+    final response = await _apiService.get<dynamic>(
+      endpoint: 'portal/payments/receipts/$id',
+    );
+
+    return response.rawData;
   }
 
   Future<bool> makePayment({
@@ -111,164 +114,57 @@ class PaymentService {
     required String studentId,
     required String regNo,
     required String name,
-    required List<InvoiceDetail> fees,
-    required double amount,
+    required List<PaymentInvoiceDetail> fees,
     required int classId,
     required int levelId,
     required String year,
     required int term,
   }) async {
-    try {
-      final userBox = Hive.box('userData');
+    final payload = {
+      'invoice_id': invoiceId,
+      'reference': reference,
+      'reg_no': regNo,
+      'name': name,
+      'type': 'offline',
+      'items': fees
+          .map((fee) => {
+                'fee_id': int.parse(fee.feeId),
+                'fee_name': fee.feeName,
+                'amount': fee.amount,
+              })
+          .toList(),
+      'class_id': classId,
+      'level_id': levelId,
+      'year': int.parse(year),
+      'term': term,
+    };
 
-      // Try to get _db from multiple possible sources
-      String? dbParam;
+    final response = await _apiService.post(
+      endpoint: 'portal/students/$studentId/payment/initiate',
+      body: payload,
+    );
 
-      // First try direct _db key
-      dbParam = userBox.get('_db');
-
-      // If still not found, try from userData directly
-      dbParam ??= userBox.get('db');
-
-      if (dbParam?.isEmpty ?? true) {
-        throw Exception('Database parameter not found. Please login again.');
-      }
-
-
-      // Convert year to integer for the API
-      int yearInt = int.tryParse(year) ?? DateTime.now().year;
-
-      final payload = {
-        'invoice_id': invoiceId,
-        'reference': reference,
-        'reg_no': regNo,
-        'name': name,
-        'type': 'offline', // Added missing type parameter with default value
-        'invoice_details': fees
-            .map((fee) => {
-                  'fee_id':
-                      int.tryParse(fee.feeId) ?? 0, // Ensure it's an integer
-                  'fee_name': fee.feeName,
-                  'amount': fee.amount,
-                })
-            .toList(),
-        'amount': amount,
-        'class_id': classId,
-        'level_id': levelId,
-        'year': yearInt, // Send as integer, not string
-        'term': term,
-        '_db': dbParam, // Use dynamic database parameter
-      };
-
-
-      final response = await _apiService.request(
-        endpoint: 'portal/students/$studentId/make-payment',
-        method: HttpMethod.POST,
-        body: payload,
-        addDatabaseParam: false, // We're manually adding _db in the payload
-      );
-
-
-      // Check for successful status codes (200, 201)
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        return true;
-      }
-
-      if (!response.success) {
-        throw Exception(
-            'Payment failed: ${response.message ?? 'Unknown error'}');
-      }
-
-      return response.success;
-    } catch (e) {
-      // Re-throw the exception so the UI can handle it properly
-      throw Exception('Payment processing failed: $e');
+    if (!response.success) {
+      throw Exception('Payment failed: ${response.message}');
     }
+
+    return true;
   }
 
-  List<Level> getAvailableLevels() {
-    try {
-      final userBox = Hive.box('userData');
-      final levels = userBox.get('levels') as List?;
-      final classes = userBox.get('classes') as List?;
-
-      if (levels == null || classes == null) return [];
-
-      final levelsList = levels.map((l) => Level.fromJson(l)).toList();
-      final classesList = classes.map((c) => ClassModel.fromJson(c)).toList();
-
-      return levelsList.where((level) {
-        return classesList
-            .any((cls) => cls.levelId == level.id && cls.className.isNotEmpty);
-      }).toList();
-    } catch (e) {
-      return [];
-    }
-  }
-
-  List<ClassModel> getClassesForLevel(int levelId) {
-    try {
-      final userBox = Hive.box('userData');
-      final classes = userBox.get('classes') as List?;
-
-      if (classes == null) return [];
-
-      return classes
-          .map((c) => ClassModel.fromJson(c))
-          .where((cls) => cls.levelId == levelId && cls.className.isNotEmpty)
-          .toList();
-    } catch (e) {
-      return [];
-    }
-  }
-
-  String? getLevelName(int levelId) {
-    try {
-      final userBox = Hive.box('userData');
-      final levels = userBox.get('levels') as List?;
-
-      if (levels == null) return null;
-
-      final level = levels.map((l) => Level.fromJson(l)).firstWhere(
-          (l) => l.id == levelId,
-          orElse: () => Level(id: 0, levelName: ''));
-
-      return level.levelName.isNotEmpty ? level.levelName : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  String? getClassName(int classId) {
-    try {
-      final userBox = Hive.box('userData');
-      final classes = userBox.get('classes') as List?;
-
-      if (classes == null) return null;
-
-      final classModel = classes.map((c) => ClassModel.fromJson(c)).firstWhere(
-          (c) => c.id == classId,
-          orElse: () => ClassModel(id: 0, className: '', levelId: 0));
-
-      return classModel.className.isNotEmpty ? classModel.className : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  Future<IncomeReport> getIncomeReport(Map<String, dynamic> params) async {
+  Future<PaymentIncomeReport> getIncomeReport(
+    Map<String, dynamic> params,
+  ) async {
     final response = await _apiService.post(
       endpoint: 'portal/payments/income/report/generate',
       body: params,
     );
 
-
     if (response.success && response.rawData != null) {
-      final data = response.rawData!['data'];
-      return IncomeReport.fromJson(data);
-    } else {
-      throw Exception(response.message);
+      return PaymentIncomeReport.fromJson(
+        (response.rawData!['data'] as Map).cast<String, dynamic>(),
+      );
     }
+
+    throw Exception(response.message);
   }
 }
-

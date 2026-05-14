@@ -18,9 +18,9 @@ class NairaSvgIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     return SvgPicture.asset(
       'assets/icons/e_learning/naira_icon.svg',
-      width: width,
-      height: height,
-      color: color ?? Colors.black,
+      width: size ?? width,
+      height: size ?? height,
+      colorFilter: ColorFilter.mode(color ?? Colors.black, BlendMode.srcIn),
     );
   }
 }

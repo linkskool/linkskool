@@ -22,7 +22,7 @@ class TransactionsView extends StatefulWidget {
 
 class _TransactionsViewState extends State<TransactionsView> {
   late double opacity;
-  IncomeReport? _report;
+  PaymentIncomeReport? _report;
   bool _isLoading = true;
   late Map<String, dynamic> _filterParams;
 
@@ -60,7 +60,7 @@ class _TransactionsViewState extends State<TransactionsView> {
   @override
   Widget build(BuildContext context) {
     return Container(
-     color: Colors.white,
+      color: Colors.white,
       child: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _report == null || _report!.transactions.isEmpty

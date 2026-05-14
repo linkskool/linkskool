@@ -87,7 +87,7 @@ class _DashedRRectPainter extends CustomPainter {
   }
 }
 
-class CourseDetailScreen extends StatefulWidget {
+class CourseLessonScreen extends StatefulWidget {
   final String courseTitle;
   final String courseName;
   final int courseId;
@@ -107,7 +107,7 @@ class CourseDetailScreen extends StatefulWidget {
   final int? lessonIndex;
   final void Function(int lessonId)? onLessonCompleted;
 
-  const CourseDetailScreen({
+  const CourseLessonScreen({
     super.key,
     required this.courseTitle,
     required this.courseName,
@@ -130,7 +130,7 @@ class CourseDetailScreen extends StatefulWidget {
   });
 
   @override
-  State<CourseDetailScreen> createState() => _CourseDetailScreenState();
+  State<CourseLessonScreen> createState() => _CourseLessonScreenState();
 }
 
 enum _RewardAction {
@@ -138,7 +138,7 @@ enum _RewardAction {
   assignmentResubmit,
 }
 
-class _CourseDetailScreenState extends State<CourseDetailScreen>
+class _CourseLessonScreenState extends State<CourseLessonScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const platform = MethodChannel('com.linkskool.app/downloads');
   late final LessonDetailProvider _lessonDetailProvider;
@@ -214,6 +214,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen>
       : widget.courseDescription;
   String? get _effectiveVideoUrl =>
       videoUrl?.isNotEmpty == true ? videoUrl : widget.videoUrl;
+  bool get _shouldShowVideoSection =>
+      _hasVideo && (_effectiveVideoUrl?.trim().isNotEmpty ?? false);
   String? get _effectiveMaterialUrl =>
       materialUrl?.isNotEmpty == true ? materialUrl : widget.materialUrl;
   bool get _shouldShowCertificate =>
@@ -1188,7 +1190,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen>
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (context) => CourseDetailScreen(
+        builder: (context) => CourseLessonScreen(
           courseTitle: lesson.title,
           courseName: widget.courseName,
           courseId: widget.courseId,
@@ -4574,12 +4576,17 @@ class _CourseDetailScreenState extends State<CourseDetailScreen>
               return false;
             },
             child: Scaffold(
-              extendBodyBehindAppBar: true,
+              extendBodyBehindAppBar: _shouldShowVideoSection,
               appBar: AppBar(
-                backgroundColor: Colors.transparent,
+                backgroundColor:
+                    _shouldShowVideoSection ? Colors.transparent : Colors.white,
                 elevation: 0,
                 leading: IconButton(
-                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  icon: Icon(
+                    Icons.arrow_back,
+                    color:
+                        _shouldShowVideoSection ? Colors.white : Colors.black87,
+                  ),
                   onPressed: _handleBackButton,
                 ),
               ),
@@ -4591,8 +4598,10 @@ class _CourseDetailScreenState extends State<CourseDetailScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildVideoPlayer(),
-                          const SizedBox(height: 10),
+                          if (_shouldShowVideoSection) ...[
+                            _buildVideoPlayer(),
+                            const SizedBox(height: 10),
+                          ],
                           // Video Title
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

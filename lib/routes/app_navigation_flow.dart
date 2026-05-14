@@ -19,7 +19,7 @@ class AppNavigationFlow extends StatefulWidget {
   });
 
   @override
-  _AppNavigationFlowState createState() => _AppNavigationFlowState();
+  State<AppNavigationFlow> createState() => _AppNavigationFlowState();
 }
 
 class _AppNavigationFlowState extends State<AppNavigationFlow> {
@@ -69,10 +69,19 @@ class _AppNavigationFlowState extends State<AppNavigationFlow> {
     final wasLoggedIn = _isLoggedIn;
     final newIsLoggedIn = authProvider.isLoggedIn;
     final newRole = authProvider.user?.role ?? '';
+    final shouldShowAuthenticatedDashboard = newIsLoggedIn &&
+        (_showLogin ||
+            _showSchoolSelection ||
+            authProvider.loginSource == LoginSource.manual);
 
     setState(() {
       _userRole = newRole;
       _isLoggedIn = newIsLoggedIn;
+      if (shouldShowAuthenticatedDashboard) {
+        _showLogin = false;
+        _showSchoolSelection = false;
+        _isExploreActive = false;
+      }
     });
 
     // Only auto-flip for manual logins, not restored sessions.
@@ -85,11 +94,6 @@ class _AppNavigationFlowState extends State<AppNavigationFlow> {
           if (mounted) _flipController.toggleCard();
         });
       }
-      setState(() {
-        _showLogin = false;
-        _showSchoolSelection = false;
-        _isExploreActive = false;
-      });
     }
   }
 
@@ -211,7 +215,8 @@ class _AppNavigationFlowState extends State<AppNavigationFlow> {
         schoolCode: _selectedSchoolCode ?? '', // ✅ Receive here
         onLoginSuccess: () async {
           await _checkLoginStatus();
-          setState(() {});
+          if (!mounted) return;
+          _showAuthenticatedDashboard();
         },
         onBack: () {
           // Navigate back to school selection
@@ -265,9 +270,29 @@ class _AppNavigationFlowState extends State<AppNavigationFlow> {
     return const SizedBox.shrink();
   }
 
+  void _showAuthenticatedDashboard() {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+
+    setState(() {
+      _isLoggedIn = authProvider.isLoggedIn;
+      _userRole = authProvider.user?.role ?? '';
+      _showLogin = false;
+      _showSchoolSelection = false;
+      _isExploreActive = false;
+    });
+
+    if (_flipController.state?.isFront == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _flipController.toggleCard();
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (!_isInitialized) {
+    final authProvider = Provider.of<AuthProvider>(context);
+
+    if (!_isInitialized || authProvider.isSilentLoginInProgress) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       );
