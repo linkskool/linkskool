@@ -13,8 +13,6 @@ import 'package:linkschool/modules/explore/cbt/widgets/cbt_auth_dialog.dart';
 import 'package:linkschool/modules/services/user_profile_update_service.dart';
 import 'package:linkschool/modules/widgets/user_profile_update_modal.dart';
 import 'package:linkschool/modules/widgets/network_dialog.dart';
-import 'package:linkschool/modules/providers/explore/courses/enrollment_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'course_details_screen.dart';
 import 'course_content_screen.dart';
 import 'course_waiting_screen.dart';
@@ -22,6 +20,7 @@ import 'explore_courses_see_all_screen.dart';
 import 'explore_enrolled_courses_see_all_screen.dart';
 import 'create_user_profile_screen.dart';
 import 'explore_courses_controller.dart';
+import 'utils/course_payment_unavailable.dart';
 import 'widgets/course_card.dart';
 
 class ExploreCourses extends StatefulWidget {
@@ -52,10 +51,6 @@ class _ExploreCoursesState extends State<ExploreCourses>
   late final CbtUserProvider _cbtUserProvider;
   int? _lastUserId;
   bool _didCheckProfileModal = false;
-
-  // Payment context
-  int? _profileId;
-  String? _email;
 
   // Search / filter
   String _searchQuery = '';
@@ -426,100 +421,8 @@ class _ExploreCoursesState extends State<ExploreCourses>
   // Payment
   // ---------------------------------------------------------------------------
 
-  Future<void> _resolvePaymentContext() async {
-    if (_profileId != null && _email != null) return;
-    final user = context.read<CbtUserProvider>().currentUser;
-    if (user == null) return;
-    _email = user.email;
-    final prefs = await SharedPreferences.getInstance();
-    final savedId = prefs.getInt('active_profile_id');
-    if (savedId != null) {
-      _profileId = savedId;
-      return;
-    }
-    if (user.profiles.isNotEmpty) {
-      _profileId = user.profiles.first.id;
-    }
-  }
-
   Future<void> _handlePaymentAction(CourseModel course) async {
-    await _resolvePaymentContext();
-    if (!mounted) return;
-
-    final enrollmentProvider = context.read<EnrollmentProvider>();
-    try {
-      final paymentResponse = await enrollmentProvider.initiateMobilePayment({
-        'profile_id': _profileId,
-        'cohort_id': course.cohortId,
-        'course_id': course.id,
-        'email': _email,
-        'program_id': course.programId,
-      }, course.cohortId.toString());
-      if (!mounted) return;
-
-      final paymentData = paymentResponse['data'] as Map<String, dynamic>?;
-      final paymentUrl = paymentData?['payment_url'] as String?;
-      final reference = paymentData?['reference'] as String?;
-
-      if (paymentUrl == null || reference == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Failed to initialize payment.')));
-        return;
-      }
-
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => EnrollmentPaymentWebViewScreen(paymentUrl: paymentUrl),
-      ));
-      if (!mounted) return;
-
-      final statusResponse =
-          await enrollmentProvider.checkCheckoutStatus(reference);
-      if (!mounted) return;
-
-      final statusNextAction =
-          (statusResponse['data'] as Map<String, dynamic>?)?['nextAction']
-              as String?;
-
-      if (statusNextAction == null || statusNextAction == 'payment') {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Payment not completed. Please try again.')));
-        return;
-      }
-
-      // Immediately update the cached nextAction so the card reflects the new
-      // state before the next server refresh.
-      if (course.cohortId != null) {
-        context
-            .read<ExploreCourseProvider>()
-            .overrideNextAction(course.cohortId!, statusNextAction);
-      }
-
-      if (statusNextAction == 'waiting') {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => CourseWaitingScreen(
-              cohortId: course.cohortId,
-              slug: course.slug,
-            ),
-          ),
-        );
-      } else {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => CourseContentScreen(
-              cohortId: course.cohortId,
-              slug: course.slug,
-            ),
-          ),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Payment failed: $e')));
-    }
+    showCoursePaymentUnavailable(context);
   }
 
   // ---------------------------------------------------------------------------

@@ -12,7 +12,7 @@ import '../../providers/explore/courses/program_courses_provider.dart';
 import 'package:linkschool/modules/services/network/connectivity_service.dart';
 import 'package:linkschool/modules/services/explore/courses/course_checkout_service.dart';
 import 'package:linkschool/modules/services/user_profile_update_service.dart';
-import 'package:linkschool/modules/explore/courses/widgets/course_checkout_webview.dart';
+import 'package:linkschool/modules/explore/courses/utils/course_payment_unavailable.dart';
 import 'package:linkschool/modules/widgets/user_profile_update_modal.dart';
 
 class CourseSelectionScreen extends StatefulWidget {
@@ -238,146 +238,7 @@ class _CourseSelectionScreenState extends State<CourseSelectionScreen> {
       return;
     }
 
-    _activeCheckoutAction = _CheckoutAction.pay;
-    final online = await ConnectivityService.isOnline();
-    if (!online) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please connect to the internet to continue.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    final canContinue = await _ensureCheckoutIdentity();
-    if (!canContinue || !mounted) return;
-
-    final activeProfileData = await _loadActiveProfileData();
-    final firstName = _resolveFirstName(
-      activeProfileData.profile,
-      activeProfileData.user,
-      activeProfileData.profileName,
-    );
-    final lastName = _resolveLastName(
-      activeProfileData.profile,
-      activeProfileData.user,
-      activeProfileData.profileName,
-    );
-    final phone = _resolvePhone(activeProfileData.user);
-    final email = _resolveEmail(activeProfileData.user);
-
-    if (firstName.isEmpty ||
-        lastName.isEmpty ||
-        phone.isEmpty ||
-        email.isEmpty) {
-      if (!mounted) return;
-      setState(() {
-        _checkoutErrorMessage =
-            'Please complete your profile before continuing payment.';
-      });
-      return;
-    }
-
-    final programId = context.read<ProgramCoursesProvider>().program?.id ??
-        selectedCourses.first.programId;
-    if (programId == null) {
-      if (!mounted) return;
-      setState(() {
-        _checkoutErrorMessage = 'Unable to determine the selected program.';
-      });
-      return;
-    }
-
-    final checkoutItems = selectedCourses
-        .where((course) => course.cohortId != null)
-        .map(
-          (course) => CourseCheckoutItem(
-            courseId: course.id,
-            cohortId: course.cohortId!,
-          ),
-        )
-        .toList();
-
-    if (checkoutItems.isEmpty) {
-      if (!mounted) return;
-      setState(() {
-        _checkoutErrorMessage =
-            'Selected courses are missing cohort information.';
-      });
-      return;
-    }
-
-    setState(() {
-      _isProcessingCheckout = true;
-      _checkoutErrorMessage = null;
-    });
-
-    try {
-      final init = await CourseCheckoutService().initializeCheckout(
-        firstName: firstName,
-        lastName: lastName,
-        phone: phone,
-        email: email,
-        programId: programId,
-        callbackUrl: 'https://linkskool.com/payments',
-        items: checkoutItems,
-      );
-
-      if (!init.success || init.reference.isEmpty || init.paymentUrl.isEmpty) {
-        throw Exception(init.message);
-      }
-
-      if (!mounted) return;
-
-      final webViewResult =
-          await Navigator.of(context, rootNavigator: true).push<bool>(
-        MaterialPageRoute<bool>(
-          builder: (_) => CourseCheckoutWebViewScreen(
-            paymentUrl: init.paymentUrl,
-            callbackUrl: init.callbackUrl,
-          ),
-        ),
-      );
-
-      if (!mounted) return;
-
-      if (webViewResult != true) {
-        setState(() {
-          _isProcessingCheckout = false;
-          _activeCheckoutAction = null;
-        });
-        return;
-      }
-
-      final verifyResult = await _pollCheckoutStatus(reference: init.reference);
-      if (!mounted) return;
-
-      setState(() {
-        _isProcessingCheckout = false;
-        _activeCheckoutAction = null;
-      });
-
-      final dialogResult = await _showResultDialog(
-        titlePrefix: 'Payment',
-        success: verifyResult.success,
-        message: verifyResult.message,
-      );
-
-      if (!mounted) return;
-
-      if (verifyResult.success && dialogResult == true) {
-        await _finishAndReturn(true);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isProcessingCheckout = false;
-        _activeCheckoutAction = null;
-        _checkoutErrorMessage = _cleanError(e.toString());
-      });
-    }
+    showCoursePaymentUnavailable(context);
   }
 
   Future<bool> _ensureCheckoutIdentity() async {
@@ -473,39 +334,6 @@ class _CourseSelectionScreenState extends State<CourseSelectionScreen> {
     final poppedLocal = await Navigator.of(context).maybePop(result);
     if (poppedLocal || !mounted) return;
     await Navigator.of(context, rootNavigator: true).maybePop(result);
-  }
-
-  Future<CourseCheckoutVerifyResult> _pollCheckoutStatus({
-    required String reference,
-  }) async {
-    CourseCheckoutVerifyResult? lastResult;
-    const delays = <Duration>[
-      Duration.zero,
-      Duration(seconds: 2),
-      Duration(seconds: 3),
-      Duration(seconds: 4),
-      Duration(seconds: 5),
-    ];
-
-    for (var i = 0; i < delays.length; i++) {
-      final delay = delays[i];
-      if (delay > Duration.zero) {
-        await Future.delayed(delay);
-      }
-
-      lastResult = await CourseCheckoutService().verifyCheckoutStatus(
-        reference: reference,
-      );
-      if (lastResult.success) {
-        return lastResult;
-      }
-    }
-
-    return lastResult ??
-        const CourseCheckoutVerifyResult(
-          success: false,
-          message: 'Payment could not be confirmed. Please try again.',
-        );
   }
 
   Future<bool> _showResultDialog({
