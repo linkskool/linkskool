@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:linkschool/config/providers_config.dart';
 import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 import 'package:linkschool/modules/common/app_themes.dart';
@@ -14,6 +15,8 @@ import 'package:linkschool/modules/providers/app_settings_provider.dart';
 import 'package:linkschool/modules/providers/cbt_user_provider.dart';
 import 'package:linkschool/modules/services/ads_service/facebook_service.dart';
 import 'package:linkschool/modules/services/api/service_locator.dart';
+import 'package:linkschool/modules/services/cbt_billing_service.dart';
+import 'package:linkschool/modules/services/cbt_license_service.dart';
 import 'package:linkschool/modules/services/database/data_base_service.dart';
 import 'package:linkschool/modules/services/notification_navigation_service.dart';
 import 'package:linkschool/routes/app_navigation_flow.dart';
@@ -124,13 +127,16 @@ class _AppInitializerState extends State<AppInitializer>
   Uri? _lastHandledDeepLink;
   DateTime? _lastHandledAt;
   StreamSubscription<Uri>? _linkSub;
+  StreamSubscription<List<PurchaseDetails>>? _iapSub;
   static bool _initialLinkHandled = false;
+
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _initLinkListener();
+    _initIAPListener();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_initializeServices());
       unawaited(_initializeApp());
@@ -202,8 +208,74 @@ class _AppInitializerState extends State<AppInitializer>
     }
   }
 
+  void _initIAPListener() {
+    _iapSub = InAppPurchase.instance.purchaseStream.listen(
+      _handlePurchaseUpdates,
+      onError: (Object error) {
+        debugPrint('IAP stream error: $error');
+      },
+    );
+  }
+
+  Future<void> _handlePurchaseUpdates(List<PurchaseDetails> purchases) async {
+    // Read provider synchronously before any async gap.
+    final navContext = appNavigatorKey.currentContext;
+    final cbtUserProvider = navContext != null
+        ? Provider.of<CbtUserProvider>(navContext, listen: false)
+        : null;
+    final userId = cbtUserProvider?.currentUser?.id;
+
+    for (final purchase in purchases) {
+      switch (purchase.status) {
+        case PurchaseStatus.pending:
+          // Waiting for Google to confirm — nothing to do yet.
+          break;
+
+        case PurchaseStatus.purchased:
+        case PurchaseStatus.restored:
+          await _verifyWithBackend(
+            purchase,
+            userId: userId,
+            cbtUserProvider: cbtUserProvider,
+          );
+          await InAppPurchase.instance.completePurchase(purchase);
+
+        case PurchaseStatus.error:
+        case PurchaseStatus.canceled:
+          await InAppPurchase.instance.completePurchase(purchase);
+      }
+    }
+  }
+
+  Future<void> _verifyWithBackend(
+    PurchaseDetails purchase, {
+    required int? userId,
+    required CbtUserProvider? cbtUserProvider,
+  }) async {
+    if (userId == null || cbtUserProvider == null) return;
+    try {
+      final purchaseToken = purchase.verificationData.serverVerificationData;
+
+      final result = await CbtBillingService().verifyGooglePlayPurchase(
+        userId: userId,
+        purchaseToken: purchaseToken,
+        productId: purchase.productID,
+      );
+
+      if (result.status == BillingVerifyStatus.success) {
+        await CbtLicenseService().activateLicense(userId: userId);
+        await cbtUserProvider.syncLicenseStatus(forceRefresh: true);
+      } else {
+        debugPrint('IAP backend verification: ${result.message}');
+      }
+    } catch (e) {
+      debugPrint('IAP backend verification failed: $e');
+    }
+  }
+
   @override
   void dispose() {
+    _iapSub?.cancel();
     _linkSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

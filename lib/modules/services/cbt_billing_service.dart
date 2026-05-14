@@ -253,6 +253,59 @@ class CbtBillingService {
     }
   }
 
+  Future<BillingVerifyResult> verifyGooglePlayPurchase({
+    required int userId,
+    required String purchaseToken,
+    required String productId,
+  }) async {
+    try {
+      if (apiKey.isEmpty) throw ('❌ API key not found in .env file');
+
+      final response = await http.post(
+        Uri.parse('$apiBaseUrl/public/cbt/billing/google-play/verify'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-API-KEY': apiKey,
+        },
+        body: json.encode({
+          'user_id': userId,
+          'purchase_token': purchaseToken,
+          'product_id': productId,
+          'platform': 'android',
+        }),
+      );
+
+      final decoded = response.body.trim().isEmpty
+          ? <String, dynamic>{}
+          : json.decode(response.body) as Map<String, dynamic>;
+      final data = decoded['data'] as Map<String, dynamic>?;
+      final status = data?['status']?.toString().toLowerCase();
+      final message = data?['message']?.toString() ??
+          decoded['message']?.toString() ??
+          'Verification failed.';
+
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          decoded['success'] == true &&
+          status == 'success') {
+        return BillingVerifyResult(
+          status: BillingVerifyStatus.success,
+          message: message,
+        );
+      }
+
+      return BillingVerifyResult(
+        status: BillingVerifyStatus.failed,
+        message: message,
+      );
+    } catch (e) {
+      return BillingVerifyResult(
+        status: BillingVerifyStatus.failed,
+        message: e.toString(),
+      );
+    }
+  }
+
   String? _extractMessage(String body) {
     try {
       final decoded = json.decode(body);
