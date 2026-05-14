@@ -9,6 +9,7 @@ import '../../model/explore/courses/course_model.dart';
 import '../../model/explore/courses/program_courses_model.dart';
 import '../../providers/cbt_user_provider.dart';
 import '../../providers/explore/courses/course_provider.dart';
+import '../../providers/explore/courses/enrollment_provider.dart';
 import '../../providers/explore/courses/program_courses_provider.dart';
 import '../cbt/widgets/cbt_auth_dialog.dart';
 import 'course_content_screen.dart';
@@ -16,7 +17,6 @@ import 'course_details_screen.dart';
 import 'widgets/course_image_placeholder.dart';
 import 'course_selection_screen.dart';
 import 'course_waiting_screen.dart';
-import 'utils/course_payment_unavailable.dart';
 
 class ExploreCoursesSeeAllScreen extends StatefulWidget {
   final String categoryName;
@@ -191,7 +191,86 @@ class _ExploreCoursesSeeAllScreenState
   // ---------------------------------------------------------------------------
 
   Future<void> _handlePaymentAction(CourseModel course) async {
-    showCoursePaymentUnavailable(context);
+    await _resolvePaymentContext();
+    if (!mounted) return;
+
+    final enrollmentProvider = context.read<EnrollmentProvider>();
+    try {
+      final paymentResponse = await enrollmentProvider.initiateMobilePayment({
+        'profile_id': _profileId,
+        'cohort_id': course.cohortId,
+        'course_id': course.id,
+        'email': _email,
+        'program_id': course.programId,
+      }, course.cohortId.toString());
+      if (!mounted) return;
+
+      final paymentData = paymentResponse['data'] as Map<String, dynamic>?;
+      final paymentUrl = paymentData?['payment_url'] as String?;
+      final reference = paymentData?['reference'] as String?;
+
+      if (paymentUrl == null || reference == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to initialize payment.')));
+        return;
+      }
+
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => EnrollmentPaymentWebViewScreen(paymentUrl: paymentUrl),
+      ));
+      if (!mounted) return;
+
+      final statusResponse =
+          await enrollmentProvider.checkCheckoutStatus(reference);
+      if (!mounted) return;
+
+      final statusNextAction = (statusResponse['data']
+          as Map<String, dynamic>?)?['nextAction'] as String?;
+
+      if (statusNextAction == null || statusNextAction == 'payment') {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Payment not completed. Please try again.')));
+        return;
+      }
+
+      // Immediately update both the program list and the main explore list.
+      if (course.cohortId != null) {
+        context
+            .read<ProgramCoursesProvider>()
+            .overrideNextAction(course.cohortId!, statusNextAction);
+        context
+            .read<ExploreCourseProvider>()
+            .overrideNextAction(course.cohortId!, statusNextAction);
+      }
+
+      if (statusNextAction == 'waiting') {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CourseWaitingScreen(
+              cohortId: course.cohortId,
+              slug: course.slug,
+            ),
+          ),
+        );
+      } else {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CourseContentScreen(
+              cohortId: course.cohortId,
+              slug: course.slug,
+            ),
+          ),
+        );
+      }
+
+      if (mounted) unawaited(_fetchCourses());
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Payment failed: $e')));
+    }
   }
 
   // ---------------------------------------------------------------------------

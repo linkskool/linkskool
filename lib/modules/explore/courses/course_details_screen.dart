@@ -6,7 +6,6 @@ import 'package:linkschool/modules/providers/explore/courses/enrollment_provider
 import 'package:linkschool/modules/services/explore/courses/cohort_service.dart';
 import 'course_content_screen.dart';
 import 'course_waiting_screen.dart';
-import 'utils/course_payment_unavailable.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:linkschool/modules/providers/explore/courses/cohort_provider.dart';
 import 'package:provider/provider.dart';
@@ -17,6 +16,7 @@ import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
 import 'package:linkschool/modules/widgets/network_dialog.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 class CourseDetailsScreen extends StatefulWidget {
   final int? cohortId;
@@ -126,7 +126,71 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     CohortModel cohort,
     EnrollmentProvider enrollmentProvider,
   ) async {
-    showCoursePaymentUnavailable(context);
+    await _ensureProfileContext();
+    try {
+      // Step 1: enroll
+      final enrollResponse = await enrollmentProvider.enrollUser(
+          _buildEnrollmentData(cohort, 'paid'), cohort.id.toString());
+      if (!mounted) return;
+
+      final enrollData = enrollResponse['data'] as Map<String, dynamic>?;
+      final nextAction = enrollData?['nextAction'] as String?;
+
+      if (nextAction != 'payment') {
+        _navigateAfterEnrollment(cohort, nextAction ?? 'content');
+        return;
+      }
+
+      // Step 2: initiate mobile payment
+      final paymentResponse = await enrollmentProvider.initiateMobilePayment({
+        'profile_id': _profileId,
+        'cohort_id': cohort.id,
+        'course_id': cohort.courseId,
+        'email': _email,
+        'program_id': cohort.programId,
+      }, cohort.id.toString());
+      if (!mounted) return;
+
+      final paymentData = paymentResponse['data'] as Map<String, dynamic>?;
+      final paymentUrl = paymentData?['payment_url'] as String?;
+      final reference = paymentData?['reference'] as String?;
+
+      if (paymentUrl == null || reference == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to initialize payment.')));
+        return;
+      }
+
+      // Step 3: open WebView
+      await _openPaymentWebView(paymentUrl);
+      if (!mounted) return;
+
+      // Step 4: check status
+      final statusResponse =
+          await enrollmentProvider.checkCheckoutStatus(reference);
+      if (!mounted) return;
+
+      final statusNextAction = (statusResponse['data']
+          as Map<String, dynamic>?)?['nextAction'] as String?;
+
+      if (statusNextAction == null || statusNextAction == 'payment') {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Payment not completed. Please try again.')));
+        return;
+      }
+
+      _navigateAfterEnrollment(cohort, statusNextAction);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Enrollment failed: $e')));
+    }
+  }
+
+  Future<void> _openPaymentWebView(String paymentUrl) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => EnrollmentPaymentWebViewScreen(paymentUrl: paymentUrl),
+    ));
   }
 
   Map<String, dynamic> _buildEnrollmentData(
@@ -1595,4 +1659,80 @@ String? _applyDiscount(String costRaw, String? discountRaw) {
   final discounted = cost * (1 - discountNum / 100);
   final formatted = NumberFormat('#,##0', 'en_NG').format(discounted.round());
   return '$naira$formatted';
+}
+
+// ---------------------------------------------------------------------------
+// Enrollment payment WebView
+// ---------------------------------------------------------------------------
+
+class EnrollmentPaymentWebViewScreen extends StatefulWidget {
+  final String paymentUrl;
+
+  const EnrollmentPaymentWebViewScreen({super.key, required this.paymentUrl});
+
+  @override
+  State<EnrollmentPaymentWebViewScreen> createState() =>
+      _EnrollmentPaymentWebViewScreenState();
+}
+
+class _EnrollmentPaymentWebViewScreenState
+    extends State<EnrollmentPaymentWebViewScreen> {
+  late final WebViewController _controller;
+  bool _hasClosed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(NavigationDelegate(
+        onUrlChange: (change) {
+          if (change.url != null && _isCallback(change.url!)) _close();
+        },
+        onNavigationRequest: (request) {
+          if (_isCallback(request.url)) {
+            _close();
+            return NavigationDecision.prevent;
+          }
+          return NavigationDecision.navigate;
+        },
+      ))
+      ..loadRequest(Uri.parse(widget.paymentUrl));
+  }
+
+  bool _isCallback(String url) {
+    final u = url.toLowerCase();
+    return u.startsWith('https://linkskool.com') ||
+        u.startsWith('http://linkskool.com') ||
+        u.startsWith('https://www.linkskool.com') ||
+        u.startsWith('http://www.linkskool.com');
+  }
+
+  void _close() {
+    if (_hasClosed || !mounted) return;
+    _hasClosed = true;
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (_, __) => _close(),
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: const Color(0xFFFFA500),
+          title: const Text(
+            'Complete Payment',
+            style: TextStyle(color: Colors.white),
+          ),
+          leading: IconButton(
+            icon: const Icon(Icons.close, color: Colors.white),
+            onPressed: _close,
+          ),
+        ),
+        body: WebViewWidget(controller: _controller),
+      ),
+    );
+  }
 }

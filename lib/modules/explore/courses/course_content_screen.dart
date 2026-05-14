@@ -12,7 +12,7 @@ import 'package:linkschool/modules/providers/explore/courses/enrollment_provider
 import 'package:linkschool/modules/providers/explore/courses/lesson_performance_provider.dart';
 import 'package:linkschool/modules/model/explore/courses/lesson_performance_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'utils/course_payment_unavailable.dart';
+import 'course_payment_dialog.dart';
 import 'package:linkschool/modules/providers/explore/courses/cohort_provider.dart';
 import 'package:linkschool/modules/services/explore/courses/cohort_service.dart';
 import 'package:linkschool/modules/explore/courses/discussions/discussion_screen.dart';
@@ -49,6 +49,10 @@ class _CourseContentScreenState extends State<CourseContentScreen>
   bool _pendingShowAppOpenAd = false;
   int? _profileId;
 
+  int _resolvedCohortCost() {
+    return _parseMoneyToInt(_cohortProvider.cohort?.cost ?? '');
+  }
+
   NextCourseModel? nextCourse;
 
   String get _cohortIdString {
@@ -77,6 +81,11 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     final image = _cohortProvider.cohort?.imageUrl.trim() ?? '';
     if (image.isEmpty) return '';
     return image.startsWith('http') ? image : 'https://linkskool.net/$image';
+  }
+
+  int _parseMoneyToInt(String raw) {
+    final cleaned = raw.replaceAll(RegExp(r'[^0-9.]'), '');
+    return double.tryParse(cleaned)?.round() ?? 0;
   }
 
   bool _isTrialDaysExpired() {
@@ -137,7 +146,56 @@ class _CourseContentScreenState extends State<CourseContentScreen>
     bool navigateOnSuccess = true,
   }) {
     if (!mounted) return;
-    showCoursePaymentUnavailable(context);
+    final amount = _resolvedCohortCost();
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => CoursePaymentDialog(
+        amount: amount,
+        onPaymentSuccess: () {
+          Navigator.of(dialogContext).pop();
+          if (navigateOnSuccess) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => CourseLessonScreen(
+                  courseTitle: lesson.title,
+                  courseName: _courseTitle,
+                  courseId: _courseId,
+                  courseDescription: lesson.description,
+                  provider: _provider,
+                  videoUrl: lesson.videoUrl,
+                  assignmentUrl: null,
+                  assignmentDescription: null,
+                  materialUrl: null,
+                  zoomUrl: null,
+                  recordedUrl: null,
+                  classDate: null,
+                  profileId: _profileId,
+                  lessonId: lesson.id,
+                  cohortId: _cohortIdString,
+                  lessons: lessons,
+                  lessonIndex: index,
+                  onLessonCompleted: _markLessonCompleted,
+                ),
+              ),
+            );
+          }
+        },
+        onPaymentCompleted: (reference, amountPaid) async {
+          final paid = await _refreshPaymentStatus();
+          if (!paid && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Payment not confirmed yet. Please try again.'),
+                backgroundColor: Colors.orange,
+              ),
+            );
+          }
+          return paid;
+        },
+      ),
+    );
   }
 
   String _trialViewsKey() {
