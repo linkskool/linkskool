@@ -262,7 +262,7 @@ class CbtBillingService {
       if (apiKey.isEmpty) throw ('❌ API key not found in .env file');
 
       final response = await http.post(
-        Uri.parse('$apiBaseUrl/public/cbt/billing/google-play/verify'),
+        Uri.parse(baseUrl),
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -270,6 +270,7 @@ class CbtBillingService {
         },
         body: json.encode({
           'user_id': userId,
+          'method': 'google_play',
           'purchase_token': purchaseToken,
           'product_id': productId,
           'platform': 'android',

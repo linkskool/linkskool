@@ -149,7 +149,6 @@ class _AppInitializerState extends State<AppInitializer>
   }
 
   Future<void> _initializeServices() async {
-    debugPrint('Notification/deeplink services initializing');
     await NotificationNavigationService().initialize(appNavigatorKey);
 
     // Only handle initial link on true cold start (app not already running)
@@ -161,14 +160,11 @@ class _AppInitializerState extends State<AppInitializer>
         _recordAndHandle(initialLink);
       }
     }
-    debugPrint('Notification/deeplink services initialized');
   }
 
   void _initLinkListener() {
-    debugPrint('AppLinks uriLinkStream listener attached');
     _linkSub = _appLinks.uriLinkStream.listen(
       (uri) {
-        debugPrint('Deep link stream: $uri');
         _recordAndHandle(uri);
       },
       onError: (Object error) {},
@@ -181,12 +177,8 @@ class _AppInitializerState extends State<AppInitializer>
     if (_lastHandledDeepLink == uri && _lastHandledAt != null) {
       final diff = now.difference(_lastHandledAt!);
       if (diff < const Duration(seconds: 2)) {
-        debugPrint(
-            'Deep link DEDUPLICATED after ${diff.inMilliseconds}ms: $uri');
         return;
       }
-      debugPrint(
-          'Deep link SAME URI, but ${diff.inSeconds}s elapsed — allowing: $uri');
     }
 
     _lastHandledDeepLink = uri;
@@ -212,7 +204,6 @@ class _AppInitializerState extends State<AppInitializer>
     _iapSub = InAppPurchase.instance.purchaseStream.listen(
       _handlePurchaseUpdates,
       onError: (Object error) {
-        debugPrint('IAP stream error: $error');
       },
     );
   }
