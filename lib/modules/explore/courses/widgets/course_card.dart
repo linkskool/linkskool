@@ -4,6 +4,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:linkschool/modules/model/explore/courses/category_model.dart';
 import 'package:linkschool/modules/model/explore/courses/course_model.dart';
 
+import '../course_payment_availability.dart';
 import 'course_image_placeholder.dart';
 
 class ExploreCourseCard extends StatelessWidget {
@@ -98,7 +99,11 @@ class _CourseImage extends StatelessWidget {
           Positioned(
             top: 8,
             right: 8,
-            child: _PriceBadge(isFree: course.isFree, label: course.priceLabel),
+            child: _PriceBadge(
+              isFree: course.isFree,
+              label: course.priceLabel,
+              paymentsDisabled: CoursePaymentAvailability.paymentsDisabled,
+            ),
           ),
         ],
       ),
@@ -109,19 +114,32 @@ class _CourseImage extends StatelessWidget {
 class _PriceBadge extends StatelessWidget {
   final bool isFree;
   final String label;
+  final bool paymentsDisabled;
 
-  const _PriceBadge({required this.isFree, required this.label});
+  const _PriceBadge({
+    required this.isFree,
+    required this.label,
+    required this.paymentsDisabled,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: isFree ? Colors.green.shade600 : Colors.red.shade600,
+        color: isFree
+            ? Colors.green.shade600
+            : paymentsDisabled
+                ? const Color(0xFFF59E0B)
+                : Colors.red.shade600,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        isFree ? 'Free' : label,
+        isFree
+            ? 'Free'
+            : paymentsDisabled
+                ? 'Paused'
+                : label,
         style: const TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w700,
