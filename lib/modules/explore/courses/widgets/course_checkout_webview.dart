@@ -53,9 +53,8 @@ class _CourseCheckoutWebViewScreenState
   bool? _resultForUrl(String url) {
     final current = url.toLowerCase();
     final callback = widget.callbackUrl.toLowerCase();
-    final normalizedCallback = callback.startsWith('http')
-        ? callback
-        : 'https://$callback';
+    final normalizedCallback =
+        callback.startsWith('http') ? callback : 'https://$callback';
 
     if (callback.isNotEmpty &&
         (current.startsWith(callback) ||

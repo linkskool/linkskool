@@ -5,6 +5,7 @@ import 'package:linkschool/modules/providers/cbt_user_provider.dart';
 import 'package:linkschool/modules/providers/explore/courses/enrollment_provider.dart';
 import 'package:linkschool/modules/services/explore/courses/cohort_service.dart';
 import 'course_content_screen.dart';
+import 'course_payment_availability.dart';
 import 'course_waiting_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:linkschool/modules/providers/explore/courses/cohort_provider.dart';
@@ -126,6 +127,11 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     CohortModel cohort,
     EnrollmentProvider enrollmentProvider,
   ) async {
+    if (CoursePaymentAvailability.paymentsDisabled) {
+      CoursePaymentAvailability.showUnavailableMessage(context);
+      return;
+    }
+
     await _ensureProfileContext();
     try {
       // Step 1: enroll
@@ -170,9 +176,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
           await enrollmentProvider.checkCheckoutStatus(reference);
       if (!mounted) return;
 
-      final statusNextAction =
-          (statusResponse['data'] as Map<String, dynamic>?)?['nextAction']
-              as String?;
+      final statusNextAction = (statusResponse['data']
+          as Map<String, dynamic>?)?['nextAction'] as String?;
 
       if (statusNextAction == null || statusNextAction == 'payment') {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -190,8 +195,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
 
   Future<void> _openPaymentWebView(String paymentUrl) async {
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) =>
-          EnrollmentPaymentWebViewScreen(paymentUrl: paymentUrl),
+      builder: (_) => EnrollmentPaymentWebViewScreen(paymentUrl: paymentUrl),
     ));
   }
 
@@ -330,7 +334,9 @@ class _CourseDetailsBody extends StatelessWidget {
         enrollmentDeadline.isBefore(DateTime.now()) &&
         !isSelfPaced;
 
-    final showDualButtons = !isFree && hasValidTrial && !cohort.hasEnrolled;
+    final paymentsDisabled = CoursePaymentAvailability.paymentsDisabled;
+    final showDualButtons =
+        !paymentsDisabled && !isFree && hasValidTrial && !cohort.hasEnrolled;
     final sponsor = cohort.sponsor ?? cohort.courseName;
 
     return Scaffold(
@@ -399,7 +405,7 @@ class _CourseDetailsBody extends StatelessWidget {
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
                               )
-                            else ...[
+                            else if (!paymentsDisabled) ...[
                               if (discountedCost != null) ...[
                                 _MetaChip(
                                   label: discountedCost,
@@ -423,7 +429,14 @@ class _CourseDetailsBody extends StatelessWidget {
                                   icon: Icons.percent,
                                   color: const Color(0xFFEF4444),
                                 ),
-                            ],
+                            ] else
+                              const _MetaChip(
+                                label: 'Enrollment Paused',
+                                icon: Icons.lock_clock_outlined,
+                                color: Color(0xFFF59E0B),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
                             _MetaChip(
                               label: _formatLearningType(cohort.learningType),
                               icon: Icons.school_outlined,
@@ -523,7 +536,7 @@ class _CourseDetailsBody extends StatelessWidget {
                         const SizedBox(height: 28),
 
                         // Pricing (only for paid)
-                        if (!isFree) ...[
+                        if (!isFree && !paymentsDisabled) ...[
                           _SectionHeader(title: 'Pricing'),
                           const SizedBox(height: 14),
                           _PricingTable(
@@ -562,6 +575,7 @@ class _CourseDetailsBody extends StatelessWidget {
                 hasValidTrial: hasValidTrial,
                 isEnrollmentClosed: isEnrollmentClosed,
                 showDualButtons: showDualButtons,
+                paymentsDisabled: paymentsDisabled,
                 displayCost: discountedCost ?? displayCost,
                 enrollmentProvider: enrollmentProvider,
                 onFreeEnroll: () => onFreeEnroll(enrollmentProvider),
@@ -773,7 +787,6 @@ class _StrikethroughPriceBadge extends StatelessWidget {
     );
   }
 }
-
 
 class _SectionHeader extends StatelessWidget {
   final String title;
@@ -1142,6 +1155,7 @@ class _StickyBottomBar extends StatelessWidget {
   final bool hasValidTrial;
   final bool isEnrollmentClosed;
   final bool showDualButtons;
+  final bool paymentsDisabled;
   final String displayCost;
   final EnrollmentProvider enrollmentProvider;
   final VoidCallback onFreeEnroll;
@@ -1155,6 +1169,7 @@ class _StickyBottomBar extends StatelessWidget {
     required this.hasValidTrial,
     required this.isEnrollmentClosed,
     required this.showDualButtons,
+    required this.paymentsDisabled,
     required this.displayCost,
     required this.enrollmentProvider,
     required this.onFreeEnroll,
@@ -1211,6 +1226,36 @@ class _StickyBottomBar extends StatelessWidget {
           ),
           child: const Text(
             'Enrollment Closed',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+    }
+
+    if (!isFree && paymentsDisabled) {
+      if (hasValidTrial) {
+        return _ActionButton(
+          label: 'Start Free Trial',
+          onPressed: isLoading ? null : onTrialEnroll,
+          isLoading: isLoading,
+          isPrimary: true,
+        );
+      }
+
+      return SizedBox(
+        width: double.infinity,
+        height: 52,
+        child: ElevatedButton(
+          onPressed: null,
+          style: ElevatedButton.styleFrom(
+            disabledBackgroundColor: const Color(0xFFFFF7ED),
+            disabledForegroundColor: const Color(0xFFB45309),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            elevation: 0,
+          ),
+          child: const Text(
+            CoursePaymentAvailability.unavailableTitle,
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
         ),

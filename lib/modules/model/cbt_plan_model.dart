@@ -36,7 +36,7 @@ class CbtPlanModel {
               .toList() ??
           const [],
       googlePlayProductId:
-          json['google_play_product_id'] as String? ?? '',
+          json['product_id'] as String? ?? '',
     );
   }
 

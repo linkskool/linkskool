@@ -339,8 +339,6 @@ class _CbtPlansScreenState extends State<CbtPlansScreen> {
     setState(() => _isLaunchingPurchase = true);
 
     try {
-      // Product ID must match exactly what you create in Play Console.
-      // Convention: use the plan name lowercased + billing period, e.g. "linkskool_cbt_monthly"
       final productId = selectedPlan.googlePlayProductId;
 
       final response = await InAppPurchase.instance

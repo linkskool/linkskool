@@ -16,6 +16,7 @@ import 'package:linkschool/modules/widgets/network_dialog.dart';
 import 'package:linkschool/modules/providers/explore/courses/enrollment_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'course_details_screen.dart';
+import 'course_payment_availability.dart';
 import 'course_content_screen.dart';
 import 'course_waiting_screen.dart';
 import 'explore_courses_see_all_screen.dart';
@@ -388,6 +389,19 @@ class _ExploreCoursesState extends State<ExploreCourses>
           );
 
         case 'payment':
+          if (CoursePaymentAvailability.paymentsDisabled) {
+            CoursePaymentAvailability.showUnavailableMessage(context);
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => CourseDetailsScreen(
+                  cohortId: course.cohortId,
+                  slug: course.slug,
+                ),
+              ),
+            );
+            break;
+          }
           await _handlePaymentAction(course);
 
         case 'description':
@@ -443,6 +457,11 @@ class _ExploreCoursesState extends State<ExploreCourses>
   }
 
   Future<void> _handlePaymentAction(CourseModel course) async {
+    if (CoursePaymentAvailability.paymentsDisabled) {
+      CoursePaymentAvailability.showUnavailableMessage(context);
+      return;
+    }
+
     await _resolvePaymentContext();
     if (!mounted) return;
 
@@ -476,9 +495,8 @@ class _ExploreCoursesState extends State<ExploreCourses>
           await enrollmentProvider.checkCheckoutStatus(reference);
       if (!mounted) return;
 
-      final statusNextAction =
-          (statusResponse['data'] as Map<String, dynamic>?)?['nextAction']
-              as String?;
+      final statusNextAction = (statusResponse['data']
+          as Map<String, dynamic>?)?['nextAction'] as String?;
 
       if (statusNextAction == null || statusNextAction == 'payment') {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

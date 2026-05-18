@@ -11,6 +11,7 @@ import '../../providers/explore/courses/course_provider.dart';
 import '../../providers/explore/courses/enrollment_provider.dart';
 import 'course_content_screen.dart';
 import 'course_details_screen.dart';
+import 'course_payment_availability.dart';
 import 'course_waiting_screen.dart';
 import 'widgets/course_image_placeholder.dart';
 
@@ -41,7 +42,8 @@ class _ExploreEnrolledCoursesSeeAllScreenState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _resolvePaymentContext());
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _resolvePaymentContext());
   }
 
   Future<void> _resolvePaymentContext() async {
@@ -52,8 +54,8 @@ class _ExploreEnrolledCoursesSeeAllScreenState
     _email = user.email;
     final prefs = await SharedPreferences.getInstance();
     final savedId = prefs.getInt('active_profile_id');
-    _profileId = savedId ??
-        (user.profiles.isNotEmpty ? user.profiles.first.id : null);
+    _profileId =
+        savedId ?? (user.profiles.isNotEmpty ? user.profiles.first.id : null);
   }
 
   Future<void> _handleCourseTap(CourseModel course) async {
@@ -84,6 +86,19 @@ class _ExploreEnrolledCoursesSeeAllScreenState
         );
 
       case 'payment':
+        if (CoursePaymentAvailability.paymentsDisabled) {
+          CoursePaymentAvailability.showUnavailableMessage(context);
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CourseDetailsScreen(
+                cohortId: course.cohortId,
+                slug: course.slug,
+              ),
+            ),
+          );
+          break;
+        }
         await _handlePaymentAction(course);
         return;
 
@@ -108,6 +123,11 @@ class _ExploreEnrolledCoursesSeeAllScreenState
   }
 
   Future<void> _handlePaymentAction(CourseModel course) async {
+    if (CoursePaymentAvailability.paymentsDisabled) {
+      CoursePaymentAvailability.showUnavailableMessage(context);
+      return;
+    }
+
     await _resolvePaymentContext();
     if (!mounted) return;
 
@@ -141,9 +161,8 @@ class _ExploreEnrolledCoursesSeeAllScreenState
           await enrollmentProvider.checkCheckoutStatus(reference);
       if (!mounted) return;
 
-      final statusNextAction =
-          (statusResponse['data'] as Map<String, dynamic>?)?['nextAction']
-              as String?;
+      final statusNextAction = (statusResponse['data']
+          as Map<String, dynamic>?)?['nextAction'] as String?;
 
       if (statusNextAction == null || statusNextAction == 'payment') {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

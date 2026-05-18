@@ -14,6 +14,7 @@ import 'package:linkschool/modules/services/explore/courses/course_checkout_serv
 import 'package:linkschool/modules/services/user_profile_update_service.dart';
 import 'package:linkschool/modules/explore/courses/widgets/course_checkout_webview.dart';
 import 'package:linkschool/modules/widgets/user_profile_update_modal.dart';
+import 'course_payment_availability.dart';
 
 class CourseSelectionScreen extends StatefulWidget {
   final String slug;
@@ -228,6 +229,11 @@ class _CourseSelectionScreenState extends State<CourseSelectionScreen> {
   }
 
   Future<void> _handlePayNow(List<CourseModel> courses) async {
+    if (CoursePaymentAvailability.paymentsDisabled) {
+      CoursePaymentAvailability.showUnavailableMessage(context);
+      return;
+    }
+
     if (_isProcessingCheckout) return;
 
     final selectedCourses = courses
@@ -819,12 +825,16 @@ class _CourseSelectionScreenState extends State<CourseSelectionScreen> {
 
   String get _totalLabel {
     if (_selectedCount == 0) return '₦0';
+    if (CoursePaymentAvailability.paymentsDisabled) return 'Reserved';
     if (_total == 0) return 'Free';
     return '\u20A6${_total.toStringAsFixed(0).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')}';
   }
 
   String get _subLabel {
     if (_selectedCount == 0) return 'No course selected';
+    if (CoursePaymentAvailability.paymentsDisabled) {
+      return 'Payment temporarily unavailable';
+    }
     if (_paidCount == 0) return 'All free';
     return '$_paidCount paid course${_paidCount > 1 ? 's' : ''}';
   }
@@ -1158,43 +1168,45 @@ class _CourseSelectionScreenState extends State<CourseSelectionScreen> {
                         ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: _selectedCount == 0 || _isProcessingCheckout
-                      ? null
-                      : () async {
-                          await _handlePayNow(courses);
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
-                    disabledBackgroundColor: const Color(0xFFCBCBF6),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+              if (!CoursePaymentAvailability.paymentsDisabled) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _selectedCount == 0 || _isProcessingCheckout
+                        ? null
+                        : () async {
+                            await _handlePayNow(courses);
+                          },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF4F46E5),
+                      disabledBackgroundColor: const Color(0xFFCBCBF6),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      elevation: 0,
                     ),
-                    elevation: 0,
+                    child: _isProcessingCheckout &&
+                            _activeCheckoutAction == _CheckoutAction.pay
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Pay Now',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                   ),
-                  child: _isProcessingCheckout &&
-                          _activeCheckoutAction == _CheckoutAction.pay
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          'Pay Now',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
                 ),
-              ),
+              ],
             ],
           ),
         ],

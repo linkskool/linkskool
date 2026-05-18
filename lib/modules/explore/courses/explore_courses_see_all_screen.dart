@@ -14,6 +14,7 @@ import '../../providers/explore/courses/program_courses_provider.dart';
 import '../cbt/widgets/cbt_auth_dialog.dart';
 import 'course_content_screen.dart';
 import 'course_details_screen.dart';
+import 'course_payment_availability.dart';
 import 'widgets/course_image_placeholder.dart';
 import 'course_selection_screen.dart';
 import 'course_waiting_screen.dart';
@@ -62,7 +63,8 @@ class _ExploreCoursesSeeAllScreenState
     _email = user.email;
     final prefs = await SharedPreferences.getInstance();
     final savedId = prefs.getInt('active_profile_id');
-    _profileId = savedId ?? (user.profiles.isNotEmpty ? user.profiles.first.id : null);
+    _profileId =
+        savedId ?? (user.profiles.isNotEmpty ? user.profiles.first.id : null);
   }
 
   Future<void> _handleSignIn() async {
@@ -159,6 +161,19 @@ class _ExploreCoursesSeeAllScreenState
         );
 
       case 'payment':
+        if (CoursePaymentAvailability.paymentsDisabled) {
+          CoursePaymentAvailability.showUnavailableMessage(context);
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CourseDetailsScreen(
+                cohortId: course.cohortId,
+                slug: course.slug,
+              ),
+            ),
+          );
+          break;
+        }
         await _handlePaymentAction(course);
         return; // overrideNextAction already called inside; skip refresh below
 
@@ -190,6 +205,11 @@ class _ExploreCoursesSeeAllScreenState
   // ---------------------------------------------------------------------------
 
   Future<void> _handlePaymentAction(CourseModel course) async {
+    if (CoursePaymentAvailability.paymentsDisabled) {
+      CoursePaymentAvailability.showUnavailableMessage(context);
+      return;
+    }
+
     await _resolvePaymentContext();
     if (!mounted) return;
 
@@ -223,9 +243,8 @@ class _ExploreCoursesSeeAllScreenState
           await enrollmentProvider.checkCheckoutStatus(reference);
       if (!mounted) return;
 
-      final statusNextAction =
-          (statusResponse['data'] as Map<String, dynamic>?)?['nextAction']
-              as String?;
+      final statusNextAction = (statusResponse['data']
+          as Map<String, dynamic>?)?['nextAction'] as String?;
 
       if (statusNextAction == null || statusNextAction == 'payment') {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -294,8 +313,8 @@ class _ExploreCoursesSeeAllScreenState
               title: title,
             ),
             backgroundColor: const Color(0xFFF7F8FC),
-            body:
-                const Center(child: CircularProgressIndicator(color: Color(0xFFFFA500))),
+            body: const Center(
+                child: CircularProgressIndicator(color: Color(0xFFFFA500))),
           );
         }
 
@@ -358,7 +377,8 @@ class _ExploreCoursesSeeAllScreenState
                             Icon(
                               Icons.school_outlined,
                               size: 56,
-                              color: widget.categoryColor.withValues(alpha: 0.6),
+                              color:
+                                  widget.categoryColor.withValues(alpha: 0.6),
                             ),
                             const SizedBox(height: 16),
                             const Text(
