@@ -11,6 +11,7 @@ import '../../providers/explore/courses/course_provider.dart';
 import '../../providers/explore/courses/enrollment_provider.dart';
 import 'course_content_screen.dart';
 import 'course_details_screen.dart';
+import 'course_payment_availability.dart';
 import 'course_waiting_screen.dart';
 import 'widgets/course_image_placeholder.dart';
 
@@ -85,6 +86,19 @@ class _ExploreEnrolledCoursesSeeAllScreenState
         );
 
       case 'payment':
+        if (CoursePaymentAvailability.paymentsDisabled) {
+          CoursePaymentAvailability.showUnavailableMessage(context);
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CourseDetailsScreen(
+                cohortId: course.cohortId,
+                slug: course.slug,
+              ),
+            ),
+          );
+          break;
+        }
         await _handlePaymentAction(course);
         return;
 
@@ -109,6 +123,11 @@ class _ExploreEnrolledCoursesSeeAllScreenState
   }
 
   Future<void> _handlePaymentAction(CourseModel course) async {
+    if (CoursePaymentAvailability.paymentsDisabled) {
+      CoursePaymentAvailability.showUnavailableMessage(context);
+      return;
+    }
+
     await _resolvePaymentContext();
     if (!mounted) return;
 

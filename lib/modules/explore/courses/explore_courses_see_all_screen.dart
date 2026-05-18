@@ -14,6 +14,7 @@ import '../../providers/explore/courses/program_courses_provider.dart';
 import '../cbt/widgets/cbt_auth_dialog.dart';
 import 'course_content_screen.dart';
 import 'course_details_screen.dart';
+import 'course_payment_availability.dart';
 import 'widgets/course_image_placeholder.dart';
 import 'course_selection_screen.dart';
 import 'course_waiting_screen.dart';
@@ -160,6 +161,19 @@ class _ExploreCoursesSeeAllScreenState
         );
 
       case 'payment':
+        if (CoursePaymentAvailability.paymentsDisabled) {
+          CoursePaymentAvailability.showUnavailableMessage(context);
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CourseDetailsScreen(
+                cohortId: course.cohortId,
+                slug: course.slug,
+              ),
+            ),
+          );
+          break;
+        }
         await _handlePaymentAction(course);
         return; // overrideNextAction already called inside; skip refresh below
 
@@ -191,6 +205,11 @@ class _ExploreCoursesSeeAllScreenState
   // ---------------------------------------------------------------------------
 
   Future<void> _handlePaymentAction(CourseModel course) async {
+    if (CoursePaymentAvailability.paymentsDisabled) {
+      CoursePaymentAvailability.showUnavailableMessage(context);
+      return;
+    }
+
     await _resolvePaymentContext();
     if (!mounted) return;
 
