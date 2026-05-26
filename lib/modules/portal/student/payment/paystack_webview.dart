@@ -8,7 +8,6 @@ import 'package:linkschool/modules/common/app_colors.dart';
 class PaystackWebView extends StatefulWidget {
   final String checkoutUrl;
   final String reference;
-  final String dbName;
   final String invoiceId;
   final String regNo;
   final String name;
@@ -25,7 +24,6 @@ class PaystackWebView extends StatefulWidget {
     super.key,
     required this.checkoutUrl,
     required this.reference,
-    required this.dbName,
     required this.invoiceId,
     required this.regNo,
     required this.name,
@@ -45,21 +43,16 @@ class PaystackWebView extends StatefulWidget {
 
 class _PaystackWebViewState extends State<PaystackWebView> {
   late final WebViewController _controller;
-  // debug: track last url if needed
   bool _posted = false;
 
   @override
   void initState() {
     super.initState();
-
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
-          onUrlChange: (change) {
-            // Monitor URL changes for payment completion
-          },
-          onNavigationRequest: (navigation) => NavigationDecision.navigate,
+          onNavigationRequest: (_) => NavigationDecision.navigate,
         ),
       )
       ..loadRequest(Uri.parse(widget.checkoutUrl));
@@ -89,36 +82,23 @@ class _PaystackWebViewState extends State<PaystackWebView> {
       );
 
       if (!mounted) return;
-
       Navigator.popUntil(
         context,
         (route) =>
             route.settings.name == StudentPaymentHomeScreen.routeName ||
-            route
-                .isFirst, // Fallback to first route if StudentPaymentHomeScreen not found
+            route.isFirst,
       );
-    } catch (e) {
-      // Payment error - user will see snackbar from payment provider
+    } catch (_) {
+      // Payment error — user will see feedback from provider
     }
-  }
-
-  void _navigateBackToHomeScreen() async {
-    await _postPaymentData();
-    Navigator.popUntil(
-      context,
-      (route) =>
-          route.settings.name == StudentPaymentHomeScreen.routeName ||
-          route
-              .isFirst, // Fallback to first route if StudentPaymentHomeScreen not found
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     return WillPopScope(
       onWillPop: () async {
-        _navigateBackToHomeScreen();
-        return false; // Prevent default pop
+        await _postPaymentData();
+        return false;
       },
       child: Scaffold(
         appBar: AppBar(

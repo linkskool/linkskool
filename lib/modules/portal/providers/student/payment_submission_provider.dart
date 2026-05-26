@@ -3,6 +3,7 @@ import 'package:linkschool/modules/portal/services/student/payment_submission_se
 
 class PaymentProvider with ChangeNotifier {
   final PaymentSubmissionService _paymentService;
+
   PaymentProvider(this._paymentService);
 
   bool _isLoading = false;
@@ -13,6 +14,50 @@ class PaymentProvider with ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get isSuccess => _isSuccess;
 
+  /// Calls the server to initialize a Paystack transaction.
+  /// Returns the checkout URL and reference for the WebView.
+  Future<({String checkoutUrl, String reference})> initializeCheckout({
+    required String studentId,
+    required String invoiceId,
+    required int amount,
+    required String email,
+    required List<Map<String, dynamic>> invoiceDetails,
+    required int classId,
+    required int levelId,
+    required int year,
+    required int term,
+    required String regNo,
+    required String name,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final result = await _paymentService.initializeCheckout(
+        studentId: studentId,
+        invoiceId: invoiceId,
+        amount: amount,
+        email: email,
+        invoiceDetails: invoiceDetails,
+        classId: classId,
+        levelId: levelId,
+        year: year,
+        term: term,
+        regNo: regNo,
+        name: name,
+      );
+      return result;
+    } catch (e) {
+      _errorMessage = e.toString();
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Records the completed payment after the WebView flow finishes.
   Future<void> initializePayment({
     required String studentId,
     required String invoiceId,

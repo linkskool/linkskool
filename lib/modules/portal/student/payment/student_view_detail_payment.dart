@@ -1,14 +1,10 @@
-// StudentViewDetailPaymentDialog.dart
-
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/common/widgets/portal/profile/naira_icon.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
 import 'package:dotted_line/dotted_line.dart';
-
 import 'package:linkschool/modules/portal/model/student/payment_model.dart';
 import 'package:linkschool/modules/portal/providers/student/payment_submission_provider.dart';
 import 'package:linkschool/modules/portal/student/payment/paystack_webview.dart';
@@ -37,9 +33,13 @@ class _StudentViewDetailPaymentDialogState
   void initState() {
     super.initState();
     _selectedFees = List.generate(widget.invoice.details.length, (_) => false);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<PaymentProvider>(context, listen: false);
-    });
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _confirmEmailController.dispose();
+    super.dispose();
   }
 
   String _formatAmount(double amount) {
@@ -50,57 +50,9 @@ class _StudentViewDetailPaymentDialogState
   double _calculateSelectedTotal() {
     double total = 0;
     for (int i = 0; i < widget.invoice.details.length; i++) {
-      if (_selectedFees[i]) {
-        total += widget.invoice.details[i].feeAmount;
-      }
+      if (_selectedFees[i]) total += widget.invoice.details[i].feeAmount;
     }
     return total;
-  }
-
-  double _calculateUnselectedTotal() {
-    double total = 0;
-    for (int i = 0; i < widget.invoice.details.length; i++) {
-      if (!_selectedFees[i]) {
-        // Note the ! (NOT operator)
-        total += widget.invoice.details[i].feeAmount;
-      }
-    }
-    return total;
-  }
-
-  getuserdata() {
-    final userBox = Hive.box('userData');
-    final storedUserData =
-        userBox.get('userData') ?? userBox.get('loginResponse');
-    final processedData =
-        storedUserData is String ? json.decode(storedUserData) : storedUserData;
-    final response = processedData['response'] ?? processedData;
-    final data = response['data'] ?? response;
-    final user = data['profile'] ?? data;
-    return user;
-  }
-
-  getuserSettings() {
-    final userBox = Hive.box('userData');
-    final storedUserData =
-        userBox.get('userData') ?? userBox.get('loginResponse');
-    final processedData =
-        storedUserData is String ? json.decode(storedUserData) : storedUserData;
-    final response = processedData['response'] ?? processedData;
-    final data = response['data'] ?? response;
-    final settings = data['settings'] ?? data;
-    return settings;
-  }
-
-  getUserDb() {
-    final userBox = Hive.box('userData');
-    final storedUserData =
-        userBox.get('userData') ?? userBox.get('loginResponse');
-    final processedData =
-        storedUserData is String ? json.decode(storedUserData) : storedUserData;
-    final response = processedData['response'] ?? processedData;
-    final db = response['_db'] ?? '';
-    return db;
   }
 
   bool get _hasSelection => _selectedFees.contains(true);
@@ -118,10 +70,7 @@ class _StudentViewDetailPaymentDialogState
           children: [
             const Text(
               'Confirm Identity',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -158,48 +107,56 @@ class _StudentViewDetailPaymentDialogState
             Row(
               children: [
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed: () async {
-                      try {
-                        if (_emailController.text.isNotEmpty &&
-                            _emailController.text ==
-                                _confirmEmailController.text) {
-                          if (_calculateSelectedTotal() == 0) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content:
-                                      Text('Please select at least one fee.')),
-                            );
-                            return;
-                          }
-                          await initializePayment(
-                            _emailController.text,
-                            _calculateSelectedTotal().toInt(),
-                            '${widget.invoice.year} Term ${widget.invoice.termName} Fees',
-                          );
-                        }
-                      } catch (error) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Error: $error')),
-                        );
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2F55DD),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        'Proceed',
-                        style: AppTextStyles.normal500(
-                          fontSize: 16.0,
-                          color: AppColors.backgroundLight,
+                  child: Consumer<PaymentProvider>(
+                    builder: (context, paymentProvider, _) {
+                      return ElevatedButton(
+                        onPressed: paymentProvider.isLoading
+                            ? null
+                            : () async {
+                                if (_emailController.text.isEmpty ||
+                                    _emailController.text !=
+                                        _confirmEmailController.text) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content: Text('Emails do not match.')),
+                                  );
+                                  return;
+                                }
+                                if (_calculateSelectedTotal() == 0) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content: Text(
+                                            'Please select at least one fee.')),
+                                  );
+                                  return;
+                                }
+                                await _proceedToPayment(_emailController.text);
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2F55DD),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                      ),
-                    ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: paymentProvider.isLoading
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                      color: Colors.white, strokeWidth: 2),
+                                )
+                              : Text(
+                                  'Proceed',
+                                  style: AppTextStyles.normal500(
+                                    fontSize: 16.0,
+                                    color: AppColors.backgroundLight,
+                                  ),
+                                ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -210,70 +167,76 @@ class _StudentViewDetailPaymentDialogState
     );
   }
 
-  Future<void> initializePayment(
-      String email, int amount, String description) async {
-    const String paystackSecretKey =
-        'sk_test_b4681ae0b21bc31924009cefa8a3ee8fee0da634';
-    const url = 'https://api.paystack.co/transaction/initialize';
+  Future<void> _proceedToPayment(String email) async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final paymentProvider =
+        Provider.of<PaymentProvider>(context, listen: false);
+    final userBox = Hive.box('userData');
 
-    final response = await http.post(
-      Uri.parse(url),
-      headers: {
-        'Authorization': 'Bearer $paystackSecretKey',
-        'Content-Type': 'application/json',
-      },
-      body: json.encode({
-        'email': email,
-        'amount': amount * 100,
-        'metadata': {'description': description}
-      }),
-    );
+    final classId = int.parse(userBox.get('class_id') as String);
+    final levelId = int.parse(userBox.get('level_id') as String);
+    final regNo = userBox.get('registration_no') as String? ?? '';
+    final year = int.parse(auth.user!.settings.year);
+    final term = auth.user!.settings.term;
 
-    if (response.statusCode == 200) {
-      final data = json.decode(response.body);
-      final String paymentUrl = data['data']['authorization_url'];
-      final String paystackReference = data['data']['reference'];
+    final selectedDetails = widget.invoice.details
+        .asMap()
+        .entries
+        .where((entry) => _selectedFees[entry.key])
+        .map((entry) => {
+              'fee_id': entry.value.feeId,
+              'fee_name': entry.value.feeName,
+              'amount': entry.value.feeAmount.toString(),
+            })
+        .toList();
 
-      final user = getuserdata();
-      final settings = getuserSettings();
+    try {
+      final result = await paymentProvider.initializeCheckout(
+        studentId: auth.user!.id,
+        invoiceId: widget.invoice.id.toString(),
+        amount: _calculateSelectedTotal().toInt(),
+        email: email,
+        invoiceDetails: selectedDetails,
+        classId: classId,
+        levelId: levelId,
+        year: year,
+        term: term,
+        regNo: regNo,
+        name: auth.user!.name,
+      );
 
+      if (!mounted) return;
       Navigator.pop(context); // close bottom sheet
+
       Future.delayed(const Duration(milliseconds: 300), () {
+        if (!mounted) return;
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => PaystackWebView(
-              checkoutUrl: paymentUrl,
-              reference: paystackReference, // ✅ fixed
-              dbName: getUserDb(),
+              checkoutUrl: result.checkoutUrl,
+              reference: result.reference,
               invoiceId: widget.invoice.id.toString(),
-              regNo: user['registration_no'] ?? '',
-              name: user['name'] ?? '',
+              regNo: regNo,
+              name: auth.user!.name,
               amount: _calculateSelectedTotal().toInt(),
-              invoiceDetails: widget.invoice.details
-                  .asMap()
-                  .entries
-                  .where((entry) => _selectedFees[entry.key])
-                  .map((entry) => {
-                        "fee_id": entry.value.feeId,
-                        'fee_name': entry.value.feeName, // ✅ fixed
-                        'amount': entry.value.feeAmount.toString(),
-                      })
-                  .toList(),
-              classId: int.parse(user['class_id'].toString()),
-              levelId: int.parse(user['level_id'].toString()),
-              year: int.parse(settings['year'].toString()),
-              term: int.parse(settings['term'].toString()),
-              email: _emailController.text,
-              studentId: (user['id'] ?? user['student_id']).toString(),
+              invoiceDetails: selectedDetails,
+              classId: classId,
+              levelId: levelId,
+              year: year,
+              term: term,
+              email: email,
+              studentId: auth.user!.id,
             ),
           ),
         );
       });
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Payment failed: ${response.body}')),
-      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e')),
+        );
+      }
     }
   }
 
@@ -328,9 +291,7 @@ class _StudentViewDetailPaymentDialogState
                       ),
                       const SizedBox(height: 20),
                       const DottedLine(
-                        dashLength: 4,
-                        dashColor: Colors.grey,
-                      ),
+                          dashLength: 4, dashColor: Colors.grey),
                       Text(
                         'Select fees to pay',
                         style: AppTextStyles.normal400(
@@ -346,20 +307,20 @@ class _StudentViewDetailPaymentDialogState
                         itemBuilder: (context, index) {
                           final fee = widget.invoice.details[index];
                           return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4.0),
+                            padding:
+                                const EdgeInsets.symmetric(vertical: 4.0),
                             child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              mainAxisAlignment:
+                                  MainAxisAlignment.spaceBetween,
                               children: [
                                 Expanded(
                                   child: Row(
                                     children: [
                                       Checkbox(
                                         value: _selectedFees[index],
-                                        onChanged: (value) {
-                                          setState(() {
-                                            _selectedFees[index] = value!;
-                                          });
-                                        },
+                                        onChanged: (value) => setState(
+                                            () => _selectedFees[index] =
+                                                value!),
                                       ),
                                       Flexible(
                                         child: Text(
@@ -376,9 +337,8 @@ class _StudentViewDetailPaymentDialogState
                                 Row(
                                   children: [
                                     const NairaSvgIcon(
-                                      color: AppColors.backgroundDark,
-                                      size: 13,
-                                    ),
+                                        color: AppColors.backgroundDark,
+                                        size: 13),
                                     const SizedBox(width: 4),
                                     Text(
                                       _formatAmount(fee.feeAmount),
@@ -394,10 +354,7 @@ class _StudentViewDetailPaymentDialogState
                           );
                         },
                       ),
-                      const DottedLine(
-                        dashLength: 4,
-                        dashColor: Colors.grey,
-                      ),
+                      const DottedLine(dashLength: 4, dashColor: Colors.grey),
                       const SizedBox(height: 20),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -412,9 +369,7 @@ class _StudentViewDetailPaymentDialogState
                           Row(
                             children: [
                               const NairaSvgIcon(
-                                color: AppColors.backgroundDark,
-                                size: 16,
-                              ),
+                                  color: AppColors.backgroundDark, size: 16),
                               const SizedBox(width: 4),
                               Text(
                                 _formatAmount(_calculateSelectedTotal()),
@@ -440,17 +395,7 @@ class _StudentViewDetailPaymentDialogState
       bottomNavigationBar: Padding(
         padding: const EdgeInsets.all(16.0),
         child: ElevatedButton(
-          onPressed: () {
-            if (!_hasSelection) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Please select at least one fee to continue.'),
-                ),
-              );
-              return;
-            }
-            _showIdentityConfirmation();
-          },
+          onPressed: _hasSelection ? _showIdentityConfirmation : null,
           style: ElevatedButton.styleFrom(
             backgroundColor:
                 _hasSelection ? const Color(0xFF2F55DD) : Colors.grey,

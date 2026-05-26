@@ -1,7 +1,7 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:carousel_slider/carousel_slider.dart';
+import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 import 'package:linkschool/modules/portal/model/student/payment_model.dart';
 import 'package:linkschool/modules/portal/providers/student/payment_provider.dart';
 import 'package:linkschool/modules/portal/student/payment/see_all_payments.dart';
@@ -12,11 +12,7 @@ import 'package:linkschool/modules/common/widgets/portal/profile/naira_icon.dart
 import 'package:linkschool/modules/common/widgets/portal/student/student_customized_appbar.dart';
 import 'package:linkschool/modules/portal/student/payment/student_reciept_dialog.dart';
 import 'package:linkschool/modules/portal/student/payment/student_view_detail_payment.dart';
-import 'package:hive/hive.dart';
-import 'dart:convert';
 
-// Declare this in main.dart, not here:
-// final RouteObserver<PageRoute> routeObserver = RouteObserver<PageRoute>();
 final RouteObserver<PageRoute> routeObserver = RouteObserver<PageRoute>();
 
 class StudentPaymentHomeScreen extends StatefulWidget {
@@ -37,18 +33,6 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
     with RouteAware {
   int _currentCardIndex = 0;
   late double opacity;
-  int? studentId = 0;
-  String studentName = 'Student'; // Default fallback name
-  int? creatorId;
-  String? creatorName;
-  int? academicTerm;
-  String? userRole;
-
-  String _formatSchoolSession(String year) {
-    // Example: "2024" -> "2023/2024"
-    int y = int.tryParse(year) ?? DateTime.now().year;
-    return '${y - 1}/$y';
-  }
 
   String _formatAmount(double amount) {
     return amount.toStringAsFixed(2).replaceAllMapped(
@@ -57,133 +41,19 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
         );
   }
 
-  Future<void> _loadUserData() async {
-    try {
-      final userBox = Hive.box('userData');
-      final storedUserData =
-          userBox.get('userData') ?? userBox.get('loginResponse');
-      final dataMap = storedUserData is String
-          ? json.decode(storedUserData)
-          : storedUserData as Map<String, dynamic>;
-      final data = dataMap['response']?['data'] ?? dataMap['data'] ?? {};
-      final profile = data['profile'] ?? {};
-      final settings = data['settings'] ?? {};
-
-      setState(() {
-        studentId =
-            int.tryParse(profile['id'].toString()) ?? 0; // Adjust to student ID
-        creatorName = profile['name']?.toString() ?? 'Student';
-        userRole = profile['role']?.toString() ?? 'student';
-        academicTerm = int.tryParse(settings['term'].toString()) ?? 0;
-      });
-    } catch (e) {
-      if (mounted) {
-        //  CustomToaster.toastError(context, 'Error', 'Failed to load user data');
-      }
-    }
-  }
-
   @override
   void initState() {
     super.initState();
-    _loadUserData();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _fetchStudentName();
+      final auth = Provider.of<AuthProvider>(context, listen: false);
       Provider.of<InvoiceProvider>(context, listen: false)
-          .fetchInvoiceData(studentId.toString());
+          .fetchInvoiceData(auth.user!.id);
     });
-  }
-
-  // Fetch student name from payments or Hive
-  void _fetchStudentName() {
-    try {
-      final invoiceProvider =
-          Provider.of<InvoiceProvider>(context, listen: false);
-      // Try to get name from payments first
-      if (invoiceProvider.payments != null &&
-          invoiceProvider.payments!.isNotEmpty) {
-        setState(() {
-          studentName = invoiceProvider.payments!.first.name;
-        });
-        return;
-      }
-      // Fallback to Hive if no payments are available
-      final userBox = Hive.box('userData');
-      final storedUserData =
-          userBox.get('userData') ?? userBox.get('loginResponse');
-      final processedData = storedUserData is String
-          ? json.decode(storedUserData)
-          : storedUserData;
-      final response = processedData['response'] ?? processedData;
-      final data = response['data'] ?? response;
-      setState(() {
-        studentName = data['name']?.toString() ??
-            'Student'; // Adjust key based on your API response
-      });
-    } catch (e) {
-      // Intentionally ignored.
-    }
-  }
-
-  Future<void> _refreshData() async {
-    final provider = Provider.of<InvoiceProvider>(context, listen: false);
-    await provider.fetchInvoiceData(studentId.toString());
-    setState(() {
-      _currentCardIndex = 0;
-    });
-    _fetchStudentName(); // Refresh name as well
-  }
-
-  // This runs when user returns to this screen
-  @override
-  void didPopNext() {
-    _refreshData();
-    if (mounted) {
-      setState(() {
-        _currentCardIndex = 0;
-      });
-    }
-    super.didPopNext();
-  }
-
-  Widget _buildEmptyStateCard() {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.credit_card_off_rounded,
-            size: 48,
-            color: Colors.white,
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'No Fees Due',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'You don\'t have any pending payments at this time',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.white,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Subscribe this screen to the RouteObserver
     routeObserver.subscribe(this, ModalRoute.of(context)! as PageRoute);
   }
 
@@ -191,6 +61,19 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
   void dispose() {
     routeObserver.unsubscribe(this);
     super.dispose();
+  }
+
+  @override
+  void didPopNext() {
+    _refreshData();
+    super.didPopNext();
+  }
+
+  Future<void> _refreshData() async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    await Provider.of<InvoiceProvider>(context, listen: false)
+        .fetchInvoiceData(auth.user!.id);
+    if (mounted) setState(() => _currentCardIndex = 0);
   }
 
   void _navigateToViewDetailDialog(Invoice invoice) {
@@ -204,41 +87,54 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
   void _showReceiptDialog(Payment payment) {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
-        return StudentRecieptDialog(payment: payment);
-      },
+      builder: (context) => StudentRecieptDialog(payment: payment),
+    );
+  }
+
+  Widget _buildEmptyStateCard() {
+    return const Padding(
+      padding: EdgeInsets.all(16.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.credit_card_off_rounded, size: 48, color: Colors.white),
+          SizedBox(height: 10),
+          Text(
+            'No Fees Due',
+            style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: Colors.white),
+          ),
+          SizedBox(height: 2),
+          Text(
+            "You don't have any pending payments at this time",
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, color: Colors.white),
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
     final invoiceProvider = Provider.of<InvoiceProvider>(context);
-    final Brightness brightness = Theme.of(context).brightness;
+    final brightness = Theme.of(context).brightness;
     opacity = brightness == Brightness.light ? 0.1 : 0.15;
-    String getFirstName(String fullName) {
-      return fullName.trim().split(' ').last;
-    }
 
-    // Create a dummy invoice if none exists
-    final invoices =
-        (invoiceProvider.invoices == null || invoiceProvider.invoices!.isEmpty)
-            ? [
-                Invoice(
-                  id: 0,
-                  details: [],
-                  amount: 0.0,
-                  year: _formatSchoolSession(DateTime.now().year.toString()),
-                  term: null,
-                )
-              ]
-            : invoiceProvider.invoices!;
+    final studentName = auth.user!.name;
+
+    final invoices = (invoiceProvider.invoices?.isEmpty ?? true)
+        ? [Invoice(id: 0, details: [], amount: 0.0, year: '', term: null)]
+        : invoiceProvider.invoices!;
 
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: CustomStudentAppBar(
         title: 'Welcome',
-        subtitle: getFirstName(creatorName.toString()),
-        // Use dynamic name here
+        subtitle: studentName,
         showNotification: false,
         showSettings: false,
       ),
@@ -271,34 +167,27 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
                     viewportFraction: 0.93,
                     enableInfiniteScroll: invoices.length > 1,
                     autoPlay: invoices.length > 1,
-                    onPageChanged: (index, reason) {
-                      setState(() {
-                        _currentCardIndex = index;
-                      });
-                    },
+                    onPageChanged: (index, _) =>
+                        setState(() => _currentCardIndex = index),
                   ),
                   items: invoices.map((invoice) {
                     return Builder(
-                      builder: (BuildContext context) {
-                        // Check if this is the empty state invoice
+                      builder: (context) {
                         final isEmptyState =
-                            invoice.amount == 0.0 && invoice.id == 0;
-
+                            invoice.id == 0 && invoice.amount == 0.0;
                         return Padding(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8.0, vertical: 10.0),
                           child: Container(
                             width: double.infinity,
                             decoration: BoxDecoration(
-                              color: isEmptyState
-                                  ? AppColors.eLearningBtnColor1
-                                  : AppColors.eLearningBtnColor1,
+                              color: AppColors.eLearningBtnColor1,
                               borderRadius: BorderRadius.circular(16),
                               boxShadow: isEmptyState
                                   ? [
                                       BoxShadow(
-                                        color: Colors.black
-                                            .withValues(alpha: 0.05),
+                                        color:
+                                            Colors.black.withValues(alpha: 0.05),
                                         blurRadius: 10,
                                         offset: const Offset(0, 4),
                                       )
@@ -331,9 +220,8 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
                                             Row(
                                               children: [
                                                 const NairaSvgIcon(
-                                                  color: Colors.white,
-                                                  size: 25,
-                                                ),
+                                                    color: Colors.white,
+                                                    size: 25),
                                                 Text(
                                                   _formatAmount(invoice.amount),
                                                   style:
@@ -387,13 +275,11 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
                     );
                   }).toList(),
                 ),
-                // Show pagination dots only when there are multiple real invoices
                 if (invoices.length > 1 ||
                     (invoices.length == 1 && invoices[0].amount > 0))
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: invoices.asMap().keys.map((index) {
-                      // Don't show dot for empty state if it's the only item
                       if (invoices.length == 1 && invoices[0].amount == 0.0) {
                         return const SizedBox.shrink();
                       }
@@ -419,20 +305,17 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
                   children: [
                     const Text(
                       'Payment History',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     TextButton(
-                      onPressed: () {
-                        final payments = invoiceProvider.payments ?? [];
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                PaymentHistorySeeAllScreen(payments: payments),
-                          ),
-                        );
-                      },
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PaymentHistorySeeAllScreen(
+                              payments: invoiceProvider.payments ?? []),
+                        ),
+                      ),
                       child: const Text('See all'),
                     ),
                   ],
@@ -457,30 +340,27 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
               else
                 Column(
                   children: (invoiceProvider.payments!
-                        ..sort(
-                          (a, b) => b.date.compareTo(a.date), // Newest first
-                        ))
-                      .take(10) // Show only latest 10
+                        ..sort((a, b) => b.date.compareTo(a.date)))
+                      .take(10)
                       .toList()
                       .asMap()
                       .entries
-                      .map((entry) {
-                    final index = entry.key;
-                    final payment = entry.value;
-
-                    return Column(
-                      children: [
-                        PaymentHistoryItem(
-                          payment: payment,
-                          onTap: () => _showReceiptDialog(payment),
-                        ),
-                        if (index != 9 &&
-                            index != (invoiceProvider.payments!.length - 1))
-                          const Divider(
-                              color: Colors.grey, thickness: 0.5, height: 1),
-                      ],
-                    );
-                  }).toList(),
+                      .map((entry) => Column(
+                            children: [
+                              PaymentHistoryItem(
+                                payment: entry.value,
+                                onTap: () => _showReceiptDialog(entry.value),
+                              ),
+                              if (entry.key != 9 &&
+                                  entry.key !=
+                                      (invoiceProvider.payments!.length - 1))
+                                const Divider(
+                                    color: Colors.grey,
+                                    thickness: 0.5,
+                                    height: 1),
+                            ],
+                          ))
+                      .toList(),
                 ),
             ],
           ),
@@ -549,9 +429,7 @@ class PaymentHistoryItem extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const NairaSvgIcon(
-                  color: AppColors.paymentTxtColor5,
-                  size: 16,
-                ),
+                    color: AppColors.paymentTxtColor5, size: 16),
                 const SizedBox(width: 2),
                 Text(
                   _formatAmount(payment.amount),

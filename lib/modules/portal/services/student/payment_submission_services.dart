@@ -1,24 +1,73 @@
-// lib/modules/services/student/payment_submission_service.dart
-
-import 'dart:convert';
-
+import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
 
 class PaymentSubmissionService {
   final ApiService _apiService;
-  PaymentSubmissionService(this._apiService);
-  getuserdata() {
-    final userBox = Hive.box('userData');
-    final storedUserData =
-        userBox.get('userData') ?? userBox.get('loginResponse');
-    final processedData =
-        storedUserData is String ? json.decode(storedUserData) : storedUserData;
-    final response = processedData['response'] ?? processedData;
 
-    return response;
+  PaymentSubmissionService(this._apiService);
+
+  /// Calls the server to initialize a Paystack transaction.
+  /// Returns the checkout URL and reference to open in the WebView.
+  Future<({String checkoutUrl, String reference})> initializeCheckout({
+    required String studentId,
+    required String invoiceId,
+    required int amount,
+    required String email,
+    required List<Map<String, dynamic>> invoiceDetails,
+    required int classId,
+    required int levelId,
+    required int year,
+    required int term,
+    required String regNo,
+    required String name,
+  }) async {
+    final db = Hive.box('userData').get('_db') as String;
+
+    final response = await _apiService.post<Map<String, dynamic>>(
+      endpoint: 'portal/students/$studentId/initialize-payment',
+      body: {
+        'invoice_id': invoiceId,
+        'amount': amount,
+        'email': email,
+        'invoice_details': invoiceDetails,
+        'class_id': classId,
+        'level_id': levelId,
+        'year': year,
+        'term': term,
+        'reg_no': regNo,
+        'name': name,
+        'type': 'online',
+        '_db': db,
+      },
+    );
+
+    if (kDebugMode) {
+      debugPrint(
+        '[PaymentSubmissionService] initialize-payment response: '
+        'statusCode=${response.statusCode}, '
+        'success=${response.success}, '
+        'message=${response.message}, '
+        'rawData=${response.rawData}',
+      );
+    }
+
+    if (!response.success) {
+      throw Exception('Failed to initialize payment: ${response.message}');
+    }
+
+    final data = response.rawData?['data'] ?? response.rawData ?? {};
+    final checkoutUrl = data['authorization_url']?.toString() ?? data['checkout_url']?.toString();
+    final reference = data['reference']?.toString();
+
+    if (checkoutUrl == null || reference == null) {
+      throw Exception('Server did not return a checkout URL or reference.');
+    }
+
+    return (checkoutUrl: checkoutUrl, reference: reference);
   }
 
+  /// Records the completed payment after the WebView flow finishes.
   Future<void> submitPayment({
     required String studentId,
     required String invoiceId,
@@ -33,115 +82,30 @@ class PaymentSubmissionService {
     required int term,
     required String email,
   }) async {
-    final token = getuserdata()['token'] as String;
-    final dbName = getuserdata()['_db'] ?? 'aalmgzmy_linkskoo_practice';
-    _apiService.setAuthToken(token);
+    final db = Hive.box('userData').get('_db') as String;
 
-    final paymentData = {
-      'invoice_id': invoiceId,
-      'reference': reference,
-      'reg_no': regNo,
-      'name': name,
-      'amount': amount,
-      'invoice_details': invoiceDetails,
-      'class_id': classId,
-      'level_id': levelId,
-      'year': year,
-      "type": "online",
-      'term': term,
-      '_db': dbName,
-      'email': email,
-      'student_id': studentId,
-    };
+    final response = await _apiService.post<Map<String, dynamic>>(
+      endpoint: 'portal/students/$studentId/make-payment',
+      body: {
+        'invoice_id': invoiceId,
+        'reference': reference,
+        'reg_no': regNo,
+        'name': name,
+        'amount': amount,
+        'invoice_details': invoiceDetails,
+        'class_id': classId,
+        'level_id': levelId,
+        'year': year,
+        'term': term,
+        'type': 'online',
+        'email': email,
+        'student_id': studentId,
+        '_db': db,
+      },
+    );
 
-    try {
-      final response = await _apiService.post<Map<String, dynamic>>(
-        endpoint: 'portal/students/$studentId/make-payment',
-        body: paymentData,
-      );
-
-      if (!response.success) {
-        throw Exception("Failed to submit payment: ${response.message}");
-      } else {}
-    } catch (e) {
-      throw Exception("Failed to submit payment: $e");
+    if (!response.success) {
+      throw Exception('Failed to submit payment: ${response.message}');
     }
   }
 }
-
-// import 'dart:convert';
-
-// import 'package:hive/hive.dart';
-// import 'package:linkschool/modules/services/api/api_service.dart';
-
-// class PaymentSubmissionService {
-//   final ApiService _apiService;
-
-//   PaymentSubmissionService(this._apiService);
-
-//       getuserdata(){
-//     final userBox = Hive.box('userData');
-//     final storedUserData =
-//         userBox.get('userData') ?? userBox.get('loginResponse');
-//     final processedData = storedUserData is String
-//         ? json.decode(storedUserData)
-//         : storedUserData;
-//     final response = processedData['response'] ?? processedData;
-
-//     return response;
-//   }
-
-//   Future<ApiResponse<dynamic>> submitPayment({
-//     required String studentId,
-//     required String invoiceId,
-//     required String reference,
-//     required String regNo,
-//     required String name,
-//     required double amount,
-//     required List<Map<String, dynamic>> fees,
-//     required int classId,
-//     required int levelId,
-//     required int year,
-//     required String email,
-//     required int term,
-//   }) async {
-//     try {
-//       final response = await _apiService.post(
-//         endpoint: 'https://linkskool.net/api/v3/portal/students/$studentId/make-payment',
-//         body: {
-//           "invoice_id": invoiceId,
-//           "reference": reference,
-//           "reg_no": regNo,
-//           "name": name,
-//           "amount": amount,
-//           "fees": fees,
-//           "class_id": classId,
-//           "level_id": levelId,
-//           "year": year,
-//           "term": term,
-//           "_db":  getuserdata()['_db'],
-//         },
-//       );
-
-//       if (response.success) {
-//         return ApiResponse<dynamic>(
-//           success: true,
-//           message: 'Payment submitted successfully',
-//           statusCode: response.statusCode,
-//           data: response.rawData,
-//           rawData: response.rawData,
-//         );
-//       } else {
-//         return ApiResponse<dynamic>.error(
-//           response.message,
-//           response.statusCode,
-//         );
-//       }
-//     } catch (e) {
-//       return ApiResponse<dynamic>.error(
-//         'Failed to submit payment: ${e.toString()}',
-//         500,
-//       );
-//     }
-//   }
-// }
