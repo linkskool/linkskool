@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:linkschool/modules/portal/admin/payment/receipt/utils/payment_amount_formatter.dart';
+import 'package:linkschool/modules/common/utils/payment_amount_formatter.dart';
 import 'package:linkschool/modules/portal/admin/payment/receipt/widgets/receipt_empty_state.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';

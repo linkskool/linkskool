@@ -7,19 +7,10 @@ import 'package:linkschool/modules/portal/student/payment/student_view_detail_pa
 import 'package:provider/provider.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
+import 'package:linkschool/modules/common/utils/payment_amount_formatter.dart';
 import 'package:linkschool/modules/common/widgets/portal/student/student_customized_appbar.dart';
 
 final RouteObserver<PageRoute> routeObserver = RouteObserver<PageRoute>();
-
-String _fmt(double amount) {
-  final isNegative = amount < 0;
-  final parts = amount.abs().toStringAsFixed(2).split('.');
-  final whole = parts.first.replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (m) => ',',
-  );
-  return '${isNegative ? '-' : ''}₦$whole.${parts.last}';
-}
 
 class StudentPaymentHomeScreen extends StatefulWidget {
   static const String routeName = '/student_payment_home';
@@ -250,7 +241,7 @@ class _InvoiceCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            _fmt(invoice.amountDue),
+            formatPaymentAmount(invoice.amountDue),
             style: AppTextStyles.normal700(
               fontSize: 28,
               color: Colors.white,
@@ -275,7 +266,7 @@ class _InvoiceCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${_fmt(invoice.amountPaid)} paid of ${_fmt(invoice.amount)}',
+                      '${formatPaymentAmount(invoice.amountPaid)} paid of ${formatPaymentAmount(invoice.amount)}',
                       style: AppTextStyles.normal400(
                         fontSize: 11,
                         color: Colors.white.withValues(alpha: 0.65),

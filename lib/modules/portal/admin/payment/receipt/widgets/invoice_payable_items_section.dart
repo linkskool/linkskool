@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/portal/admin/payment/receipt/controllers/invoice_details_controller.dart';
-import 'package:linkschool/modules/portal/admin/payment/receipt/utils/payment_amount_formatter.dart';
+import 'package:linkschool/modules/common/utils/payment_amount_formatter.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/portal/model/admin/payment_model.dart';

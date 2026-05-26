@@ -3,18 +3,11 @@ import 'package:hive/hive.dart';
 import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
+import 'package:linkschool/modules/common/utils/payment_amount_formatter.dart';
 import 'package:linkschool/modules/portal/model/student/payment_model.dart';
 import 'package:linkschool/modules/portal/providers/student/payment_submission_provider.dart';
 import 'package:linkschool/modules/portal/student/payment/paystack_webview.dart';
 import 'package:provider/provider.dart';
-
-// ─── local formatter (no admin dependency) ───────────────────────────────────
-String _fmt(double amount) {
-  final parts = amount.abs().toStringAsFixed(2).split('.');
-  final whole = parts.first
-      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
-  return '${amount < 0 ? '-' : ''}₦$whole.${parts.last}';
-}
 
 // ─── screen ──────────────────────────────────────────────────────────────────
 class StudentViewDetailPaymentDialog extends StatefulWidget {
@@ -272,16 +265,16 @@ class _InvoiceSummaryCard extends StatelessWidget {
             children: [
               Expanded(
                   child: _AmountPill(
-                      label: 'Invoiced', value: _fmt(invoice.amount))),
+                      label: 'Invoiced', value: formatPaymentAmount(invoice.amount))),
               const SizedBox(width: 8),
               Expanded(
                   child: _AmountPill(
-                      label: 'Paid', value: _fmt(invoice.amountPaid))),
+                      label: 'Paid', value: formatPaymentAmount(invoice.amountPaid))),
             ],
           ),
           const SizedBox(height: 8),
           _AmountPill(
-              label: 'Balance Due', value: _fmt(invoice.amountDue)),
+              label: 'Balance Due', value: formatPaymentAmount(invoice.amountDue)),
         ],
       ),
     );
@@ -342,8 +335,8 @@ class _PartialPaymentNotice extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Partial payment of ${_fmt(invoice.amountPaid)} has been made. '
-              '${_fmt(invoice.amountDue)} is still outstanding.',
+              'Partial payment of ${formatPaymentAmount(invoice.amountPaid)} has been made. '
+              '${formatPaymentAmount(invoice.amountDue)} is still outstanding.',
               style: AppTextStyles.normal400(
                   fontSize: 12, color: Color(0xFF92400E)),
             ),
@@ -475,7 +468,7 @@ class _FeeItemTile extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  _fmt(fee.amount),
+                  formatPaymentAmount(fee.amount),
                   style: AppTextStyles.normal700(
                       fontSize: 14, color: AppColors.backgroundDark),
                 ),
@@ -522,7 +515,7 @@ class _ActionBar extends StatelessWidget {
                     style: AppTextStyles.normal600(
                         fontSize: 15, color: AppColors.backgroundDark)),
                 Text(
-                  _fmt(selectedTotal),
+                  formatPaymentAmount(selectedTotal),
                   style: AppTextStyles.normal700(
                       fontSize: 20, color: const Color(0xFFC2410C)),
                 ),
@@ -602,7 +595,7 @@ class _PaidItemsSheet extends StatelessWidget {
                               fontSize: 14,
                               color: AppColors.backgroundDark)),
                     ),
-                    Text(_fmt(item.amount),
+                    Text(formatPaymentAmount(item.amount),
                         style: AppTextStyles.normal700(
                             fontSize: 14,
                             color: AppColors.backgroundDark)),
@@ -688,7 +681,7 @@ class _EmailConfirmSheetState extends State<_EmailConfirmSheet> {
                   fontSize: 18, color: AppColors.backgroundDark)),
           const SizedBox(height: 4),
           Text(
-            'You are paying ${_fmt(widget.selectedTotal)}',
+            'You are paying ${formatPaymentAmount(widget.selectedTotal)}',
             style: AppTextStyles.normal400(
                 fontSize: 13, color: AppColors.text10Light),
           ),

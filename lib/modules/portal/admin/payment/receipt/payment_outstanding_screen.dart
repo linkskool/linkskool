@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/portal/admin/payment/receipt/student_outstanding_invoices_screen.dart';
 import 'package:linkschool/modules/portal/admin/payment/receipt/invoice_details_screen.dart';
-import 'package:linkschool/modules/portal/admin/payment/receipt/utils/payment_amount_formatter.dart';
+import 'package:linkschool/modules/common/utils/payment_amount_formatter.dart';
 import 'package:linkschool/modules/portal/admin/payment/receipt/widgets/paid_invoice_class_sheet.dart';
 import 'package:linkschool/modules/portal/admin/payment/receipt/widgets/payment_received_search_field.dart';
 import 'package:linkschool/modules/common/app_colors.dart';

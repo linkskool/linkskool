@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:linkschool/modules/portal/admin/payment/receipt/utils/payment_amount_formatter.dart';
+import 'package:linkschool/modules/common/utils/payment_amount_formatter.dart';
 import 'package:linkschool/modules/portal/admin/payment/receipt/widgets/partial_payment_notice.dart';
 import 'package:linkschool/modules/portal/admin/payment/receipt/widgets/payable_items_preview.dart';
 import 'package:linkschool/modules/portal/admin/payment/receipt/widgets/payment_amount_pill.dart';
