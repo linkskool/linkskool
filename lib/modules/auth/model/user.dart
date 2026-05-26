@@ -104,9 +104,9 @@ class Class {
 
   factory Class.fromJson(Map<String, dynamic> json) {
     return Class(
-      id: json['id'] ?? 0,
-      className: json['class_name'] ?? '',
-      levelId: json['level_id'] ?? 0,
+      id: json['id'],
+      className: json['class_name'],
+      levelId: json['level_id'],
       formTeacher: json['form_teacher']?.toString(),
     );
   }
@@ -132,8 +132,8 @@ class Level {
 
   factory Level.fromJson(Map<String, dynamic> json) {
     return Level(
-      id: json['id'] ?? 0,
-      levelName: json['level_name'] ?? '',
+      id: json['id'],
+      levelName: json['level_name'],
     );
   }
 

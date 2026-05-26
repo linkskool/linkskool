@@ -335,11 +335,17 @@ void _registerDeferredServices() {
 
 // *************************************************************************
 
-//  Rgister invoice service and provider
+//  Register invoice service and provider
   locator.registerLazySingleton<InvoiceService>(
       () => InvoiceService(locator<ApiService>()));
   locator.registerLazySingleton<InvoiceProvider>(
       () => InvoiceProvider(locator<InvoiceService>()));
+
+  // Register payment history service and provider
+  locator.registerLazySingleton<PaymentHistoryService>(
+      () => PaymentHistoryService(locator<ApiService>()));
+  locator.registerLazySingleton<PaymentHistoryProvider>(
+      () => PaymentHistoryProvider(locator<PaymentHistoryService>()));
   // Register GradeService with ApiService dependency
   locator.registerLazySingleton<GradeService>(
       () => GradeService(locator<ApiService>()));

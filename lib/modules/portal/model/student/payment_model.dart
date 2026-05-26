@@ -87,6 +87,108 @@ class StudentInvoice {
   String get sessionText => '${year - 1}/$year Session';
 }
 
+// ─── Payment History ─────────────────────────────────────────────────────────
+
+class PaymentHistoryItem {
+  final int id;
+  final String reference;
+  final double amount;
+  final String feeName;
+  final String paymentDate;
+  final String status;
+  final int term;
+  final int year;
+
+  const PaymentHistoryItem({
+    required this.id,
+    required this.reference,
+    required this.amount,
+    required this.feeName,
+    required this.paymentDate,
+    required this.status,
+    required this.term,
+    required this.year,
+  });
+
+  factory PaymentHistoryItem.fromJson(Map<String, dynamic> json) {
+    return PaymentHistoryItem(
+      id: _intValue(json['id']),
+      reference: json['reference']?.toString() ?? '',
+      amount: _doubleValue(json['amount']),
+      feeName: json['fee_name']?.toString() ??
+          json['description']?.toString() ??
+          json['name']?.toString() ??
+          '',
+      paymentDate: json['payment_date']?.toString() ??
+          json['created_at']?.toString() ??
+          json['date']?.toString() ??
+          '',
+      status: json['status']?.toString() ?? '',
+      term: _intValue(json['term']),
+      year: _intValue(json['year']),
+    );
+  }
+
+  String get termLabel {
+    switch (term) {
+      case 1:
+        return 'First Term';
+      case 2:
+        return 'Second Term';
+      case 3:
+        return 'Third Term';
+      default:
+        return term > 0 ? 'Term $term' : '';
+    }
+  }
+
+  bool get isSuccess =>
+      status.toLowerCase() == 'success' || status.toLowerCase() == 'paid';
+}
+
+class PaymentHistoryPage {
+  final List<PaymentHistoryItem> items;
+  final int total;
+  final int page;
+  final int totalPages;
+
+  const PaymentHistoryPage({
+    required this.items,
+    required this.total,
+    required this.page,
+    required this.totalPages,
+  });
+
+  factory PaymentHistoryPage.fromJson(Map<String, dynamic> json) {
+    final raw = json['data'];
+    List<dynamic> rawItems;
+    Map<String, dynamic>? pagination;
+
+    if (raw is List) {
+      rawItems = raw;
+    } else if (raw is Map) {
+      rawItems = (raw['items'] ?? raw['data'] ?? []) as List<dynamic>;
+      final pg = raw['pagination'] ?? raw['meta'] ?? raw;
+      if (pg is Map) pagination = Map<String, dynamic>.from(pg);
+    } else {
+      rawItems = [];
+    }
+
+    final pg = pagination ?? (json['pagination'] ?? json['meta'] ?? {}) as Map;
+
+    return PaymentHistoryPage(
+      items: rawItems
+          .whereType<Map>()
+          .map((e) => PaymentHistoryItem.fromJson(e.cast<String, dynamic>()))
+          .toList(),
+      total: _intValue(pg['total'] ?? pg['total_count'] ?? rawItems.length),
+      page: _intValue(pg['page'] ?? pg['current_page'] ?? 1),
+      totalPages:
+          _intValue(pg['total_pages'] ?? pg['last_page'] ?? 1),
+    );
+  }
+}
+
 List<InvoiceDetail> _parseDetails(dynamic value) {
   if (value is! List) return [];
   return value.whereType<Map>().map((item) {

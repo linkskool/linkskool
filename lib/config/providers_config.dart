@@ -291,6 +291,8 @@ List<SingleChildWidget> getAppProviders() {
         create: (_) => locator<InvoiceProvider>(), lazy: true),
     ChangeNotifierProvider<PaymentProvider>(
         create: (_) => locator<PaymentProvider>(), lazy: true),
+    ChangeNotifierProvider<PaymentHistoryProvider>(
+        create: (_) => locator<PaymentHistoryProvider>(), lazy: true),
     ChangeNotifierProvider<StudentDashboardFeedProvider>(
         create: (_) => locator<StudentDashboardFeedProvider>(), lazy: true),
     ChangeNotifierProvider<SingleelearningcontentProvider>(

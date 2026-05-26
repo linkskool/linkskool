@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:carousel_slider/carousel_slider.dart';
+import 'package:hive/hive.dart';
+import 'package:intl/intl.dart';
 import 'package:linkschool/modules/auth/provider/auth_provider.dart';
-import 'package:linkschool/modules/portal/model/student/payment_model.dart';
-import 'package:linkschool/modules/portal/providers/student/payment_provider.dart';
-import 'package:linkschool/modules/portal/student/payment/student_view_detail_payment.dart';
-import 'package:provider/provider.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/common/utils/payment_amount_formatter.dart';
+import 'package:linkschool/modules/common/widgets/portal/profile/naira_icon.dart';
+import 'package:linkschool/modules/portal/model/admin/payment/payment_receipt_data.dart';
+import 'package:linkschool/modules/portal/model/student/payment_model.dart';
+import 'package:linkschool/modules/portal/providers/student/payment_provider.dart';
+import 'package:linkschool/modules/portal/student/payment/student_payment_history.dart';
+import 'package:linkschool/modules/portal/student/payment/student_view_detail_payment.dart';
+import 'package:linkschool/modules/portal/admin/payment/receipt/payment_receipt_screen.dart';
+import 'package:provider/provider.dart';
 import 'package:linkschool/modules/common/widgets/portal/student/student_customized_appbar.dart';
 
 final RouteObserver<PageRoute> routeObserver = RouteObserver<PageRoute>();
@@ -29,14 +35,13 @@ class StudentPaymentHomeScreen extends StatefulWidget {
 class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
     with RouteAware {
   int _currentCardIndex = 0;
+  final _currencyFormatter = NumberFormat('#,##0.00');
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final auth = Provider.of<AuthProvider>(context, listen: false);
-      Provider.of<InvoiceProvider>(context, listen: false)
-          .fetchInvoiceData(auth.user!.id);
+      _fetchAll();
     });
   }
 
@@ -58,10 +63,37 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
     super.didPopNext();
   }
 
+  void _fetchAll() {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final user = auth.user!;
+    final year = int.parse(user.settings.year);
+    final term = user.settings.term;
+
+    Provider.of<InvoiceProvider>(context, listen: false)
+        .fetchInvoiceData(user.id);
+
+    Provider.of<PaymentHistoryProvider>(context, listen: false).fetchHistory(
+      studentId: user.id,
+      year: year,
+      term: term,
+    );
+  }
+
   Future<void> _refresh() async {
     final auth = Provider.of<AuthProvider>(context, listen: false);
-    await Provider.of<InvoiceProvider>(context, listen: false)
-        .fetchInvoiceData(auth.user!.id);
+    final user = auth.user!;
+    final year = int.parse(user.settings.year);
+    final term = user.settings.term;
+
+    await Future.wait([
+      Provider.of<InvoiceProvider>(context, listen: false)
+          .fetchInvoiceData(user.id),
+      Provider.of<PaymentHistoryProvider>(context, listen: false).fetchHistory(
+        studentId: user.id,
+        year: year,
+        term: term,
+      ),
+    ]);
     if (mounted) setState(() => _currentCardIndex = 0);
   }
 
@@ -71,6 +103,53 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
         builder: (_) => StudentViewDetailPaymentDialog(invoice: invoice),
       ),
     );
+  }
+
+  Future<void> _openReceipt(PaymentHistoryItem item) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(
+        child: CircularProgressIndicator(color: Color(0xFF2F55DD)),
+      ),
+    );
+
+    try {
+      final historyProvider =
+          Provider.of<PaymentHistoryProvider>(context, listen: false);
+      final raw = await historyProvider.fetchReceipt(item.id);
+
+      if (!mounted) return;
+      Navigator.pop(context); // close loader
+
+      if (raw == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Receipt not available')),
+        );
+        return;
+      }
+
+      final receiptData = PaymentReceiptData.fromJson(raw);
+      final userBox = Hive.box('userData');
+      final className = userBox.get('class_name') as String? ?? '';
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PaymentReceiptScreen(
+            receiptData: receiptData,
+            levelName: '',
+            className: className,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to load receipt: $e')),
+      );
+    }
   }
 
   @override
@@ -97,6 +176,7 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // ── Outstanding Fees ─────────────────────────────────────
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
@@ -151,8 +231,8 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
                           .map((index) => Container(
                                 width: _currentCardIndex == index ? 20 : 8,
                                 height: 8,
-                                margin:
-                                    const EdgeInsets.symmetric(horizontal: 3),
+                                margin: const EdgeInsets.symmetric(
+                                    horizontal: 3),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(4),
                                   color: _currentCardIndex == index
@@ -164,6 +244,104 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
                     ),
                   ],
                 ],
+                // ── Payment History ───────────────────────────────────────
+                const SizedBox(height: 28),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    'Payment History',
+                    style: AppTextStyles.normal700(
+                      fontSize: 18,
+                      color: AppColors.backgroundDark,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Consumer<PaymentHistoryProvider>(
+                  builder: (_, historyProvider, __) {
+                    if (historyProvider.isLoading &&
+                        historyProvider.items.isEmpty) {
+                      return const SizedBox(
+                        height: 120,
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+
+                    if (historyProvider.error != null &&
+                        historyProvider.items.isEmpty) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: _ErrorCard(message: historyProvider.error!),
+                      );
+                    }
+
+                    if (historyProvider.items.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: _EmptyHistoryCard(),
+                      );
+                    }
+
+                    final preview = historyProvider.items.take(3).toList();
+                    final hasMore = historyProvider.items.length > 3 ||
+                        historyProvider.hasMore;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ...preview.map(
+                          (item) => Padding(
+                            padding:
+                                const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                            child: _HistoryTile(
+                              item: item,
+                              currencyFormatter: _currencyFormatter,
+                              onTap: () => _openReceipt(item),
+                            ),
+                          ),
+                        ),
+                        if (hasMore)
+                          Padding(
+                            padding:
+                                const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton(
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const StudentPaymentHistoryScreen(),
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor:
+                                      AppColors.eLearningBtnColor1,
+                                  side: BorderSide(
+                                    color: AppColors.eLearningBtnColor1
+                                        .withValues(alpha: 0.28),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 13),
+                                ),
+                                child: Text(
+                                  'See all transactions',
+                                  style: AppTextStyles.normal700(
+                                    fontSize: 14,
+                                    color: AppColors.eLearningBtnColor1,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 24),
+                      ],
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -173,6 +351,7 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
   }
 }
 
+// ─── Invoice card (outstanding carousel) ─────────────────────────────────────
 class _InvoiceCard extends StatelessWidget {
   final StudentInvoice invoice;
   final VoidCallback onPayNow;
@@ -258,9 +437,10 @@ class _InvoiceCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
                         value: progress.clamp(0.0, 1.0),
-                        backgroundColor: Colors.white.withValues(alpha: 0.25),
-                        valueColor:
-                            const AlwaysStoppedAnimation<Color>(Colors.white),
+                        backgroundColor:
+                            Colors.white.withValues(alpha: 0.25),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                            Colors.white),
                         minHeight: 5,
                       ),
                     ),
@@ -334,6 +514,173 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
+// ─── History tile ─────────────────────────────────────────────────────────────
+class _HistoryTile extends StatelessWidget {
+  final PaymentHistoryItem item;
+  final NumberFormat currencyFormatter;
+  final VoidCallback onTap;
+
+  const _HistoryTile({
+    required this.item,
+    required this.currencyFormatter,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const color = Color(0xFF16A34A);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.text10Light.withValues(alpha: 0.08),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.south_west_rounded,
+                    color: color,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.feeName.isNotEmpty
+                            ? item.feeName
+                            : item.reference,
+                        style: AppTextStyles.normal700(
+                          fontSize: 14,
+                          color: AppColors.backgroundDark,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 5,
+                        children: [
+                          if (item.paymentDate.isNotEmpty)
+                            _MetaPill(
+                              icon: Icons.calendar_month_rounded,
+                              label: _formatDate(item.paymentDate),
+                            ),
+                          if (item.termLabel.isNotEmpty)
+                            _MetaPill(
+                              icon: Icons.school_rounded,
+                              label: item.termLabel,
+                            ),
+                          if (item.reference.isNotEmpty)
+                            _MetaPill(
+                              icon: Icons.receipt_outlined,
+                              label: item.reference,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'Payment',
+                      style: AppTextStyles.normal600(
+                        fontSize: 11,
+                        color: color,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const NairaSvgIcon(color: color),
+                        const SizedBox(width: 2),
+                        Text(
+                          currencyFormatter.format(item.amount),
+                          style: AppTextStyles.normal700(
+                            fontSize: 14,
+                            color: color,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _formatDate(String value) {
+    try {
+      return DateFormat('MMM d, yyyy').format(DateTime.parse(value));
+    } catch (_) {
+      return value;
+    }
+  }
+}
+
+class _MetaPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _MetaPill({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: AppColors.text10Light),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: AppTextStyles.normal500(
+            fontSize: 11,
+            color: AppColors.text10Light,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Empty / all-paid / error states ─────────────────────────────────────────
 class _AllPaidCard extends StatelessWidget {
   const _AllPaidCard();
 
@@ -360,6 +707,42 @@ class _AllPaidCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             "You don't have any outstanding payments",
+            style: AppTextStyles.normal400(
+                fontSize: 13, color: AppColors.text10Light),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyHistoryCard extends StatelessWidget {
+  const _EmptyHistoryCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5EAF3)),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.receipt_long_outlined,
+              color: AppColors.text10Light, size: 42),
+          const SizedBox(height: 10),
+          Text(
+            'No payment history',
+            style: AppTextStyles.normal700(
+                fontSize: 15, color: AppColors.backgroundDark),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Payments you make will appear here.',
             style: AppTextStyles.normal400(
                 fontSize: 13, color: AppColors.text10Light),
             textAlign: TextAlign.center,
