@@ -5,8 +5,6 @@ import 'package:carousel_slider/carousel_slider.dart';
 import 'package:linkschool/modules/portal/model/student/payment_model.dart';
 import 'package:linkschool/modules/portal/providers/student/payment_provider.dart';
 import 'package:linkschool/modules/portal/student/payment/see_all_payments.dart';
-import 'package:linkschool/modules/portal/student/student_logout.dart'
-    show StudentProfileScreen;
 import 'package:provider/provider.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
@@ -31,7 +29,7 @@ class StudentPaymentHomeScreen extends StatefulWidget {
   });
 
   @override
-  _StudentPaymentHomeScreenState createState() =>
+  State<StudentPaymentHomeScreen> createState() =>
       _StudentPaymentHomeScreenState();
 }
 
@@ -105,7 +103,7 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
       if (invoiceProvider.payments != null &&
           invoiceProvider.payments!.isNotEmpty) {
         setState(() {
-          studentName = invoiceProvider.payments!.first.name ?? 'Student';
+          studentName = invoiceProvider.payments!.first.name;
         });
         return;
       }
@@ -195,15 +193,6 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
     super.dispose();
   }
 
-  void _showSettingsDialog() {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return StudentProfileScreen(logout: widget.logout);
-      },
-    );
-  }
-
   void _navigateToViewDetailDialog(Invoice invoice) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -250,10 +239,8 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
         title: 'Welcome',
         subtitle: getFirstName(creatorName.toString()),
         // Use dynamic name here
-        showNotification: true,
-        showSettings: true,
-        onNotificationTap: () {},
-        onSettingsTap: _showSettingsDialog,
+        showNotification: false,
+        showSettings: false,
       ),
       body: RefreshIndicator(
         onRefresh: _refreshData,
@@ -541,7 +528,8 @@ class PaymentHistoryItem extends StatelessWidget {
               'assets/icons/e_learning/receipt_list_icon.svg',
               width: 24,
               height: 24,
-              color: Colors.white,
+              colorFilter:
+                  const ColorFilter.mode(Colors.white, BlendMode.srcIn),
             ),
           ),
         ),

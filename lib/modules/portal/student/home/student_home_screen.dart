@@ -1,22 +1,21 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // For HapticFeedback
-import 'package:hive/hive.dart';
 import 'package:linkschool/modules/portal/admin/home/quick_actions/see_all_feed.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
-import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/common/custom_toaster.dart'; // For toasts
 import 'package:linkschool/modules/common/widgets/portal/student/student_customized_appbar.dart';
 import 'package:linkschool/modules/explore/home/custom_button_item.dart';
 import 'package:linkschool/modules/portal/model/admin/home/dashboard_feed_model.dart'
     show Feed;
+import 'package:linkschool/modules/portal/model/student/student_home_session.dart';
 import 'package:linkschool/modules/portal/student/home/feed_details_screen.dart';
-import 'package:linkschool/modules/portal/student/home/new_post_dialog.dart';
 import 'package:linkschool/modules/portal/student/payment/student_payment_home_screen.dart';
 import 'package:linkschool/modules/portal/student/result/student_result_screen.dart';
+import 'package:linkschool/modules/portal/student/student_logout.dart'
+    show StudentProfileScreen;
 import 'package:linkschool/modules/portal/admin/home/portal_news_item.dart'; // Reuse for feed items
 import 'package:provider/provider.dart';
 
@@ -24,6 +23,7 @@ import 'package:linkschool/modules/portal/model/student/dashboard_model.dart';
 import 'package:linkschool/modules/portal/model/student/single_elearningcontentmodel.dart';
 import 'package:linkschool/modules/portal/providers/student/dashboard_provider.dart';
 import 'package:linkschool/modules/portal/providers/student/single_elearningcontent_provider.dart';
+import 'package:linkschool/modules/portal/services/student/home/student_home_session_service.dart';
 import '../elearning/single_assignment_detail_screen.dart';
 import '../elearning/single_assignment_score_view.dart';
 import '../elearning/single_material_detail_screen.dart';
@@ -41,8 +41,10 @@ class StudentHomeScreen extends StatefulWidget {
   State<StudentHomeScreen> createState() => _StudentHomeScreenState();
 }
 
-class _StudentHomeScreenState extends State<StudentHomeScreen>
-    with TickerProviderStateMixin {
+class _StudentHomeScreenState extends State<StudentHomeScreen> {
+  final StudentHomeSessionService _sessionService = StudentHomeSessionService();
+
+  late StudentHomeSession _session;
   DashboardData? dashboardData;
   SingleElearningContentData? elearningContentData;
   // Add these with your other controllers
@@ -55,47 +57,13 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
   bool hasError = false;
   String errorMessage = '';
 
-  int currentAssessmentIndex = 0;
   int currentActivityIndex = 0;
   late PageController activityController;
-  Timer? assessmentTimer;
   Timer? activityTimer;
   late double opacity;
 
-  final PageController _pageController = PageController(viewportFraction: 0.90);
-  Timer? _timer;
-  int _currentPage = 0;
   String profileImageUrl =
       'https://img.freepik.com/free-vector/gradient-human-rights-day-background_52683-149974.jpg?t=st=1717832829~exp=1717833429~hmac=3e938edcacd7fef2a791b36c7d3decbf64248d9760dd7da0a304acee382b8a86';
-
-  final List<Map<String, String>> notifications = [
-    {
-      'name': 'Dennis Toochi',
-      'message': 'posted an Qsts on Homeostasis for JSS2',
-      'time': 'Yesterday at 9:42 AM',
-      'avatar': 'assets/images/student/avatar1.svg',
-    },
-    {
-      'name': 'Ifeanyi Joseph',
-      'message': 'posted new course materials for SSS3',
-      'time': 'Today at 8:30 AM',
-      'avatar': 'assets/images/student/avatar2.svg',
-    },
-    {
-      'name': 'Sarah Okoro',
-      'message': 'scheduled a class meeting for Mathematics',
-      'time': 'Just now',
-      'avatar': 'assets/images/student/avatar3.svg',
-    },
-  ];
-
-  // Animation controllers for feed section (similar to PortalHome)
-  late AnimationController _fadeController;
-  late AnimationController _slideController;
-  late AnimationController _bounceController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-  late Animation<double> _bounceAnimation;
 
   // Feed form controllers and state
   late TextEditingController _editTitleController;
@@ -103,95 +71,38 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
   int? _editingFeedId;
   Map<String, dynamic>? _editingFeedData;
   bool _showAddForm = false;
-  final String _selectedType = 'feed'; // Default type
-  int? creatorId;
-  String? creatorName;
-  int? academicTerm;
-  String? userRole;
+  late int creatorId;
+  late String creatorName;
+  late int academicTerm;
+  final String userRole = 'student';
 
   @override
   void initState() {
     super.initState();
+    _session = _sessionService.getSession();
+    creatorId = _session.studentId;
+    creatorName = _session.studentName;
+    academicTerm = _session.academicTerm;
     activityController = PageController(viewportFraction: 0.90);
-
-    // Initialize animation controllers
-    _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 800),
-      vsync: this,
-    );
-    _slideController = AnimationController(
-      duration: const Duration(milliseconds: 600),
-      vsync: this,
-    );
-    _bounceController = AnimationController(
-      duration: const Duration(milliseconds: 1200),
-      vsync: this,
-    );
-
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
-    );
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.3),
-      end: Offset.zero,
-    ).animate(
-        CurvedAnimation(parent: _slideController, curve: Curves.elasticOut));
-    _bounceAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
-      CurvedAnimation(parent: _bounceController, curve: Curves.elasticOut),
-    );
-
-    _fadeController.forward();
-    Future.delayed(const Duration(milliseconds: 200), () {
-      _slideController.forward();
-    });
-    Future.delayed(const Duration(milliseconds: 400), () {
-      _bounceController.forward();
-    });
 
     // Initialize feed form controllers
     _editTitleController = TextEditingController();
     _editContentController = TextEditingController();
 
     _initializeData();
-    _loadUserData();
-  }
-
-  Future<void> _loadUserData() async {
-    try {
-      final userBox = Hive.box('userData');
-      final storedUserData =
-          userBox.get('userData') ?? userBox.get('loginResponse');
-      final dataMap = storedUserData is String
-          ? json.decode(storedUserData)
-          : storedUserData as Map<String, dynamic>;
-      final data = dataMap['response']?['data'] ?? dataMap['data'] ?? {};
-      final profile = data['profile'] ?? {};
-      final settings = data['settings'] ?? {};
-
-      setState(() {
-        creatorId =
-            int.tryParse(profile['id'].toString()) ?? 0; // Adjust to student ID
-        creatorName = profile['name']?.toString() ?? 'Student';
-        userRole = profile['role']?.toString() ?? 'student';
-        academicTerm = int.tryParse(settings['term'].toString()) ?? 0;
-      });
-    } catch (e) {
-      if (mounted) {
-        //   CustomToaster.toastError(context, 'Error', 'Failed to load user data');
-      }
-    }
   }
 
   void _initializeData() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+
       fetchDashboard();
       // Fetch feed data
       Provider.of<StudentDashboardFeedProvider>(context, listen: false)
           .fetchFeedData(
-        class_id: getuserdata()['profile']['class_id'].toString(),
-        level_id: getuserdata()['profile']['level_id'].toString(),
-        term: getuserdata()['settings']['term'].toString(),
+        class_id: _session.classId,
+        level_id: _session.levelId,
+        term: _session.academicTerm.toString(),
       );
     });
   }
@@ -208,9 +119,9 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
     try {
       final provider = Provider.of<DashboardProvider>(context, listen: false);
       final data = await provider.fetchDashboardData(
-        class_id: getuserdata()['profile']['class_id'].toString(),
-        level_id: getuserdata()['profile']['level_id'].toString(),
-        term: getuserdata()['settings']['term'].toString(),
+        class_id: _session.classId,
+        level_id: _session.levelId,
+        term: _session.academicTerm.toString(),
       );
 
       if (!mounted) return;
@@ -223,7 +134,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
       if (data?.recentActivities.isNotEmpty == true) {
         _startActivityAutoScroll();
       }
-      _startAutoScroll();
     } catch (e) {
       if (!mounted) return;
 
@@ -274,67 +184,19 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
     });
   }
 
-  void _startAutoScroll() {
-    if (!_pageController.hasClients) {
-      Future.delayed(const Duration(milliseconds: 100), () {
-        if (mounted && _pageController.hasClients) {
-          _startAutoScroll();
-        }
-      });
-      return;
-    }
-
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      if (!mounted || !_pageController.hasClients) {
-        timer.cancel();
-        return;
-      }
-
-      if (_currentPage < notifications.length - 1) {
-        _currentPage++;
-      } else {
-        _currentPage = 0;
-      }
-
-      _pageController.animateToPage(
-        _currentPage,
-        duration: const Duration(milliseconds: 800),
-        curve: Curves.easeInOut,
-      );
-    });
-  }
-
-  Map<String, dynamic> getuserdata() {
-    final userBox = Hive.box('userData');
-    final storedUserData =
-        userBox.get('userData') ?? userBox.get('loginResponse');
-    final processedData =
-        storedUserData is String ? json.decode(storedUserData) : storedUserData;
-    final response = processedData['response'] ?? processedData;
-    final data = response['data'] ?? response;
-    return data;
-  }
-
-  void _showNewPostDialog() {
+  void _showSettingsDialog() {
     showDialog(
       context: context,
       builder: (BuildContext context) {
-        return const NewPostDialog();
+        return StudentProfileScreen(logout: widget.logout);
       },
     );
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
     activityTimer?.cancel();
-    assessmentTimer?.cancel();
-    _pageController.dispose();
     activityController.dispose();
-    _fadeController.dispose();
-    _slideController.dispose();
-    _bounceController.dispose();
     _editTitleController.dispose();
     _editContentController.dispose();
     _questionTitleController.dispose(); // Add this
@@ -342,37 +204,9 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
     super.dispose();
   }
 
-  // Animation wrapper for feed items
-  Widget _buildAnimatedCard({
-    required Widget child,
-    required int index,
-  }) {
-    return AnimatedBuilder(
-      animation: _fadeAnimation,
-      builder: (context, child) {
-        return FadeTransition(
-          opacity: _fadeAnimation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: Offset(0, 0.3 + (index * 0.1)),
-              end: Offset.zero,
-            ).animate(CurvedAnimation(
-              parent: _slideController,
-              curve: Interval(index * 0.1, 1.0, curve: Curves.elasticOut),
-            )),
-            child: child,
-          ),
-        );
-      },
-      child: child,
-    );
-  }
-
   // Edit form for feeds
   Widget _buildEditForm(Feed feed, int index) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
+    return Container(
       margin: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
       padding: const EdgeInsets.all(16.0),
       decoration: BoxDecoration(
@@ -497,13 +331,13 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
   }
 
   void _startEditing(Feed feed) {
-    _editTitleController = TextEditingController(text: feed.title ?? '');
-    _editContentController = TextEditingController(text: feed.content ?? '');
+    _editTitleController = TextEditingController(text: feed.title);
+    _editContentController = TextEditingController(text: feed.content);
     setState(() {
       _editingFeedId = feed.id;
       _editingFeedData = {
-        'title': feed.title ?? '',
-        'content': feed.content ?? '',
+        'title': feed.title,
+        'content': feed.content,
       };
     });
   }
@@ -529,7 +363,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
         'content': _editingFeedData?['content'] ?? '',
         'author_id': creatorId,
         'author_name': creatorName,
-        'type': feed.type ?? 'news',
+        'type': feed.type,
         'term': academicTerm,
       };
       await provider.updateFeed(updatedFeed, feed.id.toString());
@@ -539,9 +373,9 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
         _cancelEditing();
         await provider.fetchFeedData(
             refresh: true,
-            class_id: getuserdata()['profile']['class_id'].toString(),
-            level_id: getuserdata()['profile']['level_id'].toString(),
-            term: getuserdata()['settings']['term'].toString());
+            class_id: _session.classId,
+            level_id: _session.levelId,
+            term: _session.academicTerm.toString());
       }
     } catch (e) {
       if (mounted) {
@@ -551,6 +385,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
   }
 
   Future<void> _confirmDelete(Feed feed) async {
+    final provider =
+        Provider.of<StudentDashboardFeedProvider>(context, listen: false);
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -573,17 +409,15 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
     if (confirm != true) return;
 
     try {
-      final provider =
-          Provider.of<StudentDashboardFeedProvider>(context, listen: false);
       await provider.deleteFeed(feed.id.toString());
       if (mounted) {
         CustomToaster.toastSuccess(
             context, 'Deleted', 'Feed deleted successfully');
         await provider.fetchFeedData(
             refresh: true,
-            class_id: getuserdata()['profile']['class_id'].toString(),
-            level_id: getuserdata()['profile']['level_id'].toString(),
-            term: getuserdata()['settings']['term'].toString());
+            class_id: _session.classId,
+            level_id: _session.levelId,
+            term: _session.academicTerm.toString());
       }
     } catch (e) {
       if (mounted) {
@@ -593,9 +427,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
   }
 
   Widget _buildAddContentForm() {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
+    return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8.0),
       padding: const EdgeInsets.all(20.0),
       decoration: BoxDecoration(
@@ -743,9 +575,9 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
 
       await provider.createFeed(
         payload,
-        class_id: getuserdata()['profile']['class_id'].toString(),
-        level_id: getuserdata()['profile']['level_id'].toString(),
-        term: getuserdata()['settings']['term'].toString(),
+        class_id: _session.classId,
+        level_id: _session.levelId,
+        term: _session.academicTerm.toString(),
       );
 
       if (mounted) {
@@ -770,9 +602,9 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
         // Refresh feeds
         await provider.fetchFeedData(
           refresh: true,
-          class_id: getuserdata()['profile']['class_id'].toString(),
-          level_id: getuserdata()['profile']['level_id'].toString(),
-          term: getuserdata()['settings']['term'].toString(),
+          class_id: _session.classId,
+          level_id: _session.levelId,
+          term: _session.academicTerm.toString(),
         );
       }
     } catch (e) {
@@ -796,11 +628,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
       return Scaffold(
         appBar: CustomStudentAppBar(
           title: 'Welcome',
-          subtitle: getuserdata()['profile']['name'] ?? 'Guest',
-          showNotification: true,
+          subtitle: _session.studentName,
+          showSettings: true,
           showPostInput: false,
-          onNotificationTap: () {},
-          //onPostTap: _showNewPostDialog,
+          onSettingsTap: _showSettingsDialog,
         ),
         body: Center(
           child: Column(
@@ -842,41 +673,42 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
     final activities = dashboardData?.recentActivities ?? [];
     final Brightness brightness = Theme.of(context).brightness;
     opacity = brightness == Brightness.light ? 0.1 : 0.15;
-    final userName = getuserdata()['profile']['name'] ?? 'Guest';
+    final userName = _session.studentName;
 
     return Scaffold(
       appBar: CustomStudentAppBar(
         title: 'Welcome',
         subtitle: userName,
-        showNotification: true,
+        showSettings: true,
         showPostInput: false,
-        onNotificationTap: () {},
-        // onPostTap: _showNewPostDialog,
+        onSettingsTap: _showSettingsDialog,
       ),
       body: Container(
-        decoration: Constants.customBoxDecoration(context),
+        color: Theme.of(context).scaffoldBackgroundColor,
         child: Stack(
           children: [
             RefreshIndicator(
               onRefresh: () async {
+                final feedProvider = Provider.of<StudentDashboardFeedProvider>(
+                  context,
+                  listen: false,
+                );
                 await fetchDashboard();
-                await Provider.of<StudentDashboardFeedProvider>(context,
-                        listen: false)
-                    .fetchFeedData(
-                        refresh: true,
-                        class_id:
-                            getuserdata()['profile']['class_id'].toString(),
-                        level_id:
-                            getuserdata()['profile']['level_id'].toString(),
-                        term: getuserdata()['settings']['term'].toString());
+                await feedProvider.fetchFeedData(
+                  refresh: true,
+                  class_id: _session.classId,
+                  level_id: _session.levelId,
+                  term: _session.academicTerm.toString(),
+                );
               },
               child: ListView(
                 padding: const EdgeInsets.all(16.0),
                 children: [
-                  const SizedBox(height: 8),
-                  const SizedBox(height: 16),
-                  _buildActivitiesSection(activities),
-                  const SizedBox(height: 24),
+                  if (activities.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    _buildActivitiesSection(activities),
+                    const SizedBox(height: 24),
+                  ],
                   Text(
                     'You can...',
                     style: AppTextStyles.normal600(
@@ -897,38 +729,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
     );
   }
 
-  Widget _buildActivitiesSection(List<dynamic> activities) {
-    if (activities.isEmpty) {
-      return Container(
-        height: 125,
-        decoration: BoxDecoration(
-          color: Colors.grey[50],
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey[200]!),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.notifications_none,
-                size: 40,
-                color: Colors.grey[400],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'No recent activities',
-                style: AppTextStyles.normal500(
-                  fontSize: 16,
-                  color: Colors.grey,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
+  Widget _buildActivitiesSection(List<RecentActivity> activities) {
     return SizedBox(
       height: 125,
       child: PageView.builder(
@@ -956,7 +757,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            activity?.createdBy ?? 'Unknown',
+                            activity.createdBy,
                             style: AppTextStyles.normal500(
                               fontSize: 16,
                               color: AppColors.studentTxtColor2,
@@ -964,14 +765,14 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            "posted a ${activity?.type ?? 'activity'} on ${activity?.title ?? 'Untitled'}",
+                            "posted a ${activity.type} on ${activity.title}",
                             style: const TextStyle(fontSize: 14),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            activity?.datePosted ?? 'Unknown date',
+                            activity.datePosted,
                             style: AppTextStyles.normal500(
                               fontSize: 16,
                               color: AppColors.text5Light,
@@ -1004,8 +805,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
             iconHeight: 40.0,
             iconWidth: 36.0,
             destination: StudentResultScreen(
-              studentName: getuserdata()['profile']['name'],
-              className: getuserdata()['profile']['class_name'],
+              studentName: _session.studentName,
+              className: _session.className,
             ),
           ),
         ),
@@ -1056,174 +857,154 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildAnimatedCard(
-              index: 0,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 1.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.text2Light.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            Icons.feed_rounded,
-                            color: AppColors.text2Light,
-                            size: 20,
-                          ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.text2Light.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'School Feeds',
-                          style: AppTextStyles.normal600(
-                            fontSize: 20,
-                            color: AppColors.text2Light,
-                          ),
+                        child: Icon(
+                          Icons.feed_rounded,
+                          color: AppColors.text2Light,
+                          size: 20,
                         ),
-                      ],
-                    ),
-                    GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _showAddForm = !_showAddForm;
-                          });
-                          HapticFeedback.lightImpact();
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            color: AppColors.text2Light.withValues(alpha: 0.1),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 6, horizontal: 12),
-                          child: Row(
-                            children: [
-                              Icon(
-                                _showAddForm ? Icons.close : Icons.add,
-                                color: AppColors.text2Light,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                _showAddForm ? 'Close' : 'Add',
-                                style: TextStyle(
-                                  color: AppColors.text2Light,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                AllFeedsScreen(), // Ensure you have this screen
-                          ),
-                        );
-                      },
-                      child: const Text(
-                        'See all',
-                        style: TextStyle(
-                          decoration: TextDecoration.underline,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'School Feeds',
+                        style: AppTextStyles.normal600(
+                          fontSize: 20,
                           color: AppColors.text2Light,
                         ),
                       ),
+                    ],
+                  ),
+                  GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _showAddForm = !_showAddForm;
+                        });
+                        HapticFeedback.lightImpact();
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          color: AppColors.text2Light.withValues(alpha: 0.1),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 6, horizontal: 12),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _showAddForm ? Icons.close : Icons.add,
+                              color: AppColors.text2Light,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _showAddForm ? 'Close' : 'Add',
+                              style: TextStyle(
+                                color: AppColors.text2Light,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              AllFeedsScreen(), // Ensure you have this screen
+                        ),
+                      );
+                    },
+                    child: const Text(
+                      'See all',
+                      style: TextStyle(
+                        decoration: TextDecoration.underline,
+                        color: AppColors.text2Light,
+                      ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
-            if (_showAddForm)
-              _buildAnimatedCard(
-                index: 1,
-                child: _buildAddContentForm(),
-              ),
+            if (_showAddForm) _buildAddContentForm(),
             if (_showAddForm) const SizedBox(height: 16),
-            _buildAnimatedCard(
-              index: 2,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 1.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (provider.isLoading)
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(20.0),
-                          child: CircularProgressIndicator(),
-                        ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (provider.isLoading)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(20.0),
+                        child: CircularProgressIndicator(),
                       ),
-                    if (!provider.isLoading && provider.feeds.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(16.0),
-                        child: Text(
-                          'No feeds available yet.',
-                          style: TextStyle(fontSize: 14, color: Colors.grey),
-                        ),
+                    ),
+                  if (!provider.isLoading && provider.feeds.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(16.0),
+                      child: Text(
+                        'No feeds available yet.',
+                        style: TextStyle(fontSize: 14, color: Colors.grey),
                       ),
-                    if (provider.feeds.isNotEmpty)
-                      Column(
-                        children: provider.feeds.asMap().entries.map((entry) {
-                          final index = entry.key;
-                          final feed = entry.value;
-                          if (_editingFeedId == feed.id) {
-                            return _buildEditForm(feed, index);
-                          }
-                          return TweenAnimationBuilder<double>(
-                            tween: Tween<double>(begin: 0, end: 1),
-                            duration: const Duration(milliseconds: 600),
-                            curve: Curves.easeOutBack,
-                            builder: (context, value, child) {
-                              return Transform.scale(
-                                scale: value,
-                                child: GestureDetector(
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => FeedDetailsScreen(
-                                          replies: [...feed.replies],
-                                          profileImageUrl: profileImageUrl,
-                                          name: feed.authorName ?? 'Unknown',
-                                          content: feed.content,
-                                          interactions: feed.replies.length,
-                                          time: feed.createdAt ?? 'Unknown',
-                                          parentId: feed.id,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  child: PortalNewsItem(
-                                    profileImageUrl: profileImageUrl,
-                                    name: feed.authorName ?? 'Unknown',
-                                    newsContent: feed.content,
-                                    time: feed.createdAt ?? 'Unknown',
-                                    title: feed.title ?? '',
-                                    CreatorId: creatorId.toString(),
-                                    authorId: feed.authorId ?? 0,
-                                    role: userRole,
-                                    edit: () => _startEditing(feed),
-                                    delete: () => _confirmDelete(feed),
-                                    comments: feed.replies.length,
-                                  ),
+                    ),
+                  if (provider.feeds.isNotEmpty)
+                    Column(
+                      children: provider.feeds.asMap().entries.map((entry) {
+                        final index = entry.key;
+                        final feed = entry.value;
+                        if (_editingFeedId == feed.id) {
+                          return _buildEditForm(feed, index);
+                        }
+                        return GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => FeedDetailsScreen(
+                                  replies: [...feed.replies],
+                                  profileImageUrl: profileImageUrl,
+                                  name: feed.authorName,
+                                  content: feed.content,
+                                  interactions: feed.replies.length,
+                                  time: feed.createdAt,
+                                  parentId: feed.id,
                                 ),
-                              );
-                            },
-                          );
-                        }).toList(),
-                      ),
-                  ],
-                ),
+                              ),
+                            );
+                          },
+                          child: PortalNewsItem(
+                            profileImageUrl: profileImageUrl,
+                            name: feed.authorName,
+                            newsContent: feed.content,
+                            time: feed.createdAt,
+                            title: feed.title,
+                            CreatorId: creatorId.toString(),
+                            authorId: feed.authorId,
+                            role: userRole,
+                            edit: () => _startEditing(feed),
+                            delete: () => _confirmDelete(feed),
+                            comments: feed.replies.length,
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                ],
               ),
             ),
           ],
@@ -1232,25 +1013,22 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
     );
   }
 
-  Future<void> _handleActivityTap(dynamic activity) async {
-    if (activity?.id == null) return;
-
-    await fetchSingleElearning(activity.id ?? 0);
+  Future<void> _handleActivityTap(RecentActivity activity) async {
+    await fetchSingleElearning(activity.id);
     if (!mounted) return;
+    final content = elearningContentData;
+    if (content == null) return;
 
-    if (elearningContentData?.settings != null) {
-      final userBox = Hive.box('userData');
-      final List<dynamic> quizzestaken =
-          userBox.get('quizzes', defaultValue: []);
-      final int? quizId = elearningContentData?.settings!.id;
-      if (quizzestaken.contains(quizId)) {
+    if (content.settings != null) {
+      final quizId = content.settings!.id;
+      if (_sessionService.hasTakenQuiz(quizId)) {
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => SingleQuizScoreView(
-              childContent: elearningContentData,
-              year: int.parse(getuserdata()['settings']['year'].toString()),
-              term: getuserdata()['settings']['term'],
+              childContent: content,
+              year: _session.academicYear,
+              term: _session.academicTerm,
             ),
           ),
         );
@@ -1259,34 +1037,29 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
           context,
           MaterialPageRoute(
             builder: (context) => SingleQuizIntroPage(
-              childContent: elearningContentData,
+              childContent: content,
             ),
           ),
         );
       }
-    } else if (elearningContentData?.type == 'material') {
+    } else if (content.type == 'material') {
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => SingleMaterialDetailScreen(
-            childContent: elearningContentData,
+            childContent: content,
           ),
         ),
       );
-    } else if (elearningContentData?.type == "assignment") {
-      final userBox = Hive.box('userData');
-      final List<dynamic> assignmentssubmitted =
-          userBox.get('assignments', defaultValue: []);
-      final int? assignmentId = elearningContentData?.id;
-
-      if (assignmentssubmitted.contains(assignmentId)) {
+    } else if (content.type == "assignment") {
+      if (_sessionService.hasSubmittedAssignment(content.id)) {
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => SingleAssignmentScoreView(
-              childContent: elearningContentData,
-              year: int.parse(getuserdata()['settings']['year'].toString()),
-              term: getuserdata()['settings']['term'],
+              childContent: content,
+              year: _session.academicYear,
+              term: _session.academicTerm,
               attachedMaterials: [""],
             ),
           ),
@@ -1296,9 +1069,9 @@ class _StudentHomeScreenState extends State<StudentHomeScreen>
           context,
           MaterialPageRoute(
             builder: (context) => SingleAssignmentDetailsScreen(
-              childContent: elearningContentData,
-              title: elearningContentData?.title,
-              id: elearningContentData?.id ?? 0,
+              childContent: content,
+              title: content.title,
+              id: content.id,
             ),
           ),
         );

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:hive/hive.dart';
 import 'package:linkschool/modules/portal/model/student/dashboard_model.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
@@ -7,39 +5,34 @@ import 'package:linkschool/modules/services/api/api_service.dart';
 class DashboardService {
   final ApiService _apiService;
   DashboardService(this._apiService);
-  getuserdata() {
-    final userBox = Hive.box('userData');
-    final storedUserData =
-        userBox.get('userData') ?? userBox.get('loginResponse');
-    final processedData =
-        storedUserData is String ? json.decode(storedUserData) : storedUserData;
-    final response = processedData['response'] ?? processedData;
-    final data = response['data'] ?? response;
-    return data;
-  }
 
   Future<DashboardData> getDashboardData(
       String classId, String levelId, String term) async {
     try {
       final userBox = Hive.box('userData');
-      final token = userBox.get('token');
-      final dbName = userBox.get('_db') ?? 'aalmgzmy_linkskoo_practice';
-      final studentid = getuserdata()['profile']['id'];
-      if (token == null) {
-        throw Exception("Authentication token is missing.");
+      final token = userBox.get('access_token');
+      final dbName = userBox.get('_db');
+      final studentId = userBox.get('student_id');
+      final academicYear = userBox.get('current_year');
+      final academicTerm = userBox.get('current_term');
+
+      if (token == null ||
+          dbName == null ||
+          studentId == null ||
+          academicYear == null ||
+          academicTerm == null) {
+        throw StateError('Student session cache is incomplete.');
       }
 
-      _apiService.setAuthToken(token);
+      _apiService.setAuthToken(token.toString());
       final response = await _apiService.get(
-        endpoint: 'portal/students/$studentid/elearning/dashboard',
+        endpoint: 'portal/students/$studentId/elearning/dashboard',
         queryParams: {
           '_db': dbName,
           'class_id': classId,
           'level_id': levelId,
-          'year': getuserdata()['settings']['year'],
-          'term': getuserdata()['settings']['term']
-
-          //add student id and year
+          'year': academicYear,
+          'term': academicTerm,
         },
       );
 

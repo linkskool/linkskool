@@ -11,14 +11,13 @@ class StudentDashboardFeedService {
   Future<DashboardData> fetchFeedData(
       String classId, String levelId, String term) async {
     final userBox = Hive.box('userData');
-    final loginData = userBox.get('userData') ?? userBox.get('loginResponse');
+    final token = userBox.get('access_token');
 
-    if (loginData == null || loginData['token'] == null) {
-      throw Exception("No valid login data or token found");
+    if (token == null) {
+      throw StateError("Authentication token is missing.");
     }
 
-    final token = loginData['token'] as String;
-    _apiService.setAuthToken(token);
+    _apiService.setAuthToken(token.toString());
 
     try {
       final response = await _apiService.get<Map<String, dynamic>>(
@@ -45,15 +44,14 @@ class StudentDashboardFeedService {
 
   Future<void> createFeed(Map<String, dynamic> newFeed) async {
     final userBox = Hive.box('userData');
-    final loginData = userBox.get('userData') ?? userBox.get('loginResponse');
-    final dbName = userBox.get('_db') ?? 'aalmgzmy_linkskoo_practice';
+    final token = userBox.get('access_token');
+    final dbName = userBox.get('_db');
 
-    if (loginData == null || loginData['token'] == null) {
-      throw Exception("No valid login data or token found");
+    if (token == null || dbName == null) {
+      throw StateError("Student session cache is incomplete.");
     }
 
-    final token = loginData['token'] as String;
-    _apiService.setAuthToken(token);
+    _apiService.setAuthToken(token.toString());
     newFeed['_db'] = dbName;
 
     try {
@@ -73,15 +71,14 @@ class StudentDashboardFeedService {
   Future<void> updateFeed(
       String feedId, Map<String, dynamic> updatedFeed) async {
     final userBox = Hive.box('userData');
-    final loginData = userBox.get('userData') ?? userBox.get('loginResponse');
-    final dbName = userBox.get('_db') ?? 'aalmgzmy_linkskoo_practice';
+    final token = userBox.get('access_token');
+    final dbName = userBox.get('_db');
 
-    if (loginData == null || loginData['token'] == null) {
-      throw Exception("No valid login data or token found");
+    if (token == null || dbName == null) {
+      throw StateError("Student session cache is incomplete.");
     }
 
-    final token = loginData['token'] as String;
-    _apiService.setAuthToken(token);
+    _apiService.setAuthToken(token.toString());
     updatedFeed['_db'] = dbName;
 
     try {
@@ -100,15 +97,14 @@ class StudentDashboardFeedService {
 
   Future<void> deleteFeed(String feedId) async {
     final userBox = Hive.box('userData');
-    final loginData = userBox.get('userData') ?? userBox.get('loginResponse');
-    final dbName = userBox.get('_db') ?? 'aalmgzmy_linkskoo_practice';
+    final token = userBox.get('access_token');
+    final dbName = userBox.get('_db');
 
-    if (loginData == null || loginData['token'] == null) {
-      throw Exception("No valid login data or token found");
+    if (token == null || dbName == null) {
+      throw StateError("Student session cache is incomplete.");
     }
 
-    final token = loginData['token'] as String;
-    _apiService.setAuthToken(token);
+    _apiService.setAuthToken(token.toString());
 
     try {
       final response = await _apiService.delete<Map<String, dynamic>>(
