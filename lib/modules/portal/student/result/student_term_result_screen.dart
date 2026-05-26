@@ -19,8 +19,7 @@ class TermResultScreen extends StatefulWidget {
 }
 
 class _TermResultScreenState extends State<TermResultScreen> {
-  final StudentHomeSessionService _sessionService =
-      StudentHomeSessionService();
+  final StudentHomeSessionService _sessionService = StudentHomeSessionService();
   StudentResultModel? result;
 
   bool isLoading = true;
@@ -126,32 +125,6 @@ class _TermResultScreenState extends State<TermResultScreen> {
         ),
       ),
     );
-  }
-
-  List<DataRow> _buildRows(StudentResultModel result) {
-    final rows = <DataRow>[];
-
-    for (final subject in result.subjects) {
-      // Add each assessment as a separate row under the subject
-      for (int i = 0; i < subject.assessments.length; i++) {
-        final assessment = subject.assessments[i];
-        rows.add(
-          DataRow(
-            cells: [
-              DataCell(Text(
-                  i == 0 ? subject.courseName : "")), // only show subject once
-              DataCell(Text(assessment.assessmentName)),
-              DataCell(Text(assessment.score.toString())),
-              DataCell(Text(i == 0 ? subject.total : "")),
-              DataCell(Text(i == 0 ? subject.grade : "")),
-              DataCell(Text(i == 0 ? subject.remark : "")),
-            ],
-          ),
-        );
-      }
-    }
-
-    return rows;
   }
 
   Widget _buildTermSection(String title) {

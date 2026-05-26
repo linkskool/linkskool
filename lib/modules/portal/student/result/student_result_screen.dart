@@ -27,8 +27,7 @@ class StudentResultScreen extends StatefulWidget {
 
 class _StudentResultScreenState extends State<StudentResultScreen>
     with TickerProviderStateMixin {
-  final StudentHomeSessionService _sessionService =
-      StudentHomeSessionService();
+  final StudentHomeSessionService _sessionService = StudentHomeSessionService();
 
   late double opacity;
   late String studentId;
@@ -55,7 +54,8 @@ class _StudentResultScreenState extends State<StudentResultScreen>
   }
 
   void _fetchStudentResultTerms() {
-    final studentProvider = Provider.of<StudentProvider>(context, listen: false);
+    final studentProvider =
+        Provider.of<StudentProvider>(context, listen: false);
     studentProvider.fetchStudentResultTerms(int.parse(studentId));
   }
 

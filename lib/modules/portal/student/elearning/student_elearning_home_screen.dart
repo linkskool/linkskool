@@ -23,12 +23,11 @@ class StudentElearningScreen extends StatefulWidget {
   const StudentElearningScreen({super.key});
 
   @override
-  _StudentElearningScreenState createState() => _StudentElearningScreenState();
+  State<StudentElearningScreen> createState() => _StudentElearningScreenState();
 }
 
 class _StudentElearningScreenState extends State<StudentElearningScreen> {
-  final StudentHomeSessionService _sessionService =
-      StudentHomeSessionService();
+  final StudentHomeSessionService _sessionService = StudentHomeSessionService();
 
   late StudentHomeSession _session;
   DashboardData? dashboardData;
@@ -111,17 +110,16 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
   }
 
   // FIXED: Use Consumer pattern to safely access provider
-  Future<void> _handleAssessmentTap(int contentId, BuildContext context) async {
+  Future<void> _handleAssessmentTap(int contentId) async {
     try {
       final provider =
           Provider.of<SingleelearningcontentProvider>(context, listen: false);
       final data = await provider.fetchElearningContentData(contentId);
 
-      if (mounted) {
-        setState(() {
-          elearningContentData = data;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        elearningContentData = data;
+      });
 
       int? theid = data?.id;
 
@@ -144,6 +142,7 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
         );
       }
     } catch (e) {
+      if (!mounted) return;
       // Show error message to user
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to load content: $e')),
@@ -152,18 +151,16 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
   }
 
   // FIXED: Handle activity tap with proper provider access
-  Future<void> _handleActivityTap(
-      dynamic activity, BuildContext context) async {
+  Future<void> _handleActivityTap(RecentActivity activity) async {
     try {
       final provider =
           Provider.of<SingleelearningcontentProvider>(context, listen: false);
       final data = await provider.fetchElearningContentData(activity.id);
 
-      if (mounted) {
-        setState(() {
-          elearningContentData = data;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        elearningContentData = data;
+      });
 
       if (data?.settings != null) {
         final int? quizId = data?.settings!.id;
@@ -220,6 +217,7 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
         }
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to load content: $e')),
       );
@@ -302,9 +300,6 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
         dashboardData!.recentQuizzes; // FIXED: Renamed to avoid conflict
 
     final userName = _session.studentName;
-    String getFirstName(String fullName) {
-      return fullName.trim().split(' ').last;
-    }
 
     final Brightness brightness = Theme.of(context).brightness;
     opacity = brightness == Brightness.light ? 0.1 : 0.15;
@@ -313,8 +308,6 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
       appBar: CustomStudentAppBar(
         title: 'Welcome',
         subtitle: userName,
-        showNotification: true,
-        onNotificationTap: () {},
       ),
       body: Container(
         decoration: Constants.customBoxDecoration(context),
@@ -360,8 +353,7 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
                         classesText: classesText,
                         timeText: timeText,
                         durationText: durationText,
-                        onTap: () =>
-                            _handleAssessmentTap(assessment.id, context),
+                        onTap: () => _handleAssessmentTap(assessment.id),
                       );
                     },
                   ),
@@ -414,7 +406,7 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
                     itemBuilder: (context, index) {
                       final activity = activities[index];
                       return GestureDetector(
-                        onTap: () => _handleActivityTap(activity, context),
+                        onTap: () => _handleActivityTap(activity),
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 8.0),
                           child: Card(

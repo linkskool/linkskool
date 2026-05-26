@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:hive/hive.dart';
 import 'package:linkschool/modules/portal/model/student/single_elearningcontentmodel.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
@@ -7,29 +5,19 @@ import 'package:linkschool/modules/services/api/service_locator.dart';
 
 class SingleElearningcontentservice {
   final ApiService _apiService = locator<ApiService>();
-  getuserdata() {
-    final userBox = Hive.box('userData');
-    final storedUserData =
-        userBox.get('userData') ?? userBox.get('loginResponse');
-    final processedData =
-        storedUserData is String ? json.decode(storedUserData) : storedUserData;
-    final response = processedData['response'] ?? processedData;
-    final data = response['data'] ?? response;
-    return data;
-  }
 
   Future<SingleElearningContentData> getElearningContentData(
       int contentid) async {
     try {
       final userBox = Hive.box('userData');
-      final token = userBox.get('token');
-      final dbName = userBox.get('_db') ?? 'aalmgzmy_linkskoo_practice';
+      final token = userBox.get('access_token');
+      final dbName = userBox.get('_db');
 
-      if (token == null) {
-        throw Exception("Authentication token is missing.");
+      if (token == null || dbName == null) {
+        throw StateError("Student session cache is incomplete.");
       }
 
-      _apiService.setAuthToken(token);
+      _apiService.setAuthToken(token.toString());
       final response = await _apiService.get(
         endpoint: 'portal/elearning/contents/$contentid',
         queryParams: {

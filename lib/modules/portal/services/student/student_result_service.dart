@@ -11,7 +11,6 @@ class StudentResultService {
     required int classid,
     required int term,
     required String year,
-    String db = 'aalmgzmy_linkskoo_practice',
   }) async {
     final userBox = Hive.box('userData');
     final token = userBox.get('access_token');
