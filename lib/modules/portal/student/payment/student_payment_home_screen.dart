@@ -502,13 +502,12 @@ class _StatusChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.18),
+        color: color,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Text(
         label,
-        style: AppTextStyles.normal600(fontSize: 11, color: color),
+        style: AppTextStyles.normal600(fontSize: 11, color: Colors.white),
       ),
     );
   }

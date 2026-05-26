@@ -20,7 +20,7 @@ class InvoiceDetail {
   Map<String, dynamic> toRequestMap() => {
         'fee_id': feeId,
         'fee_name': feeName,
-        'amount': amount.toString(),
+        'amount': amount,
       };
 }
 

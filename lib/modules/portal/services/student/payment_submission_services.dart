@@ -25,26 +25,25 @@ class PaymentSubmissionService {
     final db = Hive.box('userData').get('_db') as String;
 
     final response = await _apiService.post<Map<String, dynamic>>(
-      endpoint: 'portal/students/$studentId/initialize-payment',
+      endpoint: 'portal/students/$studentId/payment/initiate',
       body: {
         'invoice_id': invoiceId,
-        'amount': amount,
+        'reg_no': regNo,
+        'name': name,
         'email': email,
-        'invoice_details': invoiceDetails,
+        'type': 'online',
+        'items': invoiceDetails,
         'class_id': classId,
         'level_id': levelId,
         'year': year,
         'term': term,
-        'reg_no': regNo,
-        'name': name,
-        'type': 'online',
         '_db': db,
       },
     );
 
     if (kDebugMode) {
       debugPrint(
-        '[PaymentSubmissionService] initialize-payment response: '
+        '[PaymentSubmissionService] payment/initiate response: '
         'statusCode=${response.statusCode}, '
         'success=${response.success}, '
         'message=${response.message}, '
@@ -57,11 +56,13 @@ class PaymentSubmissionService {
     }
 
     final data = response.rawData?['data'] ?? response.rawData ?? {};
-    final checkoutUrl = data['authorization_url']?.toString() ?? data['checkout_url']?.toString();
+    final checkoutUrl = data['payment_url']?.toString() ??
+        data['authorization_url']?.toString() ??
+        data['checkout_url']?.toString();
     final reference = data['reference']?.toString();
 
     if (checkoutUrl == null || reference == null) {
-      throw Exception('Server did not return a checkout URL or reference.');
+      throw Exception('Server did not return a payment URL or reference.');
     }
 
     return (checkoutUrl: checkoutUrl, reference: reference);

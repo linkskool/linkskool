@@ -739,7 +739,7 @@ class _EmailConfirmSheetState extends State<_EmailConfirmSheet> {
                           color: Colors.white, strokeWidth: 2),
                     )
                   : Text('Proceed to Pay',
-                      style: AppTextStyles.normal600(fontSize: 16)),
+                      style: AppTextStyles.normal600(fontSize: 16, color: Colors.white)),
             ),
           ),
         ],
