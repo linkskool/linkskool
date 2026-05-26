@@ -1,6 +1,3 @@
-// // providers/invoice_provider.dart
-// import 'package:flutter/foundation.dart';
-// providers/invoice_provider.dart
 import 'package:flutter/foundation.dart';
 import 'package:linkschool/modules/portal/model/student/payment_model.dart';
 import 'package:linkschool/modules/portal/services/student/payment_services.dart';
@@ -8,11 +5,11 @@ import 'package:linkschool/modules/portal/services/student/payment_services.dart
 class InvoiceProvider with ChangeNotifier {
   final InvoiceService _invoiceService;
 
-  InvoiceResponse? _invoiceData;
+  List<StudentInvoice> _invoices = [];
   bool _isLoading = false;
   String? _error;
 
-  InvoiceResponse? get invoiceData => _invoiceData;
+  List<StudentInvoice> get invoices => _invoices;
   bool get isLoading => _isLoading;
   String? get error => _error;
 
@@ -20,31 +17,17 @@ class InvoiceProvider with ChangeNotifier {
 
   Future<void> fetchInvoiceData(String studentId) async {
     _isLoading = true;
+    _error = null;
     notifyListeners();
 
     try {
-      _invoiceData = await _invoiceService.fetchInvoices(studentId);
-      _error = null;
+      _invoices = await _invoiceService.fetchInvoices(studentId);
     } catch (e) {
       _error = e.toString();
-      _invoiceData = null;
+      _invoices = [];
     } finally {
       _isLoading = false;
       notifyListeners();
     }
-  }
-
-  // Helper methods to get specific data
-  List<Invoice>? get invoices => _invoiceData?.response.invoices;
-  List<Payment>? get payments => _invoiceData?.response.payments;
-
-  double? get totalPaidAmount {
-    if (payments == null) return null;
-    return payments!.fold(0, (sum, payment) => sum! + payment.amount);
-  }
-
-  double? get totalInvoiceAmount {
-    if (invoices == null) return null;
-    return invoices!.fold(0, (sum, invoice) => sum! + invoice.amount);
   }
 }

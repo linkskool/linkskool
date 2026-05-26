@@ -8,7 +8,7 @@ class InvoiceService {
 
   InvoiceService(this._apiService);
 
-  Future<InvoiceResponse> fetchInvoices(String studentId) async {
+  Future<List<StudentInvoice>> fetchInvoices(String studentId) async {
     final db = Hive.box('userData').get('_db') as String;
 
     final response = await _apiService.get<Map<String, dynamic>>(
@@ -31,25 +31,12 @@ class InvoiceService {
       throw Exception('Failed to load invoices: ${response.message}');
     }
 
-    final raw = response.rawData!;
-    final responseBody = raw['response'];
+    final data = response.rawData?['data'];
+    if (data is! List) return [];
 
-    final Map<String, dynamic> data;
-    if (responseBody is List && responseBody.isEmpty) {
-      data = {'invoices': [], 'payments': []};
-    } else if (responseBody is Map<String, dynamic>) {
-      data = Map<String, dynamic>.from(responseBody);
-      if (data.containsKey('invoice') && !data.containsKey('invoices')) {
-        data['invoices'] = data.remove('invoice');
-      }
-    } else {
-      throw Exception('Unexpected response format: ${responseBody.runtimeType}');
-    }
-
-    return InvoiceResponse.fromJson({
-      'success': raw['success'] ?? true,
-      'statusCode': response.statusCode,
-      'response': data,
-    });
+    return data
+        .whereType<Map>()
+        .map((item) => StudentInvoice.fromJson(item.cast<String, dynamic>()))
+        .toList();
   }
 }
