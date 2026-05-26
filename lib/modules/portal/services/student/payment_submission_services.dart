@@ -55,10 +55,8 @@ class PaymentSubmissionService {
       throw Exception('Failed to initialize payment: ${response.message}');
     }
 
-    final data = response.rawData?['data'] ?? response.rawData ?? {};
-    final checkoutUrl = data['payment_url']?.toString() ??
-        data['authorization_url']?.toString() ??
-        data['checkout_url']?.toString();
+    final data = (response.rawData?['data'] as Map?)?.cast<String, dynamic>() ?? {};
+    final checkoutUrl = data['payment_url']?.toString();
     final reference = data['reference']?.toString();
 
     if (checkoutUrl == null || reference == null) {

@@ -1,40 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:linkschool/modules/portal/student/payment/student_payment_home_screen.dart';
-import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:linkschool/modules/portal/providers/student/payment_submission_provider.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 
 class PaystackWebView extends StatefulWidget {
   final String checkoutUrl;
-  final String reference;
-  final String invoiceId;
-  final String regNo;
-  final String name;
-  final int amount;
-  final List<Map<String, dynamic>> invoiceDetails;
-  final int classId;
-  final int levelId;
-  final int year;
-  final int term;
-  final String email;
-  final String studentId;
+  final Future<void> Function() onComplete;
 
   const PaystackWebView({
     super.key,
     required this.checkoutUrl,
-    required this.reference,
-    required this.invoiceId,
-    required this.regNo,
-    required this.name,
-    required this.amount,
-    required this.invoiceDetails,
-    required this.classId,
-    required this.levelId,
-    required this.year,
-    required this.term,
-    required this.email,
-    required this.studentId,
+    required this.onComplete,
   });
 
   @override
@@ -61,36 +36,7 @@ class _PaystackWebViewState extends State<PaystackWebView> {
   Future<void> _postPaymentData() async {
     if (_posted) return;
     _posted = true;
-
-    try {
-      final paymentProvider =
-          Provider.of<PaymentProvider>(context, listen: false);
-
-      await paymentProvider.initializePayment(
-        invoiceId: widget.invoiceId,
-        reference: widget.reference,
-        regNo: widget.regNo,
-        name: widget.name,
-        amount: widget.amount.toDouble(),
-        invoiceDetails: widget.invoiceDetails,
-        classId: widget.classId,
-        levelId: widget.levelId,
-        year: widget.year,
-        term: widget.term,
-        email: widget.email,
-        studentId: widget.studentId,
-      );
-
-      if (!mounted) return;
-      Navigator.popUntil(
-        context,
-        (route) =>
-            route.settings.name == StudentPaymentHomeScreen.routeName ||
-            route.isFirst,
-      );
-    } catch (_) {
-      // Payment error — user will see feedback from provider
-    }
+    await widget.onComplete();
   }
 
   @override
