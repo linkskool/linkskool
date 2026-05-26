@@ -290,8 +290,6 @@ class _AppNavigationFlowState extends State<AppNavigationFlow> {
 
   @override
   Widget build(BuildContext context) {
-    final authProvider = Provider.of<AuthProvider>(context);
-
     if (!_isInitialized) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
