@@ -56,7 +56,7 @@ class PaymentSubmissionService {
 
     try {
       final response = await _apiService.post<Map<String, dynamic>>(
-        endpoint: 'portal/students/277/make-payment',
+        endpoint: 'portal/students/$studentId/make-payment',
         body: paymentData,
       );
 

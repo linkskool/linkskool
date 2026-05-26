@@ -292,7 +292,7 @@ class _AppNavigationFlowState extends State<AppNavigationFlow> {
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
 
-    if (!_isInitialized || authProvider.isSilentLoginInProgress) {
+    if (!_isInitialized) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       );

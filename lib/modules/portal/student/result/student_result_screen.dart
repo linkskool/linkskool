@@ -64,8 +64,7 @@ class _StudentResultScreenState extends State<StudentResultScreen>
 
       setState(() {
         studentData = data;
-        studentId =
-            profile['id']?.toString() ?? profile['staff_id']?.toString();
+        studentId = profile['id']?.toString();
         classId = profile['class_id']?.toString();
         levelId = profile['level_id']?.toString();
         year = settings['year']?.toString();

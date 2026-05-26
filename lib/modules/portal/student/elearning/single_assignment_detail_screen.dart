@@ -77,7 +77,9 @@ class _SingleAssignmentDetailsScreenState
         final settings = data['settings'] ?? {};
 
         setState(() {
-          creatorId = profile['staff_id'] as int?;
+          creatorId = profile['id'] is int
+              ? profile['id'] as int
+              : int.tryParse(profile['id'].toString());
           creatorName = profile['name']?.toString();
           academicYear = settings['year']?.toString();
           academicTerm = settings['term'] as int?;

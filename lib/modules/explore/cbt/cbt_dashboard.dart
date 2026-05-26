@@ -87,10 +87,6 @@ class _CBTDashboardState extends State<CBTDashboard>
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     if (!authProvider.isLoggedIn) return false;
 
-    if (authProvider.isDemoLogin) {
-      return false;
-    }
-
     // Portal is logged in — ensure they also have a CBT account
     final cbtUserProvider =
         Provider.of<CbtUserProvider>(context, listen: false);

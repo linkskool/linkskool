@@ -78,9 +78,6 @@ class _FeedDetailsScreenState extends State<FeedDetailsScreen> {
 
         setState(() {
           userRole = profile['role']?.toString() ?? '';
-          creatorId = profile['staff_id'] is int
-              ? profile['staff_id']
-              : int.tryParse(profile['staff_id'].toString());
           if (userRole == 'student') {
             creatorId = profile['id'] is int
                 ? profile['id']

@@ -1,4 +1,5 @@
 import 'package:hive/hive.dart';
+import 'package:flutter/foundation.dart';
 import 'package:linkschool/modules/portal/model/student/payment_model.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
 
@@ -24,6 +25,17 @@ class InvoiceService {
         endpoint: 'portal/students/$studentId/financial-records',
         queryParams: {'_db': dbName},
       );
+
+      if (kDebugMode) {
+        debugPrint(
+          '[StudentPaymentService] financial-records response: '
+          'studentId=$studentId, '
+          'statusCode=${response.statusCode}, '
+          'success=${response.success}, '
+          'message=${response.message}, '
+          'rawData=${response.rawData}',
+        );
+      }
 
       if (response.statusCode != 200) {
         throw Exception(

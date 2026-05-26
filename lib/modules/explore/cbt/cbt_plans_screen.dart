@@ -549,7 +549,7 @@ class _CbtPlansScreenState extends State<CbtPlansScreen> {
   }
 
   bool _isPortalSignedIn(AuthProvider authProvider) {
-    return authProvider.isLoggedIn && !authProvider.isDemoLogin;
+    return authProvider.isLoggedIn;
   }
 
   bool get _hasUsedTrial {

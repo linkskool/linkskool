@@ -237,8 +237,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen>
     await cbtUserProvider.syncLicenseStatus(forceRefresh: false);
     if (!mounted) return;
 
-    if (cbtUserProvider.hasPaid ||
-        (authProvider.isLoggedIn && !authProvider.isDemoLogin)) {
+    if (cbtUserProvider.hasPaid || authProvider.isLoggedIn) {
       return;
     }
 

@@ -265,7 +265,7 @@ class _StudentViewDetailPaymentDialogState
               year: int.parse(settings['year'].toString()),
               term: int.parse(settings['term'].toString()),
               email: _emailController.text,
-              studentId: user['student_id'].toString(),
+              studentId: (user['id'] ?? user['student_id']).toString(),
             ),
           ),
         );
