@@ -3,12 +3,12 @@
 // import 'package:linkschool/modules/explore/videos/see_all_screen.dart';
 // import 'package:linkschool/modules/explore/videos/watch_history_screen.dart';
 // import 'package:linkschool/modules/model/explore/home/video_model.dart';
-// import 'package:linkschool/modules/services/explore/watch_history_service.dart';
+// import 'package:linkschool/modules/explore/services/watch_history_service.dart';
 // import 'package:provider/provider.dart';
 // import '../../common/app_colors.dart';
 // import '../../common/constants.dart';
 // import '../../common/text_styles.dart';
-// import '../../providers/explore/subject_provider.dart';
+// import 'package:linkschool/modules/explore/providers/subject_provider.dart';
 // // import '../e_library/cbt.details.dart';
 // import 'package:skeletonizer/skeletonizer.dart';
 // import '../e_library/e_lib_subject_detail.dart';

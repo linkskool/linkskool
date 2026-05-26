@@ -7,7 +7,7 @@ import 'package:linkschool/modules/explore/videos/videos_dashboard.dart';
 import 'package:linkschool/modules/model/explore/home/book_model.dart';
 import 'package:linkschool/modules/model/explore/home/game_model.dart';
 import 'package:linkschool/modules/model/explore/home/news/ebook_model.dart';
-import 'package:linkschool/modules/services/explore/watch_history_service.dart';
+import 'package:linkschool/modules/explore/services/watch_history_service.dart';
 import 'package:provider/provider.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
@@ -19,7 +19,7 @@ import 'package:linkschool/modules/explore/videos/level_subject_selector_modal.d
 import '../../model/explore/home/video_model.dart';
 import '../../model/explore/videos/dashboard_video_model.dart';
 import '../../explore/videos/watch_video.dart';
-import '../../providers/explore/for_you_provider.dart';
+import 'package:linkschool/modules/explore/providers/for_you_provider.dart';
 import '../games/game_card.dart';
 
 // Quick Action Item model for navigation cards

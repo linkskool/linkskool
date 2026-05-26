@@ -3,7 +3,7 @@ import 'package:flutter_chat_types/flutter_chat_types.dart' as types;
 import 'package:flutter_chat_ui/flutter_chat_ui.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
-import 'package:linkschool/modules/services/explore/explanation_model.dart';
+import 'package:linkschool/modules/explore/services/explanation_model.dart';
 import 'package:uuid/uuid.dart';
 
 class AIChatScreen extends StatefulWidget {

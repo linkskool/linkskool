@@ -7,7 +7,7 @@ import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/explore/home/news/news_details.dart';
 import 'package:linkschool/modules/model/explore/home/news/news_model.dart';
-import 'package:linkschool/modules/providers/explore/home/news_provider.dart';
+import 'package:linkschool/modules/explore/providers/home/news_provider.dart';
 
 import 'package:provider/provider.dart';
 

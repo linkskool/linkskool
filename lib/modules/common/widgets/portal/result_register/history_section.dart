@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/common/widgets/portal/result_register/registered_student_screen.dart';
 import 'package:provider/provider.dart';
-import 'package:linkschool/modules/admin/result/class_detail/registration/see_all_history.dart';
+import 'package:linkschool/modules/portal/admin/result/class_detail/registration/see_all_history.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
-import 'package:linkschool/modules/providers/admin/term_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/term_provider.dart';
 
 class HistorySection extends StatefulWidget {
   final String classId;

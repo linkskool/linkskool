@@ -8,8 +8,8 @@ import 'package:linkschool/modules/explore/e_library/new_cbt.dart';
 
 import 'package:linkschool/modules/explore/ebooks/subject_item.dart';
 import 'package:provider/provider.dart';
-import 'package:linkschool/modules/providers/cbt_user_provider.dart';
-import 'package:linkschool/modules/services/cbt_subscription_service.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/services/cbt_subscription_service.dart';
 import 'package:linkschool/modules/common/cbt_settings_helper.dart';
 
 class E_CBTDashboard extends StatefulWidget {

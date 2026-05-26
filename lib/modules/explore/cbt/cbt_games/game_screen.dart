@@ -14,10 +14,10 @@ import 'package:linkschool/modules/explore/cbt/back_navigation_interstitial_help
 import 'package:linkschool/modules/explore/cbt/cbt_games/game_Leaderboard.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_games/game_session_controller.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_games/gamify_ad_manager.dart';
-import 'package:linkschool/modules/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
 import 'package:linkschool/modules/model/explore/home/subject_model.dart';
 import 'package:linkschool/modules/model/explore/study/studies_questions_model.dart';
-import 'package:linkschool/modules/services/explore/gamify_leaderboard_service.dart';
+import 'package:linkschool/modules/explore/services/gamify_leaderboard_service.dart';
 import 'package:provider/provider.dart';
 import 'package:vibration/vibration.dart';
 

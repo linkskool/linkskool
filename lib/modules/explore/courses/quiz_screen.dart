@@ -4,8 +4,8 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'quiz_summary_screen.dart';
-import '../../providers/explore/lesson_quiz_provider.dart';
-import '../../providers/explore/assignment_submission_provider.dart';
+import 'package:linkschool/modules/explore/providers/lesson_quiz_provider.dart';
+import 'package:linkschool/modules/explore/providers/assignment_submission_provider.dart';
 import 'package:linkschool/config/env_config.dart';
 
 class QuizScreen extends StatefulWidget {

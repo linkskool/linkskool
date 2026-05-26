@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
-import 'package:linkschool/modules/providers/admin/course_registration_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/course_registration_provider.dart';
 import 'package:provider/provider.dart';
 
 class RegisteredStudentsScreen extends StatefulWidget {

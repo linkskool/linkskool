@@ -3,7 +3,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/explore/cbt/back_navigation_interstitial_helper.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_challange/challenge_ad_manager.dart';
-import 'package:linkschool/modules/providers/explore/challenge/challenge_leader_provider.dart';
+import 'package:linkschool/modules/explore/providers/challenge/challenge_leader_provider.dart';
 import 'package:provider/provider.dart';
 
 class ChallengeLeader extends StatefulWidget {

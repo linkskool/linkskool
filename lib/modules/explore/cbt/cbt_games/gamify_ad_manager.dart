@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:linkschool/config/env_config.dart';
-import 'package:linkschool/modules/providers/cbt_user_provider.dart';
-import 'package:linkschool/modules/services/cbt_subscription_service.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/services/cbt_subscription_service.dart';
 import 'package:provider/provider.dart';
 
 enum GamifyAdTier {

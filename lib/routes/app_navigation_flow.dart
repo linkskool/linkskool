@@ -5,9 +5,9 @@ import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:linkschool/modules/explore/home/explore_dashboard.dart';
 import 'package:linkschool/modules/auth/ui/login_screen.dart';
-import 'package:linkschool/modules/student/student_dashboard.dart';
-import 'package:linkschool/modules/staff/staff_dashboard.dart';
-import 'package:linkschool/modules/admin/home/portal_dashboard.dart';
+import 'package:linkschool/modules/portal/student/student_dashboard.dart';
+import 'package:linkschool/modules/portal/staff/staff_dashboard.dart';
+import 'package:linkschool/modules/portal/admin/home/portal_dashboard.dart';
 import 'package:linkschool/routes/select_school.dart';
 
 class AppNavigationFlow extends StatefulWidget {

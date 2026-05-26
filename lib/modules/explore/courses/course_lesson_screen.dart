@@ -7,14 +7,14 @@ import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/explore/courses/create_user_profile_screen.dart';
-import 'package:linkschool/modules/providers/explore/courses/course_provider.dart';
+import 'package:linkschool/modules/explore/providers/courses/course_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:linkschool/modules/model/explore/courses/lesson_detail_model.dart';
-import '../../providers/explore/lesson_detail_provider.dart';
+import 'package:linkschool/modules/explore/providers/lesson_detail_provider.dart';
 import 'package:video_player/video_player.dart';
 import 'quiz_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../services/explore/quiz_result_service.dart';
+import 'package:linkschool/modules/explore/services/quiz_result_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'reading_lesson_screen.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
@@ -26,12 +26,12 @@ import 'package:intl/intl.dart';
 import 'package:file_picker/file_picker.dart';
 
 import 'dart:convert';
-import '../../providers/explore/assignment_submission_provider.dart';
+import 'package:linkschool/modules/explore/providers/assignment_submission_provider.dart';
 import 'package:flutter_html/flutter_html.dart';
 import '../../model/cbt_user_model.dart';
-import '../../providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
 import 'package:linkschool/modules/model/explore/courses/lesson_model.dart';
-import 'package:linkschool/modules/providers/explore/lesson_attendance_provider.dart';
+import 'package:linkschool/modules/explore/providers/lesson_attendance_provider.dart';
 
 // Top-level function for compute isolate - encodes bytes to base64
 String _encodeToBase64(Uint8List bytes) {

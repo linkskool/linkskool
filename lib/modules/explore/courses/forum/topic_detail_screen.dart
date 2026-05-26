@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 //import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:linkschool/modules/model/explore/cohorts/discussion_model.dart';
-import 'package:linkschool/modules/providers/explore/courses/discussion_provider.dart';
+import 'package:linkschool/modules/explore/providers/courses/discussion_provider.dart';
 import 'package:provider/provider.dart';
 
 // ─────────────────────────────────────────────

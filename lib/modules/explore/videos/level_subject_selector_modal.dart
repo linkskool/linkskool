@@ -3,7 +3,7 @@ import 'package:linkschool/modules/explore/videos/videos_dashboard.dart';
 import 'package:linkschool/modules/model/explore/home/level_model.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../providers/explore/subject_provider.dart';
+import 'package:linkschool/modules/explore/providers/subject_provider.dart';
 
 class LevelSubjectSelectorModal extends StatefulWidget {
   const LevelSubjectSelectorModal({super.key});

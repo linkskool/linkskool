@@ -12,9 +12,9 @@ import 'package:linkschool/modules/explore/cbt/cbt_plans_screen.dart';
 import 'package:linkschool/modules/explore/cbt/widgets/cbt_continue_ads_dialog.dart';
 import 'package:linkschool/modules/model/explore/study/study_topic_content_models.dart';
 import 'package:linkschool/modules/model/explore/study/study_topic_video_model.dart';
-import 'package:linkschool/modules/providers/explore/study_topic_learning_controller.dart';
-import 'package:linkschool/modules/services/cbt_subscription_service.dart';
-import 'package:linkschool/modules/services/explore/study_topic_learning_store.dart';
+import 'package:linkschool/modules/explore/providers/study_topic_learning_controller.dart';
+import 'package:linkschool/modules/explore/services/cbt_subscription_service.dart';
+import 'package:linkschool/modules/explore/services/study_topic_learning_store.dart';
 
 // ---------------------------------------------------------------------------
 // Flat page descriptor — one entry per subsection across all sections

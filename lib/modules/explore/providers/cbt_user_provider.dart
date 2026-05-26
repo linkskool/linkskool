@@ -1,0 +1,1155 @@
+import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:linkschool/modules/model/cbt_user_model.dart';
+import 'package:linkschool/modules/explore/services/cbt_subscription_service.dart';
+import 'package:linkschool/modules/explore/services/cbt_license_service.dart';
+import 'package:linkschool/modules/explore/services/cbt_user_service.dart';
+import 'package:linkschool/modules/explore/services/cbt_history_service.dart';
+import 'package:linkschool/modules/services/firebase_messaging_service.dart';
+import 'package:linkschool/modules/explore/services/cbt_fcm_token_service.dart';
+
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+class CbtUserProvider with ChangeNotifier {
+  final CbtUserService _userService = CbtUserService();
+  final CbtFcmTokenService _fcmTokenService = CbtFcmTokenService();
+  final CbtLicenseService _licenseService = CbtLicenseService();
+  StreamSubscription<String>? _tokenRefreshSub;
+
+  // User state
+  CbtUserModel? _currentUser;
+  CbtUserModel? get currentUser => _currentUser;
+  bool _hasValidLicense = false;
+  bool get hasValidLicense => _hasValidLicense;
+  String? _licenseSource;
+  String? get licenseSource => _licenseSource;
+  String? _licenseReason;
+  String? get licenseReason => _licenseReason;
+  String? _licenseExpiresAt;
+  String? get licenseExpiresAt => _licenseExpiresAt;
+
+  // Payment reference notifier
+  final ValueNotifier<String?> paymentReferenceNotifier =
+      ValueNotifier<String?>(null);
+
+  // Loading states
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
+
+  // SharedPreferences keys
+  static const String _keyCurrentUser = 'cbt_current_user';
+  static const String _keyPaymentReference = 'cbt_payment_reference';
+  static const String _keyUserProfiles = 'cbt_user_profiles';
+  static const String _keyCurrentUserSyncedAt = 'cbt_current_user_synced_at';
+  static const Duration _userRefreshWindow = Duration(minutes: 5);
+
+  Future<void> _migrateEntitlementStorageIfNeeded() async {
+    final didMigrate = await CbtSubscriptionService()
+        .migrateLegacyEntitlementStorageIfNeeded();
+    if (!didMigrate) return;
+    await _licenseService.clearCachedLicenseStatus();
+  }
+
+  // =========================================================================
+  // ?? INITIALIZE - Load user from SharedPreferences on app start
+  // =========================================================================
+  Future<void> initialize() async {
+    try {
+      await _migrateEntitlementStorageIfNeeded();
+      final prefs = await SharedPreferences.getInstance();
+
+      // Load user from SharedPreferences
+      final userJson = prefs.getString(_keyCurrentUser);
+      if (userJson != null && userJson.isNotEmpty) {
+        final userData = json.decode(userJson) as Map<String, dynamic>;
+        _currentUser = CbtUserModel.fromJson(userData);
+
+        final cachedProfiles = await _loadProfilesFromPreferences();
+        if (cachedProfiles.isNotEmpty) {
+          _currentUser = _currentUser?.copyWith(profiles: cachedProfiles);
+        } else if (_currentUser?.profiles.isNotEmpty == true) {
+          await _saveProfilesToPreferences(_currentUser!.profiles);
+        }
+
+        await syncLicenseStatus(forceRefresh: false);
+        await syncSubscriptionService();
+        await _syncDeviceTokenIfNeeded();
+        _startTokenRefreshListener();
+
+        notifyListeners();
+      }
+
+      // Load payment reference
+      final savedReference = prefs.getString(_keyPaymentReference);
+      if (savedReference != null && savedReference.isNotEmpty) {
+        paymentReferenceNotifier.value = savedReference;
+      }
+    } catch (e) {
+      // Intentionally ignored.
+    }
+  }
+
+  Future<void> _syncDeviceTokenIfNeeded() async {
+    if (_currentUser == null) return;
+    try {
+      final fcmToken = await FirebaseMessagingService().getFcmToken();
+      if (fcmToken == null || fcmToken.isEmpty) return;
+      if (_currentUser!.fcmToken == fcmToken) return;
+      if (_currentUser!.id == null) return;
+
+      final success = await _fcmTokenService.updateFcmToken(
+        userId: _currentUser!.id!,
+        fcmToken: fcmToken,
+      );
+      if (!success) return;
+      _currentUser = _currentUser!.copyWith(fcmToken: fcmToken);
+      await _saveUserToPreferences(_currentUser!);
+    } catch (e) {
+      // Intentionally ignored.
+    }
+  }
+
+  void _startTokenRefreshListener() {
+    _tokenRefreshSub?.cancel();
+    _tokenRefreshSub =
+        FirebaseMessagingService().onTokenRefresh().listen((newToken) async {
+      if (_currentUser == null) return;
+      if (newToken.isEmpty) return;
+      if (_currentUser!.fcmToken == newToken) return;
+      if (_currentUser!.id == null) return;
+
+      try {
+        final success = await _fcmTokenService.updateFcmToken(
+          userId: _currentUser!.id!,
+          fcmToken: newToken,
+        );
+        if (!success) return;
+        _currentUser = _currentUser!.copyWith(fcmToken: newToken);
+        await _saveUserToPreferences(_currentUser!);
+      } catch (e) {
+        // Intentionally ignored.
+      }
+    });
+  }
+
+  Future<void> syncSubscriptionService() async {
+    if (_currentUser == null) return;
+
+    final subscriptionService = CbtSubscriptionService();
+    await subscriptionService.syncPaymentStatus(
+      userEmail: _currentUser!.email,
+      hasReference: hasPaid,
+      subscribed: hasPaid ? 1 : 0,
+    );
+  }
+
+  Future<void> syncLicenseStatus({bool forceRefresh = false}) async {
+    if (_currentUser == null || _currentUser!.id == null) {
+      _hasValidLicense = false;
+      _licenseSource = null;
+      _licenseReason = null;
+      _licenseExpiresAt = null;
+      return;
+    }
+
+    try {
+      final status = await _licenseService.getLicenseStatus(
+        userId: _currentUser!.id!,
+        forceRefresh: forceRefresh,
+      );
+      _hasValidLicense = status.active;
+      _licenseSource = status.source;
+      _licenseReason = status.reason;
+      _licenseExpiresAt = status.expiresAt;
+      final subscriptionService = CbtSubscriptionService();
+      if (status.isTrial) {
+        await subscriptionService.setAdMode('free_trial');
+      }
+      await subscriptionService.syncPaymentStatus(
+        userEmail: _currentUser!.email,
+        hasReference: status.isPaid,
+        subscribed: status.isPaid ? 1 : 0,
+      );
+    } catch (e) {
+      _hasValidLicense = false;
+      _licenseSource = null;
+      _licenseReason = null;
+      _licenseExpiresAt = null;
+    }
+  }
+
+  // =========================================================================
+  // ?? SAVE USER TO SHARED PREFERENCES
+  // =========================================================================
+  Future<void> _saveUserToPreferences(CbtUserModel user) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      // Save user directly (no wrapper)
+      await prefs.setString(_keyCurrentUser, json.encode(user.toPrefsJson()));
+      await prefs.setInt(
+        _keyCurrentUserSyncedAt,
+        DateTime.now().millisecondsSinceEpoch,
+      );
+
+      // Only overwrite cached profiles if backend returned them
+      if (user.profiles.isNotEmpty) {
+        await _saveProfilesToPreferences(user.profiles);
+      }
+    } catch (e) {
+      // Intentionally ignored.
+    }
+  }
+
+  // =========================================================================
+  // ?? PROFILES - Save/Load helper methods
+  // =========================================================================
+  Future<void> _saveProfilesToPreferences(List<CbtUserProfile> profiles) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final profilesJson =
+          json.encode(profiles.map((p) => p.toJson()).toList());
+      await prefs.setString(_keyUserProfiles, profilesJson);
+    } catch (e) {
+      // Intentionally ignored.
+    }
+  }
+
+  Future<List<CbtUserProfile>> _loadProfilesFromPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final profilesString = prefs.getString(_keyUserProfiles);
+      if (profilesString == null || profilesString.isEmpty) return [];
+      final decoded = json.decode(profilesString) as List;
+      return decoded
+          .map((e) => CbtUserProfile.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // =========================================================================
+  // ??? CLEAR USER FROM SHARED PREFERENCES
+  // =========================================================================
+  Future<void> _clearUserFromPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      // Check if keys exist before removing
+      final userExists = prefs.containsKey(_keyCurrentUser);
+      final refExists = prefs.containsKey(_keyPaymentReference);
+      final profilesExist = prefs.containsKey(_keyUserProfiles);
+      final syncTsExists = prefs.containsKey(_keyCurrentUserSyncedAt);
+
+      if (userExists) {
+        await prefs.remove(_keyCurrentUser);
+      }
+
+      if (refExists) {
+        await prefs.remove(_keyPaymentReference);
+      }
+
+      if (profilesExist) {
+        await prefs.remove(_keyUserProfiles);
+      }
+
+      if (syncTsExists) {
+        await prefs.remove(_keyCurrentUserSyncedAt);
+      }
+
+      // Verify removal
+      final stillExists = prefs.containsKey(_keyCurrentUser) ||
+          prefs.containsKey(_keyPaymentReference) ||
+          prefs.containsKey(_keyUserProfiles) ||
+          prefs.containsKey(_keyCurrentUserSyncedAt);
+      if (stillExists) {
+        throw Exception('Failed to remove user data from SharedPreferences');
+      }
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  // =========================================================================
+  // ?? FETCH USER BY EMAIL - Simple GET and Save
+  // =========================================================================
+  Future<CbtUserModel?> fetchUserByEmail(String email) async {
+    if (email.isEmpty) {
+      return null;
+    }
+
+    await _migrateEntitlementStorageIfNeeded();
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final user = await _userService.fetchUserByEmail(email);
+
+      if (user != null) {
+        // Save to state
+        _currentUser = user;
+
+        // Save to SharedPreferences
+        await _saveUserToPreferences(user);
+        final cachedProfiles = await _loadProfilesFromPreferences();
+        if ((user.profiles).isEmpty && cachedProfiles.isNotEmpty) {
+          _currentUser = user.copyWith(profiles: cachedProfiles);
+        } else {
+          _currentUser = user;
+        }
+        await _saveUserToPreferences(_currentUser!);
+        await syncLicenseStatus(forceRefresh: true);
+
+        // Update payment reference if user has paid
+        if (user.reference != null && user.reference!.isNotEmpty) {
+          await _savePaymentReference(user.reference!);
+        }
+      } else {
+        _hasValidLicense = false;
+      }
+
+      _isLoading = false;
+      notifyListeners();
+      return user;
+    } catch (e) {
+      _isLoading = false;
+      notifyListeners();
+      return null;
+    }
+  }
+
+  // =========================================================================
+  // ?? HANDLE FIREBASE SIGN UP - OPTIMIZED FLOW
+  // Flow: GET ? (if empty) ? POST ? GET ? Save
+  //       GET ? (not empty) ? Save ? Proceed
+  // =========================================================================
+  Future<CbtUserModel?> handleFirebaseSignUp({
+    required String email,
+    required String name,
+    required String profilePicture,
+  }) async {
+    await _migrateEntitlementStorageIfNeeded();
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final fcmToken = await FirebaseMessagingService().getFcmToken();
+      if (fcmToken == null || fcmToken.isEmpty) {}
+
+      // Only POST, do not GET
+      final newUser = CbtUserModel(
+        last_name: name.split(' ').last,
+        first_name: name.split(' ').first,
+        email: email,
+        name: name,
+        profilePicture: profilePicture,
+        fcmToken: fcmToken,
+        attempt: 0,
+        phone: "",
+        subscribed: 0, // New users start as unpaid
+        reference: null,
+      );
+      final createdUser = await _userService.createUser(newUser);
+      _currentUser = createdUser;
+      await _saveUserToPreferences(createdUser);
+      if (createdUser.reference != null && createdUser.reference!.isNotEmpty) {
+        await _savePaymentReference(createdUser.reference!);
+      }
+      await syncLicenseStatus(forceRefresh: true);
+      await syncSubscriptionService();
+      await _syncDeviceTokenIfNeeded();
+      _startTokenRefreshListener();
+      _isLoading = false;
+      notifyListeners();
+      return createdUser;
+    } catch (e) {
+      _isLoading = false;
+      notifyListeners();
+      throw (' $e');
+    }
+  }
+
+  // =========================================================================
+  // ?? HANDLE FIREBASE LOGIN (GET -> CREATE IF MISSING)
+  // =========================================================================
+  Future<CbtUserModel?> handleFirebaseLogin({
+    required String email,
+    required String name,
+    required String profilePicture,
+  }) async {
+    await _migrateEntitlementStorageIfNeeded();
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final existingUser = await _userService.fetchUserByEmail(email);
+      if (existingUser != null) {
+        _currentUser = existingUser;
+        await _saveUserToPreferences(existingUser);
+        if (existingUser.reference != null &&
+            existingUser.reference!.isNotEmpty) {
+          await _savePaymentReference(existingUser.reference!);
+        }
+        await syncLicenseStatus(forceRefresh: true);
+        await syncSubscriptionService();
+        await _syncDeviceTokenIfNeeded();
+        _startTokenRefreshListener();
+        _isLoading = false;
+        notifyListeners();
+        return existingUser;
+      }
+
+      final fcmToken = await FirebaseMessagingService().getFcmToken();
+      final trimmedName = name.trim().isEmpty ? 'User' : name.trim();
+      final nameParts = trimmedName.split(' ');
+      final firstName = nameParts.isNotEmpty ? nameParts.first : trimmedName;
+      final lastName = nameParts.length > 1 ? nameParts.last : '';
+
+      final newUser = CbtUserModel(
+        first_name: firstName,
+        last_name: lastName,
+        name: trimmedName,
+        email: email,
+        profilePicture: profilePicture,
+        fcmToken: fcmToken,
+        attempt: 0,
+        phone: "",
+        subscribed: 0,
+        reference: null,
+      );
+
+      final createdUser = await _userService.createUser(newUser);
+      _currentUser = createdUser;
+      await _saveUserToPreferences(createdUser);
+      if (createdUser.reference != null && createdUser.reference!.isNotEmpty) {
+        await _savePaymentReference(createdUser.reference!);
+      }
+      await syncLicenseStatus(forceRefresh: true);
+      await syncSubscriptionService();
+      await _syncDeviceTokenIfNeeded();
+      _startTokenRefreshListener();
+      _isLoading = false;
+      notifyListeners();
+      return createdUser;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = '$e';
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  // =========================================================================
+  // ?? LINK PORTAL USER (NO CREATE)
+  // =========================================================================
+  Future<bool> tryLinkPortalUser({
+    required String email,
+  }) async {
+    await _migrateEntitlementStorageIfNeeded();
+    final normalizedEmail = email.trim();
+    if (normalizedEmail.isEmpty) {
+      _errorMessage = 'Portal user email is empty';
+      return false;
+    }
+
+    if (_currentUser != null && _currentUser!.email == normalizedEmail) {
+      return true;
+    }
+
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final existingUser = await _userService.fetchUserByEmail(normalizedEmail);
+      if (existingUser == null) {
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+
+      _currentUser = existingUser;
+      await _saveUserToPreferences(existingUser);
+      if (existingUser.reference != null &&
+          existingUser.reference!.isNotEmpty) {
+        await _savePaymentReference(existingUser.reference!);
+      }
+      await syncLicenseStatus(forceRefresh: true);
+      await syncSubscriptionService();
+      await _syncDeviceTokenIfNeeded();
+      _startTokenRefreshListener();
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = 'Portal user link failed: $e';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // =========================================================================
+  // ?? EMAIL/PASSWORD SIGNUP (API)
+  // =========================================================================
+  Future<CbtUserModel?> signupWithEmailPassword({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String password,
+    required String gender,
+    required String birthDate,
+    required String phone,
+  }) async {
+    await _migrateEntitlementStorageIfNeeded();
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final createdUser = await _userService.signupWithEmailPassword(
+        firstName: firstName,
+        lastName: lastName,
+        email: email,
+        password: password,
+        gender: gender,
+        birthDate: birthDate,
+        phone: phone,
+      );
+
+      _currentUser = createdUser;
+      await _saveUserToPreferences(createdUser);
+      if (createdUser.reference != null && createdUser.reference!.isNotEmpty) {
+        await _savePaymentReference(createdUser.reference!);
+      }
+      await syncLicenseStatus(forceRefresh: true);
+      await syncSubscriptionService();
+      await _syncDeviceTokenIfNeeded();
+      _startTokenRefreshListener();
+
+      _isLoading = false;
+      notifyListeners();
+      return createdUser;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = 'Failed to sign up: $e';
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  // =========================================================================
+  // ?? EMAIL/PASSWORD LOGIN (API)
+  // =========================================================================
+  Future<CbtUserModel?> loginWithEmailPassword({
+    required String email,
+    required String password,
+  }) async {
+    await _migrateEntitlementStorageIfNeeded();
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final user = await _userService.loginWithEmailPassword(
+        email: email,
+        password: password,
+      );
+
+      _currentUser = user;
+      await _saveUserToPreferences(user);
+      if (user.reference != null && user.reference!.isNotEmpty) {
+        await _savePaymentReference(user.reference!);
+      }
+      await syncLicenseStatus(forceRefresh: true);
+      await syncSubscriptionService();
+      await _syncDeviceTokenIfNeeded();
+      _startTokenRefreshListener();
+
+      _isLoading = false;
+      notifyListeners();
+      return user;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = ' $e';
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> forgotPassword({
+    required String email,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _userService.forgotPassword(email: email);
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = '$e';
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  // =========================================================================
+  // ?? Phone check moved to UI
+  // The modal prompting for phone/profile updates is now shown from UI
+  // components (`CBTDashboard` and `ExploreCourses`). A convenience getter
+  // is provided so widgets can quickly check if a phone is missing.
+  bool get isPhoneMissing {
+    final phone = _currentUser?.phone?.trim();
+    return phone == null || phone.isEmpty;
+  }
+
+  // Replace profiles list with the provided profiles and persist
+  Future<void> replaceProfiles(List<CbtUserProfile> profiles) async {
+    if (_currentUser == null) return;
+    _currentUser = _currentUser!.copyWith(profiles: profiles);
+    await _saveUserToPreferences(_currentUser!);
+    notifyListeners();
+  }
+
+  // =========================================================================
+  // SAVE PAYMENT REFERENCE
+  Future<void> _savePaymentReference(String reference) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyPaymentReference, reference);
+      paymentReferenceNotifier.value = reference;
+    } catch (e) {
+      // Intentionally ignored.
+    }
+  }
+
+  // =========================================================================
+  // ?? REFRESH USER DATA (Force fetch from API)
+  // =========================================================================
+  Future<void> refreshCurrentUser({
+    bool forceNetwork = false,
+    bool forceLicenseRefresh = false,
+  }) async {
+    if (_currentUser == null) {
+      return;
+    }
+
+    if (!forceNetwork && await _isCurrentUserFresh()) {
+      await syncLicenseStatus(forceRefresh: forceLicenseRefresh);
+      notifyListeners();
+      return;
+    }
+
+    await fetchUserByEmail(_currentUser!.email);
+  }
+
+  Future<bool> _isCurrentUserFresh() async {
+    final prefs = await SharedPreferences.getInstance();
+    final syncedAtMs = prefs.getInt(_keyCurrentUserSyncedAt);
+    if (syncedAtMs == null) return false;
+    final syncedAt = DateTime.fromMillisecondsSinceEpoch(syncedAtMs);
+    return DateTime.now().difference(syncedAt) <= _userRefreshWindow;
+  }
+
+  // =========================================================================
+  // ?? LOGOUT
+  // =========================================================================
+  Future<void> logout() async {
+    // Clear state
+    _currentUser = null;
+    _hasValidLicense = false;
+    _licenseSource = null;
+    _licenseReason = null;
+    _licenseExpiresAt = null;
+    paymentReferenceNotifier.value = null;
+    await _tokenRefreshSub?.cancel();
+    _tokenRefreshSub = null;
+
+    // Clear SharedPreferences
+    try {
+      await _clearUserFromPreferences();
+    } catch (e) {
+      rethrow; // Re-throw to let caller handle
+    }
+
+    // ? Clear subscription service data
+    try {
+      final subscriptionService = CbtSubscriptionService();
+      await subscriptionService.clearUserData();
+    } catch (e) {
+      // Intentionally ignored.
+    }
+
+    try {
+      await _licenseService.clearCachedLicenseStatus();
+    } catch (e) {
+      // Intentionally ignored.
+    }
+
+    // ? Clear CBT test history data
+    try {
+      final historyService = CbtHistoryService();
+      await historyService.clearHistory();
+    } catch (e) {
+      // Intentionally ignored.
+    }
+
+    notifyListeners();
+  }
+
+  // =========================================================================
+  // ? CHECK IF USER HAS PAID
+  // =========================================================================
+  bool get hasPaid {
+    return _hasValidLicense && _licenseSource == 'payment';
+  }
+
+  bool get isOnFreeTrial {
+    return _hasValidLicense && _licenseSource == 'trial';
+  }
+
+  // =========================================================================
+  // ?? GET SUBSCRIPTION STATUS
+  // =========================================================================
+  Map<String, dynamic> get subscriptionStatus {
+    if (_currentUser == null) {
+      return {
+        'isSignedIn': false,
+        'hasPaid': false,
+        'hasValidLicense': false,
+        'licenseSource': null,
+        'licenseReason': null,
+        'licenseExpiresAt': null,
+        'subscribed': 0,
+        'reference': null,
+      };
+    }
+
+    return {
+      'isSignedIn': true,
+      'hasPaid': hasPaid,
+      'hasValidLicense': hasValidLicense,
+      'isOnFreeTrial': isOnFreeTrial,
+      'licenseSource': _licenseSource,
+      'licenseReason': _licenseReason,
+      'licenseExpiresAt': _licenseExpiresAt,
+      'subscribed': _currentUser!.subscribed,
+      'reference': _currentUser!.reference,
+      'email': _currentUser!.email,
+    };
+  }
+}
+
+// import 'package:flutter/material.dart';
+// import 'package:shared_preferences/shared_preferences.dart';
+// import 'package:linkschool/modules/model/cbt_user_model.dart';
+// import 'package:linkschool/modules/explore/services/cbt_user_service.dart';
+// import 'package:linkschool/modules/services/firebase_auth_service.dart';
+// import 'package:linkschool/modules/explore/services/cbt_subscription_service.dart';
+
+// /// Provider class for managing CBT user state
+// class CbtUserProvider extends ChangeNotifier {
+//   final CbtUserService _userService = CbtUserService();
+//   final FirebaseAuthService _authService = FirebaseAuthService();
+
+//   CbtUserModel? _currentUser;
+//   bool _isLoading = false;
+//   String? _errorMessage;
+//   int _attemptCountBeforeSignup = 0;
+
+//   // ValueNotifier for payment reference to trigger dialog dismissal
+//   final ValueNotifier<String?> paymentReferenceNotifier = ValueNotifier<String?>(null);
+
+//   // SharedPreferences keys
+//   static const String _keyAttemptBeforeSignup = 'cbt_attempt_before_signup';
+//   static const String _keyUserData = 'cbt_user_data';
+//   static const String _keyPaymentReference = 'cbt_payment_reference';
+
+//   // Getters
+//   CbtUserModel? get currentUser => _currentUser;
+//   bool get isLoading => _isLoading;
+//   String? get errorMessage => _errorMessage;
+//   int get attemptCountBeforeSignup => _attemptCountBeforeSignup;
+//   bool get isUserLoggedIn => _currentUser != null;
+//   bool get isUserSubscribed => _currentUser?.subscribed == 1;
+
+//   /// Initialize provider - load cached user data and attempt count
+//   Future<void> initialize() async {
+//     _log('?? Initializing CbtUserProvider...');
+//     await _loadAttemptCount();
+//     await _loadCachedUserData();
+//     _log('? CbtUserProvider initialized');
+//   }
+
+//   /// Load attempt count before signup from SharedPreferences
+//   Future<void> _loadAttemptCount() async {
+//     try {
+//       final prefs = await SharedPreferences.getInstance();
+//       _attemptCountBeforeSignup = prefs.getInt(_keyAttemptBeforeSignup) ?? 0;
+//       _log('?? Loaded attempt count: $_attemptCountBeforeSignup');
+//     } catch (e) {
+//       _log('? Error loading attempt count: $e');
+//     }
+//   }
+
+//   /// Load cached user data from SharedPreferences
+//   Future<void> _loadCachedUserData() async {
+//     try {
+//       final prefs = await SharedPreferences.getInstance();
+//       final userDataString = prefs.getString(_keyUserData);
+
+//       if (userDataString != null) {
+//         final Map<String, dynamic> userData = {};
+//         userDataString.split('|').forEach((item) {
+//           final parts = item.split(':');
+//           if (parts.length == 2) {
+//             userData[parts[0]] = parts[1];
+//           }
+//         });
+
+//         if (userData.isNotEmpty) {
+//           _currentUser = CbtUserModel(
+//             id: int.tryParse(userData['id'] ?? '0'),
+//             name: userData['name'] ?? '',
+//             email: userData['email'] ?? '',
+//             profilePicture: userData['profile_picture'],
+//             attempt: int.tryParse(userData['attempt'] ?? '0') ?? 0,
+//             subscribed: int.tryParse(userData['subscribed'] ?? '0') ?? 0,
+//             reference: userData['reference'],
+//           );
+//           _log('? Loaded cached user: ${_currentUser?.name}');
+//           notifyListeners();
+//         }
+//       }
+//     } catch (e) {
+//       _log('? Error loading cached user data: $e');
+//     }
+//   }
+
+//   /// Save user data to SharedPreferences
+//   Future<void> _cacheUserData(CbtUserModel user) async {
+//     try {
+//       final prefs = await SharedPreferences.getInstance();
+//       final userData = 'id:${user.id}|name:${user.name}|email:${user.email}|'
+//           'profile_picture:${user.profilePicture ?? ''}|'
+//           'attempt:${user.attempt}|subscribed:${user.subscribed}|'
+//           'reference:${user.reference ?? ''}';
+
+//       await prefs.setString(_keyUserData, userData);
+//       _log('?? User data cached');
+//     } catch (e) {
+//       _log('? Error caching user data: $e');
+//     }
+//   }
+
+//   /// Increment attempt count before signup
+//   Future<void> incrementAttemptBeforeSignup() async {
+//     _attemptCountBeforeSignup++;
+//     _log('? Attempt count incremented to: $_attemptCountBeforeSignup');
+
+//     final prefs = await SharedPreferences.getInstance();
+//     await prefs.setInt(_keyAttemptBeforeSignup, _attemptCountBeforeSignup);
+//     notifyListeners();
+//   }
+
+//   /// Reset attempt count (called after successful signup)
+//   Future<void> _resetAttemptCount() async {
+//     _attemptCountBeforeSignup = 0;
+//     final prefs = await SharedPreferences.getInstance();
+//     await prefs.setInt(_keyAttemptBeforeSignup, 0);
+//     _log('?? Attempt count reset');
+//   }
+
+//   /// Fetch user data by email from API
+//   Future<void> fetchUserByEmail(String email) async {
+//     _log('?? Fetching user by email: $email');
+//     _setLoading(true);
+//     _errorMessage = null;
+
+//     try {
+//       final user = await _userService.fetchUserByEmail(email);
+
+//       if (user != null) {
+//         _currentUser = user;
+//         await _cacheUserData(user);
+//         _log('? User fetched successfully: ${user.name}');
+//       } else {
+//         _currentUser = null;
+//         _log('?? User not found');
+//       }
+
+//       notifyListeners();
+//     } catch (e) {
+//       _errorMessage = 'Failed to fetch user: $e';
+//       _log('? Error fetching user: $e');
+//       notifyListeners();
+//     } finally {
+//       _setLoading(false);
+//     }
+//   }
+
+//   Future<void> handleFirebaseSignUp({
+//     required String email,
+//     required String name,
+//     required String profilePicture,
+//     String? reference,
+//   }) async {
+//     _log('?? Handling Firebase sign-up...');
+//     _setLoading(true);
+//     _errorMessage = null;
+
+//     try {
+//       final cbtSubscriptionService = CbtSubscriptionService();
+//       final actualTestCount = await cbtSubscriptionService.getTestCount();
+
+//       _log('?? User has taken $actualTestCount tests before signup');
+//       _log('?? Step 1: Checking if user exists with GET request...');
+
+//       final existingUser = await _userService.fetchUserByEmail(email);
+
+//       if (existingUser != null) {
+//         _log('?? User already exists, saving to SharedPreferences and proceeding');
+//         _currentUser = existingUser;
+//         await _cacheUserData(existingUser);
+//         await _resetAttemptCount();
+//         _log('? Existing user loaded and cached');
+//         notifyListeners();
+//         return;
+//       }
+
+//       _log('?? User not found (empty), proceeding with POST request...');
+
+//       final newUser = CbtUserModel(
+//         name: name,
+//         email: email,
+//         profilePicture: profilePicture,
+//         attempt: actualTestCount,
+//         subscribed: 1,
+//         reference: reference,
+//       );
+
+//       await _userService.createUser(newUser);
+//       _log('? POST request successful, user created');
+
+//       _log('?? Step 2: Fetching user data back with GET request...');
+
+//       final fetchedUser = await _userService.fetchUserByEmail(email);
+
+//       if (fetchedUser == null) {
+//         throw Exception('Failed to fetch user data after creation');
+//       }
+
+//       _log('? User data fetched successfully, saving to SharedPreferences');
+
+//       _currentUser = fetchedUser;
+//       await _cacheUserData(fetchedUser);
+//       await _resetAttemptCount();
+
+//       _log('? Sign-up completed successfully');
+//       _log('?? User: ${fetchedUser.name}, Subscribed: ${fetchedUser.subscribed}, Attempts: ${fetchedUser.attempt}');
+
+//       notifyListeners();
+//     } catch (e) {
+//       _errorMessage = 'Failed to sign up: $e';
+//       _log('? Error during sign-up: $e');
+//       notifyListeners();
+//       rethrow;
+//     } finally {
+//       _setLoading(false);
+//     }
+//   }
+
+//   Future<void> handleFirebaseSignIn({String? reference}) async {
+//     _log('?? Handling Firebase sign-in...');
+//     _setLoading(true);
+//     _errorMessage = null;
+
+//     try {
+//       final firebaseUser = _authService.getCurrentUser();
+
+//       if (firebaseUser == null) {
+//         throw Exception('No Firebase user found');
+//       }
+
+//       _log('?? Firebase user: ${firebaseUser.email}');
+
+//       final user = await _userService.syncUserOnLogin(
+//         email: firebaseUser.email ?? '',
+//         name: firebaseUser.displayName ?? '',
+//         profilePicture: firebaseUser.photoURL ?? '',
+//         attemptCount: _attemptCountBeforeSignup,
+//         reference: reference,
+//       );
+
+//       _currentUser = user;
+//       await _cacheUserData(user);
+//       await _resetAttemptCount();
+
+//       _log('? User synced successfully: ${user.name}');
+//       _log('?? Subscribed status: ${user.subscribed}');
+
+//       notifyListeners();
+//     } catch (e) {
+//       _errorMessage = 'Failed to sync user: $e';
+//       _log('? Error handling Firebase sign-in: $e');
+//       notifyListeners();
+//       rethrow;
+//     } finally {
+//       _setLoading(false);
+//     }
+//   }
+
+//   /// Create or update user manually
+//   Future<void> createUser({
+//     required String email,
+//     required String name,
+//     String? profilePicture,
+//     int? attempt,
+//     int? subscribed,
+//     String? reference,
+//   }) async {
+//     _log('?? Creating/Updating user: $email');
+//     _setLoading(true);
+//     _errorMessage = null;
+
+//     try {
+//       final user = CbtUserModel(
+//         email: email,
+//         name: name,
+//         profilePicture: profilePicture,
+//         attempt: attempt ?? _attemptCountBeforeSignup,
+//         subscribed: subscribed ?? 1, // Default to subscribed on creation
+//         reference: reference,
+//       );
+
+//       final updatedUser = await _userService.updateUser(user);
+//       _currentUser = updatedUser;
+//       await _cacheUserData(updatedUser);
+
+//       if (subscribed == 1) {
+//         await _resetAttemptCount();
+//       }
+
+//       _log('? User created/updated successfully');
+//       notifyListeners();
+//     } catch (e) {
+//       _errorMessage = 'Failed to create/update user: $e';
+//       _log('? Error creating/updating user: $e');
+//       notifyListeners();
+//       rethrow;
+//     } finally {
+//       _setLoading(false);
+//     }
+//   }
+
+//   /// Update user's subscription status
+//   Future<void> updateSubscriptionStatus(int subscribed) async {
+//     if (_currentUser == null) {
+//       _log('? Cannot update subscription: No user logged in');
+//       return;
+//     }
+
+//     _log('?? Updating subscription status to: $subscribed');
+//     _setLoading(true);
+
+//     try {
+//       final updatedUser = _currentUser!.copyWith(subscribed: subscribed);
+//       final result = await _userService.updateUser(updatedUser);
+
+//       _currentUser = result;
+//       await _cacheUserData(result);
+
+//       _log('? Subscription status updated');
+//       notifyListeners();
+//     } catch (e) {
+//       _errorMessage = 'Failed to update subscription: $e';
+//       _log('? Error updating subscription: $e');
+//       notifyListeners();
+//     } finally {
+//       _setLoading(false);
+//     }
+//   }
+
+//   /// Get stored payment reference from SharedPreferences
+//   Future<String?> getPaymentReference() async {
+//     try {
+//       final prefs = await SharedPreferences.getInstance();
+//       return prefs.getString(_keyPaymentReference);
+//     } catch (e) {
+//       _log('? Error getting payment reference: $e');
+//       return null;
+//     }
+//   }
+
+//   /// Clear payment reference from SharedPreferences
+//   Future<void> clearPaymentReference() async {
+//     try {
+//       final prefs = await SharedPreferences.getInstance();
+//       await prefs.remove(_keyPaymentReference);
+//       paymentReferenceNotifier.value = null;
+//       _log('??? Payment reference cleared');
+//     } catch (e) {
+//       _log('? Error clearing payment reference: $e');
+//     }
+//   }
+
+//   /// Sign out user
+//   Future<void> signOut() async {
+//     _log('?? Signing out user...');
+
+//     try {
+//       await _authService.signOut();
+
+//       _currentUser = null;
+//       _errorMessage = null;
+
+//       // Clear cached data
+//       final prefs = await SharedPreferences.getInstance();
+//       await prefs.remove(_keyUserData);
+
+//       _log('? User signed out successfully');
+//       notifyListeners();
+//     } catch (e) {
+//       _log('? Error signing out: $e');
+//     }
+//   }
+
+//   /// Clear error message
+//   void clearError() {
+//     _errorMessage = null;
+//     notifyListeners();
+//   }
+
+//   /// Set loading state
+//   void _setLoading(bool value) {
+//     _isLoading = value;
+//     notifyListeners();
+//   }
+
+//   /// Helper method to log messages with timestamps
+//   void _log(String message) {
+//     final timestamp = DateTime.now().toIso8601String();
+//   }
+
+//   /// Get user summary for debugging
+//   Map<String, dynamic> getUserSummary() {
+//     return {
+//       'isLoggedIn': isUserLoggedIn,
+//       'isSubscribed': isUserSubscribed,
+//       'attemptBeforeSignup': _attemptCountBeforeSignup,
+//       'user': _currentUser?.toString(),
+//       'isLoading': _isLoading,
+//       'error': _errorMessage,
+//     };
+//   }
+// }

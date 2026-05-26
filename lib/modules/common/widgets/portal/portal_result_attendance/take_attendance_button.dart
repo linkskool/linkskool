@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:linkschool/modules/admin/result/class_detail/attendance/take_course_attendance.dart';
+import 'package:linkschool/modules/portal/admin/result/class_detail/attendance/take_course_attendance.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/buttons/custom_long_elevated_button.dart';
 import 'package:linkschool/modules/common/text_styles.dart';

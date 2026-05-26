@@ -11,8 +11,8 @@ import 'package:linkschool/modules/explore/cbt/discussion/models/cbt_discussion_
 import 'package:linkschool/modules/explore/cbt/discussion/models/cbt_discussion_update_item.dart';
 import 'package:linkschool/modules/explore/cbt/discussion/widgets/discussion_ad_widgets.dart';
 import 'package:linkschool/modules/explore/cbt/discussion/widgets/discussion_comment_compose_sheet.dart';
-import 'package:linkschool/modules/providers/cbt_user_provider.dart';
-import 'package:linkschool/modules/services/explore/cbt/cbt_updates_service.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/services/cbt/cbt_updates_service.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 

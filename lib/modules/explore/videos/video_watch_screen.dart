@@ -3,7 +3,7 @@ import 'package:video_player/video_player.dart';
 import 'package:provider/provider.dart';
 import '../../model/explore/videos/dashboard_video_model.dart';
 import '../../model/explore/videos/video_model.dart';
-import '../../providers/explore/videos/video_provider.dart';
+import 'package:linkschool/modules/explore/providers/videos/video_provider.dart';
 
 class VideoWatchScreen extends StatefulWidget {
   // For loading videos from course (subject card click)

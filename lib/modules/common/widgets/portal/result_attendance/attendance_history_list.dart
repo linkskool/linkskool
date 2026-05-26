@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:linkschool/modules/admin/result/class_detail/attendance/attendance_history.dart';
+import 'package:linkschool/modules/portal/admin/result/class_detail/attendance/attendance_history.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
-import 'package:linkschool/modules/model/admin/attendance_record_model.dart';
-import 'package:linkschool/modules/providers/admin/attendance_provider.dart';
+import 'package:linkschool/modules/portal/model/admin/attendance_record_model.dart';
+import 'package:linkschool/modules/portal/providers/admin/attendance_provider.dart';
 import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 import 'package:linkschool/modules/services/api/service_locator.dart';
 import 'package:provider/provider.dart';
@@ -90,7 +90,6 @@ class AttendanceHistoryListState extends State<AttendanceHistoryList> {
       if (term.isEmpty || year.isEmpty) {
         throw Exception('Term or year is empty');
       }
-
 
       // Fetch attendance history with validated parameters
       await attendanceProvider.fetchAttendanceHistory(

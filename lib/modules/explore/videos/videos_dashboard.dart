@@ -6,10 +6,10 @@ import 'package:linkschool/modules/model/explore/home/video_model.dart';
 import 'package:linkschool/modules/model/explore/home/subject_model2.dart';
 import 'package:linkschool/modules/model/explore/home/level_model.dart';
 import 'package:linkschool/modules/model/explore/videos/dashboard_video_model.dart';
-import 'package:linkschool/modules/services/explore/watch_history_service.dart';
+import 'package:linkschool/modules/explore/services/watch_history_service.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../providers/explore/subject_provider.dart';
+import 'package:linkschool/modules/explore/providers/subject_provider.dart';
 
 class VideosDashboard extends StatefulWidget {
   final bool showAppBar;

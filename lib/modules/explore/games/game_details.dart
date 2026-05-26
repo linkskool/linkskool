@@ -3,11 +3,11 @@ import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/buttons/custom_long_elevated_button.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/model/explore/home/game_model.dart';
-import 'package:linkschool/modules/providers/explore/game/game_provider.dart';
+import 'package:linkschool/modules/explore/providers/game/game_provider.dart';
 import 'package:provider/provider.dart';
 // import 'package:provider/provider.dart';
 
-// import '../../providers/explore/game/game_provider.dart';
+// import 'package:linkschool/modules/explore/providers/game/game_provider.dart';
 
 class GameDetails extends StatefulWidget {
   const GameDetails({super.key, required this.game});

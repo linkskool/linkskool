@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:linkschool/modules/admin/e_learning/empty_syllabus_screen.dart';
-import 'package:linkschool/modules/admin/result/class_detail/class_detail_screen.dart';
+import 'package:linkschool/modules/portal/admin/e_learning/empty_syllabus_screen.dart';
+import 'package:linkschool/modules/portal/admin/result/class_detail/class_detail_screen.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 
@@ -294,7 +294,6 @@ class _LevelSelectionState extends State<LevelSelection> {
                                       ),
                                     ),
                                   );
-
                                 },
                               ),
                             );

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:linkschool/modules/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
 import 'package:intl/intl.dart';
-import 'package:linkschool/modules/providers/create_user_profile_provider.dart';
+import 'package:linkschool/modules/explore/providers/create_user_profile_provider.dart';
 import 'package:linkschool/modules/model/cbt_user_model.dart';
 import 'package:linkschool/modules/widgets/dob_picker_bottom_sheet.dart';
 

@@ -3,16 +3,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linkschool/modules/admin/e_learning/View/question/timer_widget.dart';
+import 'package:linkschool/modules/portal/admin/e_learning/View/question/timer_widget.dart';
 import 'package:linkschool/modules/model/explore/cbt_active_session_model.dart';
 import 'package:linkschool/modules/model/explore/home/exam_model.dart';
-import 'package:linkschool/modules/providers/explore/exam_provider.dart';
+import 'package:linkschool/modules/explore/providers/exam_provider.dart';
 import 'package:linkschool/modules/explore/e_library/cbt_result_screen.dart';
 import 'package:linkschool/modules/explore/e_library/backward_slash_clipper.dart';
-import 'package:linkschool/modules/services/cbt_subscription_service.dart';
+import 'package:linkschool/modules/explore/services/cbt_subscription_service.dart';
 import 'package:linkschool/modules/explore/cbt/widgets/cbt_continue_ads_dialog.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_plans_screen.dart';
-import 'package:linkschool/modules/providers/explore/cbt_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
@@ -2648,9 +2648,9 @@ class _LoadingCountdownDialogState extends State<_LoadingCountdownDialog>
 // // ignore_for_file: deprecated_member_use
 // import 'package:flutter/material.dart';
 // import 'package:flutter_svg/flutter_svg.dart';
-// import 'package:linkschool/modules/admin/e_learning/View/question/timer_widget.dart';
+// import 'package:linkschool/modules/portal/admin/e_learning/View/question/timer_widget.dart';
 // import 'package:linkschool/modules/model/explore/home/exam_model.dart';
-// import 'package:linkschool/modules/providers/explore/exam_provider.dart';
+// import 'package:linkschool/modules/explore/providers/exam_provider.dart';
 // import 'package:linkschool/modules/explore/e_library/cbt_result_screen.dart';
 // import 'package:linkschool/modules/explore/e_library/backward_slash_clipper.dart';
 // import 'package:provider/provider.dart';

@@ -10,7 +10,7 @@ import 'package:linkschool/modules/explore/cbt/cbt_study/cbt_study_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_content_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_video_screen.dart';
-import 'package:linkschool/modules/providers/explore/topic_content_provider.dart';
+import 'package:linkschool/modules/explore/providers/topic_content_provider.dart';
 import 'package:provider/provider.dart';
 
 class StudyTopicActionsScreen extends StatefulWidget {

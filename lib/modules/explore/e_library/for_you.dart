@@ -14,7 +14,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../../model/explore/home/book_model.dart';
 import '../../model/explore/home/game_model.dart';
 import '../../model/explore/home/video_model.dart';
-import '../../providers/explore/for_you_provider.dart';
+import 'package:linkschool/modules/explore/providers/for_you_provider.dart';
 import '../games/game_card.dart';
 
 class ForYouScreen extends StatefulWidget {

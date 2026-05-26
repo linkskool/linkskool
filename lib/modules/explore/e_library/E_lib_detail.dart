@@ -6,7 +6,7 @@
 // import '../../common/constants.dart';
 // import '../../common/text_styles.dart';
 // import '../../model/explore/home/video_model.dart';
-// import '../../providers/explore/subject_provider.dart';
+// import 'package:linkschool/modules/explore/providers/subject_provider.dart';
 
 // import 'package:skeletonizer/skeletonizer.dart';
 // import '../e_library/e_lib_subject_detail.dart';
