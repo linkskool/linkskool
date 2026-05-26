@@ -1,18 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/buttons/custom_outline_button_2.dart';
-import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/common/widgets/portal/student/student_customized_appbar.dart';
-import 'package:linkschool/modules/portal/student/home/new_post_dialog.dart';
 import 'package:linkschool/modules/portal/student/result/student_annual_result_screen.dart';
 import 'package:linkschool/modules/portal/student/result/student_single_term_result_screen.dart';
+import 'package:linkschool/modules/portal/services/student/home/student_home_session_service.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:provider/provider.dart';
 import 'package:linkschool/modules/portal/providers/admin/student_provider.dart';
-import 'package:hive/hive.dart';
-import 'dart:convert';
 
 class StudentResultScreen extends StatefulWidget {
   final String studentName;
@@ -30,12 +27,14 @@ class StudentResultScreen extends StatefulWidget {
 
 class _StudentResultScreenState extends State<StudentResultScreen>
     with TickerProviderStateMixin {
+  final StudentHomeSessionService _sessionService =
+      StudentHomeSessionService();
+
   late double opacity;
-  Map<String, dynamic>? studentData;
-  String? studentId;
-  String? classId;
-  String? levelId;
-  String? year;
+  late String studentId;
+  late String classId;
+  late String levelId;
+  late String year;
   String? hoveredTerm; // Track which term is being hovered/pressed
 
   @override
@@ -43,50 +42,21 @@ class _StudentResultScreenState extends State<StudentResultScreen>
     super.initState();
     _loadStudentData();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (studentId != null) {
-        _fetchStudentResultTerms();
-      }
+      _fetchStudentResultTerms();
     });
   }
 
   void _loadStudentData() {
-    final userBox = Hive.box('userData');
-    final loginData = userBox.get('userData') ?? userBox.get('loginResponse');
-
-    if (loginData != null) {
-      Map<String, dynamic> processedData =
-          loginData is String ? json.decode(loginData) : loginData;
-
-      final response = processedData['response'] ?? processedData;
-      final data = response['data'] ?? response;
-      final profile = data['profile'] ?? {};
-      final settings = data['settings'] ?? {};
-
-      setState(() {
-        studentData = data;
-        studentId = profile['id']?.toString();
-        classId = profile['class_id']?.toString();
-        levelId = profile['level_id']?.toString();
-        year = settings['year']?.toString();
-      });
-    }
+    final session = _sessionService.getSession();
+    studentId = session.studentId.toString();
+    classId = session.classId;
+    levelId = session.levelId;
+    year = session.academicYear.toString();
   }
 
   void _fetchStudentResultTerms() {
-    if (studentId != null) {
-      final studentProvider =
-          Provider.of<StudentProvider>(context, listen: false);
-      studentProvider.fetchStudentResultTerms(int.parse(studentId!));
-    }
-  }
-
-  void _showNewPostDialog() {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return NewPostDialog();
-      },
-    );
+    final studentProvider = Provider.of<StudentProvider>(context, listen: false);
+    studentProvider.fetchStudentResultTerms(int.parse(studentId));
   }
 
   @override
@@ -98,11 +68,9 @@ class _StudentResultScreenState extends State<StudentResultScreen>
       appBar: CustomStudentAppBar(
         title: 'Welcome',
         subtitle: widget.studentName,
-        showNotification: true,
-        onNotificationTap: () {},
       ),
       body: Container(
-        decoration: Constants.customBoxDecoration(context),
+        color: Theme.of(context).scaffoldBackgroundColor,
         child: Padding(
           padding: const EdgeInsets.only(bottom: 100),
           child: SingleChildScrollView(
@@ -185,20 +153,16 @@ class _StudentResultScreenState extends State<StudentResultScreen>
 
                       CustomOutlineButton2(
                         onPressed: () {
-                          if (studentId != null &&
-                              classId != null &&
-                              levelId != null) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => StudentAnnualResultScreen(
-                                  studentId: int.parse(studentId!),
-                                  classId: classId!,
-                                  levelId: levelId!,
-                                ),
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => StudentAnnualResultScreen(
+                                studentId: int.parse(studentId),
+                                classId: classId,
+                                levelId: levelId,
                               ),
-                            );
-                          }
+                            ),
+                          );
                         },
                         text: 'See annual result',
                         borderColor: AppColors.paymentTxtColor1,
@@ -281,21 +245,19 @@ class _StudentResultScreenState extends State<StudentResultScreen>
                 });
               },
               onTap: () {
-                if (studentId != null && classId != null && levelId != null) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => StudentSingleTermResultScreen(
-                        studentId: int.parse(studentId!),
-                        termId: termData['term'],
-                        classId: classId!,
-                        year: year,
-                        levelId: levelId!,
-                        termName: termData['termName'],
-                      ),
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => StudentSingleTermResultScreen(
+                      studentId: int.parse(studentId),
+                      termId: termData['term'],
+                      classId: classId,
+                      year: year,
+                      levelId: levelId,
+                      termName: termData['termName'],
                     ),
-                  );
-                }
+                  ),
+                );
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),

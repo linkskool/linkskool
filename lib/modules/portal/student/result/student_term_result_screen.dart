@@ -1,12 +1,10 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:hive/hive.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/portal/model/student/student_result_model.dart';
 import 'package:linkschool/modules/portal/providers/student/student_result_provider.dart';
+import 'package:linkschool/modules/portal/services/student/home/student_home_session_service.dart';
 import 'package:provider/provider.dart';
 
 class TermResultScreen extends StatefulWidget {
@@ -21,29 +19,21 @@ class TermResultScreen extends StatefulWidget {
 }
 
 class _TermResultScreenState extends State<TermResultScreen> {
+  final StudentHomeSessionService _sessionService =
+      StudentHomeSessionService();
   StudentResultModel? result;
 
   bool isLoading = true;
   late double opacity;
 
-  getuserdata() {
-    final userBox = Hive.box('userData');
-    final storedUserData =
-        userBox.get('userData') ?? userBox.get('loginResponse');
-    final processedData =
-        storedUserData is String ? json.decode(storedUserData) : storedUserData;
-    final response = processedData['response'] ?? processedData;
-    final data = response['data'] ?? response;
-    return data;
-  }
-
   Future<void> fetchResult() async {
+    final session = _sessionService.getSession();
     final provider = Provider.of<StudentResultProvider>(context, listen: false);
     final data = await provider.fetchStudentResult(
-      getuserdata()['profile']['level_id'],
-      getuserdata()['profile']['class_id'],
-      getuserdata()['settings']['year'].toString(),
-      getuserdata()['settings']['term'],
+      int.parse(session.levelId),
+      int.parse(session.classId),
+      session.academicYear.toString(),
+      session.academicTerm,
     );
     setState(() {
       result = data;

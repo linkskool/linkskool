@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/portal/model/admin/student_model.dart';
 import 'package:linkschool/modules/portal/services/admin/student_service.dart';
+import 'package:linkschool/modules/portal/services/student/home/student_home_session_service.dart';
 import 'package:hive/hive.dart';
 import 'dart:convert';
 
@@ -44,29 +45,18 @@ class StudentProvider extends ChangeNotifier {
   Student? _createStudentFromLoginData(int studentId) {
     try {
       final userBox = Hive.box('userData');
-      final loginData = userBox.get('userData') ?? userBox.get('loginResponse');
+      final session = StudentHomeSessionService().getSession();
 
-      if (loginData != null) {
-        Map<String, dynamic> processedData =
-            loginData is String ? json.decode(loginData) : loginData;
-
-        final response = processedData['response'] ?? processedData;
-        final data = response['data'] ?? response;
-        final profile = data['profile'] ?? {};
-
-        // Check if this matches the requested student ID
-        final profileId = profile['id'] ?? profile['staff_id'];
-        if (profileId != null && profileId.toString() == studentId.toString()) {
-          return Student(
-            id: int.tryParse(profileId.toString()) ?? studentId,
-            name: profile['name'] ?? 'Unknown Student',
-            surname: profile['name']?.split(' ').first ?? '',
-            firstName: profile['name']?.split(' ').skip(1).join(' ') ?? '',
-            middleName: '',
-            registrationNo: profile['registration_no'] ?? '',
-            pictureUrl: profile['picture_url'],
-          );
-        }
+      if (session.studentId == studentId) {
+        return Student(
+          id: session.studentId,
+          name: session.studentName,
+          surname: session.studentName.split(' ').first,
+          firstName: session.studentName.split(' ').skip(1).join(' '),
+          middleName: '',
+          registrationNo: userBox.get('registration_no')?.toString() ?? '',
+          pictureUrl: userBox.get('student_picture_url')?.toString(),
+        );
       }
     } catch (e) {
       // Intentionally ignored.

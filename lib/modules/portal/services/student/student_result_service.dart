@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:hive/hive.dart';
 import 'package:linkschool/modules/portal/model/student/student_result_model.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
@@ -8,17 +6,6 @@ class StudentResultService {
   final ApiService _apiService;
   StudentResultService(this._apiService);
 
-  getuserdata() {
-    final userBox = Hive.box('userData');
-    final storedUserData =
-        userBox.get('userData') ?? userBox.get('loginResponse');
-    final processedData =
-        storedUserData is String ? json.decode(storedUserData) : storedUserData;
-    final response = processedData['response'] ?? processedData;
-    final data = response['data'] ?? response;
-    return data;
-  }
-
   Future<StudentResultModel> getStudentResult({
     required int levelid,
     required int classid,
@@ -26,21 +13,19 @@ class StudentResultService {
     required String year,
     String db = 'aalmgzmy_linkskoo_practice',
   }) async {
-    final studentid = getuserdata()['profile']['id'];
-
     final userBox = Hive.box('userData');
-    final loginData = userBox.get('userData') ?? userBox.get('loginResponse');
-    final dbName = userBox.get('_db') ?? 'aalmgzmy_linkskoo_practice';
-    if (loginData == null || loginData['token'] == null) {
-      throw Exception("No valid login data or token found");
+    final token = userBox.get('access_token');
+    final dbName = userBox.get('_db');
+    final studentId = userBox.get('student_id');
+    if (token == null || dbName == null || studentId == null) {
+      throw StateError("Student session cache is incomplete.");
     }
 
-    final token = loginData['token'] as String;
-    _apiService.setAuthToken(token);
+    _apiService.setAuthToken(token.toString());
 
     try {
       final response = await _apiService.get<Map<String, dynamic>>(
-        endpoint: 'portal/students/$studentid/result/$term',
+        endpoint: 'portal/students/$studentId/result/$term',
         queryParams: {
           '_db': dbName,
           'year': year,

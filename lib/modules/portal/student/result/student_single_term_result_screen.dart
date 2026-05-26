@@ -4,8 +4,7 @@ import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/portal/providers/admin/student_provider.dart';
-import 'package:hive/hive.dart';
-import 'dart:convert';
+import 'package:linkschool/modules/portal/services/student/home/student_home_session_service.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
@@ -54,21 +53,10 @@ class _StudentSingleTermResultScreenState
   }
 
   void _loadStudentName() {
-    final userBox = Hive.box('userData');
-    final loginData = userBox.get('userData') ?? userBox.get('loginResponse');
-
-    if (loginData != null) {
-      Map<String, dynamic> processedData =
-          loginData is String ? json.decode(loginData) : loginData;
-
-      final response = processedData['response'] ?? processedData;
-      final data = response['data'] ?? response;
-      final profile = data['profile'] ?? {};
-
-      setState(() {
-        studentName = profile['name'] ?? 'Unknown Student';
-      });
-    }
+    final session = StudentHomeSessionService().getSession();
+    setState(() {
+      studentName = session.studentName;
+    });
   }
 
   @override

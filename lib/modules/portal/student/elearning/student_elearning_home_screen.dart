@@ -1,13 +1,13 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:hive/hive.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/widgets/portal/student/student_customized_appbar.dart';
+import 'package:linkschool/modules/portal/model/student/student_home_session.dart';
 import 'package:linkschool/modules/portal/model/student/single_elearningcontentmodel.dart';
 import 'package:linkschool/modules/portal/providers/student/single_elearningcontent_provider.dart';
+import 'package:linkschool/modules/portal/services/student/home/student_home_session_service.dart';
 import 'package:linkschool/modules/portal/student/elearning/course_detail_screen.dart';
 import 'package:linkschool/modules/portal/student/elearning/single_assignment_detail_screen.dart';
 import 'package:linkschool/modules/portal/student/elearning/single_assignment_score_view.dart';
@@ -27,6 +27,10 @@ class StudentElearningScreen extends StatefulWidget {
 }
 
 class _StudentElearningScreenState extends State<StudentElearningScreen> {
+  final StudentHomeSessionService _sessionService =
+      StudentHomeSessionService();
+
+  late StudentHomeSession _session;
   DashboardData? dashboardData;
   SingleElearningContentData? elearningContentData;
 
@@ -67,6 +71,7 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
   @override
   void initState() {
     super.initState();
+    _session = _sessionService.getSession();
 
     assessmentController = PageController(viewportFraction: 0.90);
     activityController = PageController(viewportFraction: 0.90);
@@ -84,9 +89,9 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
     final provider = Provider.of<DashboardProvider>(context, listen: false);
     try {
       final data = await provider.fetchDashboardData(
-        class_id: getuserdata()['profile']['class_id'].toString(),
-        level_id: getuserdata()['profile']['level_id'].toString(),
-        term: getuserdata()['settings']['term'].toString(),
+        class_id: _session.classId,
+        level_id: _session.levelId,
+        term: _session.academicTerm.toString(),
       );
 
       if (!mounted) return;
@@ -118,19 +123,16 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
         });
       }
 
-      final userBox = Hive.box('userData');
-      final List<dynamic> quizzestaken =
-          userBox.get('quizzes', defaultValue: []);
       int? theid = data?.id;
 
-      if (quizzestaken.contains(theid)) {
+      if (theid != null && _sessionService.hasTakenQuiz(theid)) {
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => SingleQuizScoreView(
                 childContent: data,
-                year: int.parse(getuserdata()['settings']['year']),
-                term: getuserdata()['settings']['term']),
+                year: _session.academicYear,
+                term: _session.academicTerm),
           ),
         );
       } else {
@@ -164,19 +166,16 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
       }
 
       if (data?.settings != null) {
-        final userBox = Hive.box('userData');
-        final List<dynamic> quizzestaken =
-            userBox.get('quizzes', defaultValue: []);
         final int? quizId = data?.settings!.id;
 
-        if (quizzestaken.contains(quizId)) {
+        if (quizId != null && _sessionService.hasTakenQuiz(quizId)) {
           Navigator.push(
             context,
             MaterialPageRoute(
               builder: (context) => SingleQuizScoreView(
                   childContent: data,
-                  year: int.parse(getuserdata()['settings']['year']),
-                  term: getuserdata()['settings']['term']),
+                  year: _session.academicYear,
+                  term: _session.academicTerm),
             ),
           );
         } else {
@@ -196,19 +195,17 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
           ),
         );
       } else if (data?.type == "assignment") {
-        final userBox = Hive.box('userData');
-        final List<dynamic> assignmentssubmitted =
-            userBox.get('assignments', defaultValue: []);
         final int? assignmentId = data?.id;
 
-        if (assignmentssubmitted.contains(assignmentId)) {
+        if (assignmentId != null &&
+            _sessionService.hasSubmittedAssignment(assignmentId)) {
           Navigator.push(
             context,
             MaterialPageRoute(
               builder: (context) => SingleAssignmentScoreView(
                   childContent: data,
-                  year: int.parse(getuserdata()['settings']['year']),
-                  term: getuserdata()['settings']['term'],
+                  year: _session.academicYear,
+                  term: _session.academicTerm,
                   attachedMaterials: [""]),
             ),
           );
@@ -236,17 +233,6 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
     assessmentTimer?.cancel();
     activityTimer?.cancel();
     super.dispose();
-  }
-
-  getuserdata() {
-    final userBox = Hive.box('userData');
-    final storedUserData =
-        userBox.get('userData') ?? userBox.get('loginResponse');
-    final processedData =
-        storedUserData is String ? json.decode(storedUserData) : storedUserData;
-    final response = processedData['response'] ?? processedData;
-    final data = response['data'] ?? response;
-    return data;
   }
 
   void _navigateToCourseDetail(
@@ -315,7 +301,7 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
     final recentQuizzes =
         dashboardData!.recentQuizzes; // FIXED: Renamed to avoid conflict
 
-    final userName = getuserdata()['profile']['name'] ?? 'Guest';
+    final userName = _session.studentName;
     String getFirstName(String fullName) {
       return fullName.trim().split(' ').last;
     }
@@ -360,9 +346,7 @@ class _StudentElearningScreenState extends State<StudentElearningScreen> {
                       final title = assessment.title;
                       final date = assessment.datePosted;
 
-                      final classesText = getuserdata()['profile']
-                              ['class_name'] ??
-                          "All Classes";
+                      final classesText = _session.className;
 
                       final timeText =
                           _safeTimeFromDatePosted(assessment.datePosted);
