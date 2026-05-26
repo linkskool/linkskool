@@ -283,8 +283,6 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
                     }
 
                     final preview = historyProvider.items.take(3).toList();
-                    final hasMore = historyProvider.items.length > 3 ||
-                        historyProvider.hasMore;
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -300,43 +298,42 @@ class _StudentPaymentHomeScreenState extends State<StudentPaymentHomeScreen>
                             ),
                           ),
                         ),
-                        if (hasMore)
-                          Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton(
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const StudentPaymentHistoryScreen(),
-                                  ),
+                        Padding(
+                          padding:
+                              const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const StudentPaymentHistoryScreen(),
                                 ),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor:
-                                      AppColors.eLearningBtnColor1,
-                                  side: BorderSide(
-                                    color: AppColors.eLearningBtnColor1
-                                        .withValues(alpha: 0.28),
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                      vertical: 13),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor:
+                                    AppColors.eLearningBtnColor1,
+                                side: BorderSide(
+                                  color: AppColors.eLearningBtnColor1
+                                      .withValues(alpha: 0.28),
                                 ),
-                                child: Text(
-                                  'See all transactions',
-                                  style: AppTextStyles.normal700(
-                                    fontSize: 14,
-                                    color: AppColors.eLearningBtnColor1,
-                                  ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 13),
+                              ),
+                              child: Text(
+                                'See all transactions',
+                                style: AppTextStyles.normal700(
+                                  fontSize: 14,
+                                  color: AppColors.eLearningBtnColor1,
                                 ),
                               ),
                             ),
                           ),
+                        ),
                         const SizedBox(height: 24),
                       ],
                     );
@@ -574,9 +571,7 @@ class _HistoryTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item.feeName.isNotEmpty
-                            ? item.feeName
-                            : item.reference,
+                        item.feeName,
                         style: AppTextStyles.normal700(
                           fontSize: 14,
                           color: AppColors.backgroundDark,
@@ -598,11 +593,6 @@ class _HistoryTile extends StatelessWidget {
                             _MetaPill(
                               icon: Icons.school_rounded,
                               label: item.termLabel,
-                            ),
-                          if (item.reference.isNotEmpty)
-                            _MetaPill(
-                              icon: Icons.receipt_outlined,
-                              label: item.reference,
                             ),
                         ],
                       ),

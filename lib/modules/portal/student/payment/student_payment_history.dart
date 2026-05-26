@@ -250,7 +250,7 @@ class _HistoryTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item.feeName.isNotEmpty ? item.feeName : item.reference,
+                        item.feeName,
                         style: AppTextStyles.normal700(
                           fontSize: 14,
                           color: AppColors.backgroundDark,
@@ -272,11 +272,6 @@ class _HistoryTile extends StatelessWidget {
                             _MetaPill(
                               icon: Icons.school_rounded,
                               label: item.termLabel,
-                            ),
-                          if (item.reference.isNotEmpty)
-                            _MetaPill(
-                              icon: Icons.receipt_outlined,
-                              label: item.reference,
                             ),
                         ],
                       ),
