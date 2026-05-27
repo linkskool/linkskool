@@ -26,6 +26,8 @@ class _PaystackWebViewState extends State<PaystackWebView> {
   bool _resultReady = false;
   String? _status;
 
+  static const _redirectHost = 'linkskool.com';
+
   @override
   void initState() {
     super.initState();
@@ -33,13 +35,21 @@ class _PaystackWebViewState extends State<PaystackWebView> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
-          onNavigationRequest: (_) => NavigationDecision.navigate,
+          onNavigationRequest: (request) {
+            final uri = Uri.tryParse(request.url);
+            if (uri != null &&
+                uri.host.contains(_redirectHost)) {
+              _verify();
+              return NavigationDecision.prevent;
+            }
+            return NavigationDecision.navigate;
+          },
         ),
       )
       ..loadRequest(Uri.parse(widget.checkoutUrl));
   }
 
-  Future<void> _postPaymentData() async {
+  Future<void> _verify() async {
     if (_posted) return;
     _posted = true;
 
@@ -66,19 +76,16 @@ class _PaystackWebViewState extends State<PaystackWebView> {
   @override
   Widget build(BuildContext context) {
     return WillPopScope(
-      onWillPop: () async {
-        if (!_posted) _postPaymentData();
-        return false;
-      },
+      onWillPop: () async => !_verifying && !_resultReady,
       child: Scaffold(
-        appBar: _resultReady
+        appBar: _resultReady || _verifying
             ? null
             : AppBar(
                 backgroundColor: AppColors.primaryLight,
                 title: const Text('Complete Payment'),
                 leading: IconButton(
                   icon: const Icon(Icons.arrow_back),
-                  onPressed: _postPaymentData,
+                  onPressed: () => Navigator.pop(context),
                 ),
               ),
         body: Stack(
