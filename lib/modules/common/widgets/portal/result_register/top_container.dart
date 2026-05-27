@@ -5,12 +5,12 @@ import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/common/utils/custom_dropdown_utils.dart';
-import 'package:linkschool/modules/model/admin/course_registration_history.dart';
+import 'package:linkschool/modules/portal/model/admin/course_registration_history.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
 import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 
 class TopContainer extends StatefulWidget {
-  final String  className;
+  final String className;
   final String selectedTerm;
   final Function(String?) onTermChanged;
   final String classId;
@@ -115,16 +115,15 @@ class _TopContainerState extends State<TopContainer> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-  widget.className,
-  maxLines: 1,
-  overflow: TextOverflow.ellipsis,
-  style: AppTextStyles.normal700(
-    fontSize: 20,
-    color: Colors.white,
-  ),
-),
-const SizedBox(height: 8),
-
+                    widget.className,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.normal700(
+                      fontSize: 20,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Container(
                     height: 42,
                     padding:
@@ -154,7 +153,7 @@ const SizedBox(height: 8),
                       ],
                     ),
                   ),
-                 SizedBox(height: 16),
+                  SizedBox(height: 16),
                   Row(
                     children: [
                       const CircleAvatar(

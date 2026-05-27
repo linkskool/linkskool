@@ -11,9 +11,9 @@ import 'package:linkschool/modules/explore/courses/course_selection_screen.dart'
 import 'package:linkschool/modules/explore/courses/explore_courses_see_all_screen.dart';
 import 'package:linkschool/modules/explore/home/news/news_details.dart';
 import 'package:linkschool/modules/model/explore/home/news/news_model.dart';
-import 'package:linkschool/modules/providers/explore/home/news_provider.dart';
-import 'package:linkschool/modules/providers/explore/courses/discussion_provider.dart';
-import 'package:linkschool/modules/services/explore/courses/discussion_service.dart';
+import 'package:linkschool/modules/explore/providers/home/news_provider.dart';
+import 'package:linkschool/modules/explore/providers/courses/discussion_provider.dart';
+import 'package:linkschool/modules/explore/services/courses/discussion_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 

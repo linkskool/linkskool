@@ -2,97 +2,98 @@ import 'package:get_it/get_it.dart';
 import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 import 'package:linkschool/modules/auth/service/auth_service.dart';
-import 'package:linkschool/modules/providers/admin/attendance_provider.dart';
-import 'package:linkschool/modules/providers/admin/behaviour_provider.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/admin_comment_provider.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/assignment_provider.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/comment_provider.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/delete_question.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/delete_sylabus_content.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/mark_assignment_provider.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/material_provider.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/quiz_provider.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/single_content_provider.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/syllabus_content_provider.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/syllabus_provider.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/topic_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/attendance_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/behaviour_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/admin_comment_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/assignment_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/comment_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/delete_question.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/delete_sylabus_content.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/mark_assignment_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/material_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/quiz_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/single_content_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/syllabus_content_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/syllabus_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/topic_provider.dart';
 
-import 'package:linkschool/modules/providers/admin/grade_provider.dart';
-import 'package:linkschool/modules/providers/admin/home/add_course_provider.dart';
-import 'package:linkschool/modules/providers/admin/home/add_staff_provider.dart';
-import 'package:linkschool/modules/providers/admin/home/all_feeds.provider.dart';
-import 'package:linkschool/modules/providers/admin/home/assign_course_provider.dart';
-import 'package:linkschool/modules/providers/admin/home/dashboard_feed_provider.dart';
-import 'package:linkschool/modules/providers/admin/home/level_class_provider.dart';
-import 'package:linkschool/modules/providers/admin/home/manage_student_provider.dart';
-import 'package:linkschool/modules/providers/admin/home/students_metrica.dart';
-import 'package:linkschool/modules/providers/admin/payment/account_provider.dart';
-import 'package:linkschool/modules/providers/admin/payment/fee_provider.dart';
-import 'package:linkschool/modules/providers/admin/payment/payment_provider.dart' show AdminPaymentProvider;
-import 'package:linkschool/modules/providers/admin/skills_behavior_table_provider.dart';
-import 'package:linkschool/modules/providers/explore/ebook_provider.dart';
-import 'package:linkschool/modules/providers/explore/home/ebook_provider.dart';
-import 'package:linkschool/modules/providers/staff/staff_dashboard_provider.dart';
-import 'package:linkschool/modules/providers/staff/streams_provider.dart';
-import 'package:linkschool/modules/providers/staff/syllabus_provider.dart';
-import 'package:linkschool/modules/providers/student/dashboard_provider.dart';
-import 'package:linkschool/modules/providers/student/home/student_dashboard_feed_provider.dart';
-import 'package:linkschool/modules/providers/student/payment_provider.dart';
-import 'package:linkschool/modules/providers/student/payment_submission_provider.dart';
-import 'package:linkschool/modules/providers/student/single_elearningcontent_provider.dart';
-import 'package:linkschool/modules/providers/student/streams_provider.dart';
-import 'package:linkschool/modules/providers/student/student_comment_provider.dart';
-import 'package:linkschool/modules/services/admin/attendance_service.dart';
-import 'package:linkschool/modules/services/admin/e_learning/activity_service.dart';
-import 'package:linkschool/modules/services/admin/e_learning/admin_comment_service.dart';
-import 'package:linkschool/modules/services/admin/e_learning/assignment_service.dart';
-import 'package:linkschool/modules/services/admin/e_learning/comment_service.dart';
-import 'package:linkschool/modules/services/admin/e_learning/delete_question.dart';
-import 'package:linkschool/modules/services/admin/e_learning/delete_syllabus_content.dart';
-import 'package:linkschool/modules/services/admin/e_learning/marking_service.dart';
-import 'package:linkschool/modules/services/admin/e_learning/material_service.dart';
-import 'package:linkschool/modules/services/admin/e_learning/quiz_service.dart';
-import 'package:linkschool/modules/services/admin/e_learning/single-content_service.dart';
-import 'package:linkschool/modules/services/admin/e_learning/syllabus_content_service.dart';
-import 'package:linkschool/modules/services/admin/e_learning/syllabus_service.dart';
-import 'package:linkschool/modules/services/admin/e_learning/topic_service.dart';
-import 'package:linkschool/modules/services/admin/home/add_course_service.dart';
-import 'package:linkschool/modules/services/admin/home/add_staff_service.dart';
-import 'package:linkschool/modules/services/admin/home/all_feeds.dart';
-import 'package:linkschool/modules/services/admin/home/assign_course_service.dart';
-import 'package:linkschool/modules/services/admin/home/dashboard_feed_service.dart';
-import 'package:linkschool/modules/services/admin/home/level_class_service.dart';
-import 'package:linkschool/modules/services/admin/home/manage_student_service.dart';
-import 'package:linkschool/modules/services/admin/home/student_metrics.dart';
-import 'package:linkschool/modules/services/admin/payment/account_service.dart';
-import 'package:linkschool/modules/services/admin/payment/expenditure_service.dart';
-import 'package:linkschool/modules/services/admin/payment/fee_service.dart';
-import 'package:linkschool/modules/services/admin/payment/payment_service.dart';
-import 'package:linkschool/modules/services/admin/payment/vendor_service.dart';
+import 'package:linkschool/modules/portal/providers/admin/grade_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/home/add_course_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/home/add_staff_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/home/all_feeds.provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/home/assign_course_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/home/dashboard_feed_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/home/level_class_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/home/manage_student_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/home/students_metrica.dart';
+import 'package:linkschool/modules/portal/providers/admin/payment/account_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/payment/fee_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/payment/payment_provider.dart'
+    show AdminPaymentProvider;
+import 'package:linkschool/modules/portal/providers/admin/skills_behavior_table_provider.dart';
+import 'package:linkschool/modules/explore/providers/ebook_provider.dart';
+import 'package:linkschool/modules/explore/providers/home/ebook_provider.dart';
+import 'package:linkschool/modules/portal/providers/staff/staff_dashboard_provider.dart';
+import 'package:linkschool/modules/portal/providers/staff/streams_provider.dart';
+import 'package:linkschool/modules/portal/providers/staff/syllabus_provider.dart';
+import 'package:linkschool/modules/portal/providers/student/dashboard_provider.dart';
+import 'package:linkschool/modules/portal/providers/student/home/student_dashboard_feed_provider.dart';
+import 'package:linkschool/modules/portal/providers/student/payment_provider.dart';
+import 'package:linkschool/modules/portal/providers/student/payment_submission_provider.dart';
+import 'package:linkschool/modules/portal/providers/student/single_elearningcontent_provider.dart';
+import 'package:linkschool/modules/portal/providers/student/streams_provider.dart';
+import 'package:linkschool/modules/portal/providers/student/student_comment_provider.dart';
+import 'package:linkschool/modules/portal/services/admin/attendance_service.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/activity_service.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/admin_comment_service.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/assignment_service.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/comment_service.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/delete_question.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/delete_syllabus_content.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/marking_service.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/material_service.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/quiz_service.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/single-content_service.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/syllabus_content_service.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/syllabus_service.dart';
+import 'package:linkschool/modules/portal/services/admin/e_learning/topic_service.dart';
+import 'package:linkschool/modules/portal/services/admin/home/add_course_service.dart';
+import 'package:linkschool/modules/portal/services/admin/home/add_staff_service.dart';
+import 'package:linkschool/modules/portal/services/admin/home/all_feeds.dart';
+import 'package:linkschool/modules/portal/services/admin/home/assign_course_service.dart';
+import 'package:linkschool/modules/portal/services/admin/home/dashboard_feed_service.dart';
+import 'package:linkschool/modules/portal/services/admin/home/level_class_service.dart';
+import 'package:linkschool/modules/portal/services/admin/home/manage_student_service.dart';
+import 'package:linkschool/modules/portal/services/admin/home/student_metrics.dart';
+import 'package:linkschool/modules/portal/services/admin/payment/account_service.dart';
+import 'package:linkschool/modules/portal/services/admin/payment/expenditure_service.dart';
+import 'package:linkschool/modules/portal/services/admin/payment/fee_service.dart';
+import 'package:linkschool/modules/portal/services/admin/payment/payment_service.dart';
+import 'package:linkschool/modules/portal/services/admin/payment/vendor_service.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
-import 'package:linkschool/modules/services/admin/class_service.dart';
-import 'package:linkschool/modules/services/admin/grade_service.dart';
-import 'package:linkschool/modules/services/admin/level_service.dart';
-import 'package:linkschool/modules/services/admin/student_service.dart';
-import 'package:linkschool/modules/services/admin/term_service.dart';
-import 'package:linkschool/modules/services/admin/course_registration_service.dart';
-import 'package:linkschool/modules/services/admin/assessment_service.dart';
-import 'package:linkschool/modules/providers/admin/student_provider.dart';
-import 'package:linkschool/modules/services/admin/behaviour_service.dart';
-import 'package:linkschool/modules/services/explore/ebook_service.dart';
-import 'package:linkschool/modules/services/explore/home/ebook_service.dart';
-import 'package:linkschool/modules/services/staff/overview_service.dart';
-import 'package:linkschool/modules/services/staff/staff_dashboard_service.dart';
-import 'package:linkschool/modules/services/staff/streams_service.dart';
-import 'package:linkschool/modules/services/staff/syllabus_service.dart';
-import 'package:linkschool/modules/services/student/elearningcontent_service.dart';
-import 'package:linkschool/modules/services/student/home/student_dashboard_feed_service.dart';
-import 'package:linkschool/modules/services/student/payment_services.dart';
-import 'package:linkschool/modules/services/student/payment_submission_services.dart';
-import 'package:linkschool/modules/services/student/single_elearningcontentservice.dart';
-import 'package:linkschool/modules/services/student/streams_service.dart';
-import 'package:linkschool/modules/services/student/student_comment_service.dart';
-import 'package:linkschool/modules/services/student/student_dasboard_service.dart';
+import 'package:linkschool/modules/portal/services/admin/class_service.dart';
+import 'package:linkschool/modules/portal/services/admin/grade_service.dart';
+import 'package:linkschool/modules/portal/services/admin/level_service.dart';
+import 'package:linkschool/modules/portal/services/admin/student_service.dart';
+import 'package:linkschool/modules/portal/services/admin/term_service.dart';
+import 'package:linkschool/modules/portal/services/admin/course_registration_service.dart';
+import 'package:linkschool/modules/portal/services/admin/assessment_service.dart';
+import 'package:linkschool/modules/portal/providers/admin/student_provider.dart';
+import 'package:linkschool/modules/portal/services/admin/behaviour_service.dart';
+import 'package:linkschool/modules/explore/services/ebook_service.dart';
+import 'package:linkschool/modules/explore/services/home/ebook_service.dart';
+import 'package:linkschool/modules/portal/services/staff/overview_service.dart';
+import 'package:linkschool/modules/portal/services/staff/staff_dashboard_service.dart';
+import 'package:linkschool/modules/portal/services/staff/streams_service.dart';
+import 'package:linkschool/modules/portal/services/staff/syllabus_service.dart';
+import 'package:linkschool/modules/portal/services/student/elearningcontent_service.dart';
+import 'package:linkschool/modules/portal/services/student/home/student_dashboard_feed_service.dart';
+import 'package:linkschool/modules/portal/services/student/payment_services.dart';
+import 'package:linkschool/modules/portal/services/student/payment_submission_services.dart';
+import 'package:linkschool/modules/portal/services/student/single_elearningcontentservice.dart';
+import 'package:linkschool/modules/portal/services/student/streams_service.dart';
+import 'package:linkschool/modules/portal/services/student/student_comment_service.dart';
+import 'package:linkschool/modules/portal/services/student/student_dasboard_service.dart';
 
 final GetIt locator = GetIt.instance;
 
@@ -118,7 +119,8 @@ void setupServiceLocator() {
     () => PaymentService(locator<ApiService>()),
   );
   locator.registerLazySingleton<AdminPaymentProvider>(
-    () => AdminPaymentProvider(locator<PaymentService>(), locator<AuthProvider>()),
+    () => AdminPaymentProvider(
+        locator<PaymentService>(), locator<AuthProvider>()),
   );
 
   // DEFERRED: Register remaining services in background after app is visible
@@ -333,11 +335,17 @@ void _registerDeferredServices() {
 
 // *************************************************************************
 
-//  Rgister invoice service and provider
+//  Register invoice service and provider
   locator.registerLazySingleton<InvoiceService>(
       () => InvoiceService(locator<ApiService>()));
   locator.registerLazySingleton<InvoiceProvider>(
       () => InvoiceProvider(locator<InvoiceService>()));
+
+  // Register payment history service and provider
+  locator.registerLazySingleton<PaymentHistoryService>(
+      () => PaymentHistoryService(locator<ApiService>()));
+  locator.registerLazySingleton<PaymentHistoryProvider>(
+      () => PaymentHistoryProvider(locator<PaymentHistoryService>()));
   // Register GradeService with ApiService dependency
   locator.registerLazySingleton<GradeService>(
       () => GradeService(locator<ApiService>()));
@@ -436,6 +444,4 @@ void _registerDeferredServices() {
       () => StreamsProvider(locator<StreamsService>()));
   locator.registerLazySingleton<StreamsService>(
       () => StreamsService(locator<ApiService>()));
-
 }
-

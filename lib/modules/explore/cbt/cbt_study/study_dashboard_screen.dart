@@ -9,9 +9,9 @@ import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/models/study_session_stats.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_subject_topics_screen.dart';
 import 'package:linkschool/modules/model/explore/home/subject_model.dart';
-import 'package:linkschool/modules/providers/explore/cbt_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_provider.dart';
 import 'package:linkschool/modules/services/database/download_service.dart';
-import 'package:linkschool/modules/services/study_history_service.dart';
+import 'package:linkschool/modules/explore/services/study_history_service.dart';
 import 'package:linkschool/modules/widgets/network_dialog.dart';
 
 class StudyDashboardScreen extends StatefulWidget {

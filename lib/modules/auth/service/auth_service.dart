@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
 
 class AuthService {
@@ -7,7 +8,7 @@ class AuthService {
 
   Future<ApiResponse<Map<String, dynamic>>> login(
       String username, String password, String schoolCode) async {
-    return _apiService.post<Map<String, dynamic>>(
+    final response = await _apiService.post<Map<String, dynamic>>(
       endpoint: 'portal/auth/login',
       body: {
         'username': username,
@@ -17,6 +18,19 @@ class AuthService {
       addDatabaseParam: false,
       fromJson: _extractAuthPayload,
     );
+
+    if (kDebugMode) {
+      debugPrint(
+        '[AuthService] login response: '
+        'statusCode=${response.statusCode}, '
+        'success=${response.success}, '
+        'message=${response.message}, '
+        'data=${response.data}, '
+        'rawData=${response.rawData}',
+      );
+    }
+
+    return response;
   }
 
   Future<ApiResponse<Map<String, dynamic>>> refreshToken(

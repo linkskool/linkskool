@@ -1,6 +1,6 @@
 import 'package:linkschool/modules/model/explore/cbt_settings_model.dart';
-import 'package:linkschool/modules/services/explore/cbt_settings_service.dart';
-import 'package:linkschool/modules/services/cbt_subscription_service.dart';
+import 'package:linkschool/modules/explore/services/cbt_settings_service.dart';
+import 'package:linkschool/modules/explore/services/cbt_subscription_service.dart';
 
 /// Helper class to easily access CBT settings throughout the app
 class CbtSettingsHelper {
@@ -28,7 +28,8 @@ class CbtSettingsHelper {
     } catch (e) {
       // If we have cached data, use it even if expired
       if (_cachedSettings != null) {
-        await CbtSubscriptionService().setMaxFreeTests(_cachedSettings!.freeTrialDays);
+        await CbtSubscriptionService()
+            .setMaxFreeTests(_cachedSettings!.freeTrialDays);
         return _cachedSettings!;
       }
       // Return default settings as fallback
@@ -91,4 +92,3 @@ class CbtSettingsHelper {
     );
   }
 }
-

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:linkschool/modules/services/firebase_auth_service.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
-import 'package:linkschool/modules/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
 import 'package:provider/provider.dart';
 
 class GoogleSignupDialog extends StatefulWidget {

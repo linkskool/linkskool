@@ -120,9 +120,10 @@ class ApiService {
       headers['Content-Type'] = 'application/json';
       headers['Accept'] = 'application/json';
 
-      // Add database parameter if requested and not already present
+      // For GET requests inject _db into the URL query string.
+      // For body-based methods (POST, PUT, PATCH, DELETE) it goes in the body only.
       Map<String, dynamic>? finalQueryParams = queryParams;
-      if (addDatabaseParam) {
+      if (addDatabaseParam && method == HttpMethod.GET) {
         try {
           finalQueryParams = _ensureDatabaseParam(queryParams);
         } catch (e) {

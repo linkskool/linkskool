@@ -5,10 +5,10 @@ import 'package:linkschool/modules/model/explore/home/subject_model.dart';
 import 'package:linkschool/modules/model/explore/home/exam_model.dart';
 import 'package:linkschool/modules/explore/e_library/test_screen.dart';
 import 'package:linkschool/modules/explore/e_library/cbt_result_screen.dart';
-import 'package:linkschool/modules/providers/explore/exam_provider.dart';
+import 'package:linkschool/modules/explore/providers/exam_provider.dart';
 import 'package:linkschool/modules/services/database/download_service.dart';
 import 'package:provider/provider.dart';
-import 'package:linkschool/modules/providers/explore/cbt_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_provider.dart';
 import 'package:linkschool/modules/widgets/network_dialog.dart';
 
 String _sentenceCase(String input) {

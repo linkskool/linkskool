@@ -6,8 +6,8 @@ import 'package:linkschool/modules/explore/cbt/cbt_games/game_Leaderboard.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_games/game_subject_download_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_games/gamify_ad_manager.dart';
 import 'package:linkschool/modules/model/explore/home/subject_model.dart';
-import 'package:linkschool/modules/providers/cbt_user_provider.dart';
-import 'package:linkschool/modules/services/explore/gamify_leaderboard_service.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/services/gamify_leaderboard_service.dart';
 import 'package:provider/provider.dart';
 
 class GameDashboardScreen extends StatefulWidget {

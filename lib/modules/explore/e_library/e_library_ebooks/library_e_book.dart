@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
-import 'package:linkschool/modules/providers/explore/home/ebook_provider.dart';
+import 'package:linkschool/modules/explore/providers/home/ebook_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:linkschool/modules/explore/ebooks/all_tab.dart';
 

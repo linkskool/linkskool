@@ -8,8 +8,8 @@ import 'package:linkschool/modules/model/explore/home/subject_model.dart';
 import 'dart:math' as math;
 import 'dart:async';
 import 'package:linkschool/modules/explore/cbt/cbt_challange/start_challenge.dart';
-import 'package:linkschool/modules/providers/explore/challenge/challenge_provider.dart';
-import 'package:linkschool/modules/services/explore/manage_storage.dart';
+import 'package:linkschool/modules/explore/providers/challenge/challenge_provider.dart';
+import 'package:linkschool/modules/explore/services/manage_storage.dart';
 import 'package:provider/provider.dart';
 
 class _ChallengePill extends StatelessWidget {

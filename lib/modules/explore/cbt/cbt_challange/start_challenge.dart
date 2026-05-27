@@ -12,10 +12,10 @@ import 'package:linkschool/modules/explore/cbt/cbt_challange/challenge_ad_manage
 import 'package:linkschool/modules/explore/cbt/cbt_challange/challange_modal.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_challange/challenge_leader.dart';
 import 'package:linkschool/modules/model/explore/home/exam_model.dart';
-import 'package:linkschool/modules/providers/explore/challenge/challenge_provider.dart';
-import 'package:linkschool/modules/providers/explore/challenge/challenge_questions.dart';
-import 'package:linkschool/modules/providers/explore/challenge/challenge_leader_provider.dart';
-import 'package:linkschool/modules/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/providers/challenge/challenge_provider.dart';
+import 'package:linkschool/modules/explore/providers/challenge/challenge_questions.dart';
+import 'package:linkschool/modules/explore/providers/challenge/challenge_leader_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
 
 import 'package:provider/provider.dart';
 import 'dart:async';

@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_games/game_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_games/gamify_ad_manager.dart';
-import 'package:linkschool/modules/services/explore/gamify_leaderboard_service.dart';
+import 'package:linkschool/modules/explore/services/gamify_leaderboard_service.dart';
 
 class GameInstructionsScreen extends StatefulWidget {
   final String subject;

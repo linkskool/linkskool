@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../services/explore/quiz_result_service.dart';
+import 'package:linkschool/modules/explore/services/quiz_result_service.dart';
 
 class QuizSummaryScreen extends StatefulWidget {
   final int totalScore;

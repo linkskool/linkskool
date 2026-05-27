@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:linkschool/modules/model/explore/cohorts/discussion_model.dart';
-import 'package:linkschool/modules/providers/explore/courses/discussion_provider.dart';
+import 'package:linkschool/modules/explore/providers/courses/discussion_provider.dart';
 
 // ─── Public helper to open the modal ────────────────────────────────────────
 void showCreateDiscussionModal(

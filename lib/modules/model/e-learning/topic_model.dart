@@ -1,6 +1,6 @@
 import 'package:linkschool/modules/model/e-learning/material_model.dart';
 import 'package:linkschool/modules/model/e-learning/question_model.dart';
-import 'package:linkschool/modules/admin/e_learning/admin_assignment_screen.dart';
+import 'package:linkschool/modules/portal/admin/e_learning/admin_assignment_screen.dart';
 
 class Topic {
   final int? id;
@@ -30,7 +30,6 @@ class Topic {
   });
 
   factory Topic.fromJson(Map<String, dynamic> json) {
-
     // Safe parsing with null checks
     int? parseId(dynamic value) {
       if (value == null) return null;

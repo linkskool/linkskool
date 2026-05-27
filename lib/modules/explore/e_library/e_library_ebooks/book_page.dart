@@ -6,7 +6,7 @@ import 'package:linkschool/modules/common/buttons/custom_long_elevated_button.da
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/explore/e_library/e_library_ebooks/book_screen.dart';
 import 'package:linkschool/modules/model/explore/home/news/ebook_model.dart';
-import 'package:linkschool/modules/providers/explore/home/ebook_provider.dart';
+import 'package:linkschool/modules/explore/providers/home/ebook_provider.dart';
 import 'package:provider/provider.dart';
 
 class MybookPage extends StatefulWidget {

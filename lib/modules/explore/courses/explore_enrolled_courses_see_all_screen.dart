@@ -6,9 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../common/constants.dart';
 import '../../model/explore/courses/course_model.dart';
-import '../../providers/cbt_user_provider.dart';
-import '../../providers/explore/courses/course_provider.dart';
-import '../../providers/explore/courses/enrollment_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/providers/courses/course_provider.dart';
+import 'package:linkschool/modules/explore/providers/courses/enrollment_provider.dart';
 import 'course_content_screen.dart';
 import 'course_details_screen.dart';
 import 'course_payment_availability.dart';

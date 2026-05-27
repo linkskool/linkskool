@@ -3,9 +3,9 @@ import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_games/game_instruction.dart';
 import 'package:linkschool/modules/model/explore/home/subject_model.dart';
-import 'package:linkschool/modules/providers/explore/cbt_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_provider.dart';
 import 'package:linkschool/modules/services/database/download_service.dart';
-import 'package:linkschool/modules/services/explore/offline_game_question_service.dart';
+import 'package:linkschool/modules/explore/services/offline_game_question_service.dart';
 import 'package:linkschool/modules/widgets/network_dialog.dart';
 import 'package:provider/provider.dart';
 

@@ -12,11 +12,11 @@ import 'package:linkschool/config/providers_config.dart';
 import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 import 'package:linkschool/modules/common/app_themes.dart';
 import 'package:linkschool/modules/providers/app_settings_provider.dart';
-import 'package:linkschool/modules/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
 import 'package:linkschool/modules/services/ads_service/facebook_service.dart';
 import 'package:linkschool/modules/services/api/service_locator.dart';
-import 'package:linkschool/modules/services/cbt_billing_service.dart';
-import 'package:linkschool/modules/services/cbt_license_service.dart';
+import 'package:linkschool/modules/explore/services/cbt_billing_service.dart';
+import 'package:linkschool/modules/explore/services/cbt_license_service.dart';
 import 'package:linkschool/modules/services/database/data_base_service.dart';
 import 'package:linkschool/modules/services/notification_navigation_service.dart';
 import 'package:linkschool/routes/app_navigation_flow.dart';
@@ -130,7 +130,6 @@ class _AppInitializerState extends State<AppInitializer>
   StreamSubscription<List<PurchaseDetails>>? _iapSub;
   static bool _initialLinkHandled = false;
 
-
   @override
   void initState() {
     super.initState();
@@ -203,8 +202,7 @@ class _AppInitializerState extends State<AppInitializer>
   void _initIAPListener() {
     _iapSub = InAppPurchase.instance.purchaseStream.listen(
       _handlePurchaseUpdates,
-      onError: (Object error) {
-      },
+      onError: (Object error) {},
     );
   }
 

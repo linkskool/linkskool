@@ -1,0 +1,636 @@
+import 'package:flutter/material.dart';
+import 'package:linkschool/modules/portal/model/admin/student_model.dart';
+import 'package:linkschool/modules/portal/services/admin/student_service.dart';
+import 'package:linkschool/modules/portal/services/student/home/student_home_session_service.dart';
+import 'package:hive/hive.dart';
+
+class StudentProvider extends ChangeNotifier {
+  final StudentService _studentService;
+
+  StudentProvider(this._studentService);
+
+  List<Student> _students = [];
+  List<Student> _allStudents = [];
+  bool _isLoading = false;
+  String _errorMessage = '';
+  bool _selectAll = false;
+  Student? _student;
+  Map<String, dynamic>? _studentTerms;
+  List<int> _localAttendance = [];
+  List<int> _attendedStudentIds = [];
+  int? _currentAttendanceId;
+  bool _hasExistingAttendance = false;
+  Map<String, dynamic>? _studentTermResult;
+  List<Map<String, dynamic>>? _annualResults;
+
+  List<Student> get students => _students;
+  List<Student> get allStudents => _allStudents;
+  bool get isLoading => _isLoading;
+  String get errorMessage => _errorMessage;
+  bool get selectAll => _selectAll;
+  List<int> get selectedStudentIds => _students
+      .where((student) => student.isSelected)
+      .map((student) => student.id)
+      .toList();
+  List<int> get attendedStudentIds => _attendedStudentIds;
+  Student? get student => _student;
+  Map<String, dynamic>? get studentTerms => _studentTerms;
+  int? get currentAttendanceId => _currentAttendanceId;
+  bool get hasExistingAttendance => _hasExistingAttendance;
+  Map<String, dynamic>? get studentTermResult => _studentTermResult;
+  List<Map<String, dynamic>>? get annualResults => _annualResults;
+
+  // Helper method to create student from login data
+  Student? _createStudentFromLoginData(int studentId) {
+    try {
+      final userBox = Hive.box('userData');
+      final session = StudentHomeSessionService().getSession();
+
+      if (session.studentId == studentId) {
+        return Student(
+          id: session.studentId,
+          name: session.studentName,
+          surname: session.studentName.split(' ').first,
+          firstName: session.studentName.split(' ').skip(1).join(' '),
+          middleName: '',
+          registrationNo: userBox.get('registration_no')?.toString() ?? '',
+          pictureUrl: userBox.get('student_picture_url')?.toString(),
+        );
+      }
+    } catch (e) {
+      // Intentionally ignored.
+    }
+    return null;
+  }
+
+  Future<void> fetchStudentResultTerms(int studentId) async {
+    try {
+      _isLoading = true;
+      _errorMessage = '';
+      notifyListeners();
+
+      final fetchedTerms =
+          await _studentService.getStudentResultTerms(studentId);
+      _studentTerms = fetchedTerms;
+
+      // Try to find student in existing lists first
+      Student? foundStudent;
+
+      try {
+        foundStudent = _allStudents.firstWhere(
+          (student) => student.id == studentId,
+        );
+      } catch (e) {
+        try {
+          foundStudent = _students.firstWhere(
+            (student) => student.id == studentId,
+          );
+        } catch (e) {
+          // If not found in lists, try to create from login data
+          foundStudent = _createStudentFromLoginData(studentId);
+        }
+      }
+
+      if (foundStudent != null) {
+        _student = foundStudent;
+      } else {
+        // Create a basic student object if all else fails
+        _student = Student(
+          id: studentId,
+          name: 'Student',
+          surname: 'Student',
+          firstName: '',
+          middleName: '',
+          registrationNo: '',
+        );
+      }
+
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<bool> updateAttendance({required int attendanceId}) async {
+    try {
+      _isLoading = true;
+      notifyListeners();
+
+      final studentsToMark = _students.where((s) => s.isMarkedPresent).toList();
+      final studentIdsToMark = studentsToMark.map((s) => s.id).toList();
+
+      final success = await _studentService.updateAttendance(
+        attendanceId: attendanceId,
+        studentIds: studentIdsToMark,
+        selectedStudents: studentsToMark,
+      );
+
+      if (success) {
+        _errorMessage = '';
+        _attendedStudentIds = studentIdsToMark;
+        for (int i = 0; i < _students.length; i++) {
+          final isAttended = _attendedStudentIds.contains(_students[i].id);
+          _students[i] = _students[i].copyWith(
+            hasAttended: isAttended,
+            isSelected: false,
+          );
+        }
+        _selectAll = false;
+      } else {
+        _errorMessage = 'Failed to update attendance';
+      }
+
+      _isLoading = false;
+      notifyListeners();
+      return success;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> fetchStudents(String? classId, {String? courseId}) async {
+    if (classId == null) {
+      _errorMessage = 'Class ID is missing';
+      notifyListeners();
+      return;
+    }
+
+    try {
+      _isLoading = true;
+      _errorMessage = '';
+      _students = []; // Clear existing students
+      notifyListeners();
+
+      final fetchedStudents = courseId != null
+          ? await _studentService.getStudentsByCourse(courseId, classId)
+          : await _studentService.getStudentsByClass(classId);
+
+      _students = fetchedStudents;
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> fetchAllStudents() async {
+    try {
+      _isLoading = true;
+      _errorMessage = '';
+      notifyListeners();
+
+      final fetchedStudents = await _studentService.getAllStudents();
+      _allStudents = fetchedStudents;
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> fetchAttendance({
+    required String classId,
+    required String date,
+    required String courseId,
+  }) async {
+    try {
+      _isLoading = true;
+      _errorMessage = ''; // Clear any previous errors
+      notifyListeners();
+
+      final attendanceRecords = await _studentService.getClassAttendance(
+        classId: classId,
+        date: date,
+      );
+
+      _attendedStudentIds = [];
+      _currentAttendanceId = null;
+      _hasExistingAttendance = false;
+
+      if (attendanceRecords.isNotEmpty) {
+        final firstRecord = attendanceRecords[0];
+        if (firstRecord.containsKey('id')) {
+          _currentAttendanceId = firstRecord['id'] is int
+              ? firstRecord['id']
+              : int.tryParse(firstRecord['id'].toString());
+          _hasExistingAttendance = _currentAttendanceId != null;
+        }
+
+        if (firstRecord['students'] != null) {
+          final students = firstRecord['students'];
+          if (students is List) {
+            for (var student in students) {
+              if (student is Map && student.containsKey('id')) {
+                final idString = student['id'].toString();
+                final studentId = int.tryParse(idString) ?? -1;
+                if (studentId != -1 &&
+                    !_attendedStudentIds.contains(studentId)) {
+                  _attendedStudentIds.add(studentId);
+                }
+              }
+            }
+          }
+        }
+      } else {}
+
+      // Update student attendance status
+      for (int i = 0; i < _students.length; i++) {
+        final isAttended = _attendedStudentIds.contains(_students[i].id);
+        _students[i] = _students[i].copyWith(hasAttended: isAttended);
+      }
+
+      await saveAttendedStudents(
+        classId: classId,
+        date: date.split(' ')[0],
+        studentIds: _attendedStudentIds,
+      );
+
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> fetchCourseAttendance({
+    required String classId,
+    required String date,
+    required String courseId,
+  }) async {
+    try {
+      _isLoading = true;
+      _errorMessage = ''; // Clear any previous errors
+      notifyListeners();
+
+      final attendanceRecords = await _studentService.getCourseAttendance(
+        classId: classId,
+        date: date,
+        courseId: courseId,
+      );
+
+      _attendedStudentIds = [];
+      _currentAttendanceId = null;
+      _hasExistingAttendance = false;
+
+      if (attendanceRecords.isNotEmpty) {
+        final firstRecord = attendanceRecords[0];
+        if (firstRecord.containsKey('id')) {
+          _currentAttendanceId = firstRecord['id'] is int
+              ? firstRecord['id']
+              : int.tryParse(firstRecord['id'].toString());
+          _hasExistingAttendance = _currentAttendanceId != null;
+        }
+
+        if (firstRecord['students'] != null) {
+          final students = firstRecord['students'];
+          if (students is List) {
+            for (var student in students) {
+              if (student is Map && student.containsKey('id')) {
+                final idString = student['id'].toString();
+                final studentId = int.tryParse(idString) ?? -1;
+                if (studentId != -1 &&
+                    !_attendedStudentIds.contains(studentId)) {
+                  _attendedStudentIds.add(studentId);
+                }
+              }
+            }
+          }
+        }
+      } else {}
+
+      // Update student attendance status
+      for (int i = 0; i < _students.length; i++) {
+        final student = _students[i];
+        final isAttended = _attendedStudentIds.contains(student.id);
+        _students[i] = student.copyWith(hasAttended: isAttended);
+      }
+
+      await saveAttendedStudents(
+        classId: classId,
+        date: date.split(' ')[0],
+        studentIds: _attendedStudentIds,
+      );
+
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<bool> saveCourseAttendance({
+    required String? classId,
+    required String? courseId,
+    required String date,
+  }) async {
+    if (classId == null || courseId == null) {
+      _errorMessage = 'Class or Course ID is missing';
+      notifyListeners();
+      return false;
+    }
+
+    try {
+      _isLoading = true;
+      notifyListeners();
+
+      final selectedStudents =
+          _students.where((student) => student.isSelected).toList();
+      final success = await _studentService.saveCourseAttendance(
+        classId: classId,
+        courseId: courseId,
+        studentIds: selectedStudentIds,
+        date: date,
+        selectedStudents: selectedStudents,
+      );
+
+      if (success) {
+        _errorMessage = '';
+        final updatedAttendedIds = [..._attendedStudentIds];
+        for (final studentId in selectedStudentIds) {
+          if (!updatedAttendedIds.contains(studentId)) {
+            updatedAttendedIds.add(studentId);
+          }
+        }
+
+        final dateOnly = date.split(' ')[0];
+        await saveAttendedStudents(
+          classId: classId,
+          date: dateOnly,
+          studentIds: updatedAttendedIds,
+        );
+      } else {
+        _errorMessage = 'Failed to save attendance';
+      }
+
+      _isLoading = false;
+      notifyListeners();
+      return success;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> saveAttendedStudents({
+    required String classId,
+    required String date,
+    required List<int> studentIds,
+  }) async {
+    try {
+      final attendanceBox = await Hive.openBox('attendance');
+      final dateOnly = date.split(' ')[0];
+      final key = 'attended_${classId}_$dateOnly';
+      await attendanceBox.put(key, studentIds);
+      _attendedStudentIds = studentIds;
+
+      for (int i = 0; i < _students.length; i++) {
+        final isAttended = _attendedStudentIds.contains(_students[i].id);
+        _students[i] = _students[i].copyWith(hasAttended: isAttended);
+      }
+      notifyListeners();
+    } catch (e) {
+      // Intentionally ignored.
+    }
+  }
+
+  Future<void> loadAttendedStudents({
+    required String classId,
+    required String date,
+  }) async {
+    try {
+      final attendanceBox = await Hive.openBox('attendance');
+      final dateOnly = date.split(' ')[0];
+      final key = 'attended_${classId}_$dateOnly';
+      final localData = attendanceBox.get(key);
+      if (localData is List<dynamic>) {
+        _attendedStudentIds = localData.cast<int>();
+        for (int i = 0; i < _students.length; i++) {
+          final isAttended = _attendedStudentIds.contains(_students[i].id);
+          _students[i] = _students[i].copyWith(hasAttended: isAttended);
+        }
+        notifyListeners();
+      } else {}
+    } catch (e) {
+      // Intentionally ignored.
+    }
+  }
+
+  Future<void> fetchLocalAttendance({
+    required String classId,
+    required String date,
+    required String courseId,
+  }) async {
+    try {
+      final attendanceBox = await Hive.openBox('attendance');
+      final dateOnly = date.split(' ')[0];
+      final key = '${classId}_${dateOnly}_$courseId';
+      final localData = attendanceBox.get(key);
+      if (localData is List<dynamic>) {
+        _localAttendance = localData.cast<int>();
+        for (var i = 0; i < _students.length; i++) {
+          final isSelected = _localAttendance.contains(_students[i].id);
+          _students[i] = _students[i].copyWith(isSelected: isSelected);
+        }
+        _updateSelectAllStatus();
+        notifyListeners();
+      } else {}
+    } catch (e) {
+      // Intentionally ignored.
+    }
+  }
+
+  Future<bool> saveAttendance({
+    required String? classId,
+    required String? courseId,
+    required String date,
+  }) async {
+    if (classId == null || courseId == null) {
+      _errorMessage = 'Class or Course ID is missing';
+      notifyListeners();
+      return false;
+    }
+
+    try {
+      _isLoading = true;
+      notifyListeners();
+
+      final selectedStudents =
+          _students.where((student) => student.isSelected).toList();
+      final success = await _studentService.saveAttendance(
+        classId: classId,
+        courseId: courseId,
+        studentIds: selectedStudentIds,
+        date: date,
+        selectedStudents: selectedStudents,
+      );
+
+      if (success) {
+        _errorMessage = '';
+        final updatedAttendedIds = [..._attendedStudentIds];
+        for (final studentId in selectedStudentIds) {
+          if (!updatedAttendedIds.contains(studentId)) {
+            updatedAttendedIds.add(studentId);
+          }
+        }
+
+        final dateOnly = date.split(' ')[0];
+        await saveAttendedStudents(
+          classId: classId,
+          date: dateOnly,
+          studentIds: updatedAttendedIds,
+        );
+      } else {
+        _errorMessage = 'Failed to save attendance';
+      }
+
+      _isLoading = false;
+      notifyListeners();
+      return success;
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> saveLocalAttendance({
+    required String classId,
+    required String date,
+    required String courseId,
+    required List<int> studentIds,
+  }) async {
+    try {
+      final attendanceBox = await Hive.openBox('attendance');
+      final dateOnly = date.split(' ')[0];
+      final key = '${classId}_${dateOnly}_$courseId';
+      await attendanceBox.put(key, studentIds);
+      _localAttendance = studentIds;
+      notifyListeners();
+    } catch (e) {
+      // Intentionally ignored.
+    }
+  }
+
+  Future<void> fetchAnnualResults({
+    required int studentId,
+    required String classId,
+    required String levelId,
+    required String year,
+  }) async {
+    try {
+      _isLoading = true;
+      _errorMessage = '';
+      notifyListeners();
+
+      final result = await _studentService.getStudentAnnualResults(
+        studentId: studentId,
+        classId: classId,
+        levelId: levelId,
+        year: year,
+      );
+
+      _annualResults = result;
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = 'Error fetching annual results: $e';
+      notifyListeners();
+    }
+  }
+
+  void reset() {
+    _students = [];
+    _isLoading = false;
+    _errorMessage = '';
+    _selectAll = false;
+    _localAttendance = [];
+    _attendedStudentIds = [];
+    _currentAttendanceId = null;
+    _hasExistingAttendance = false;
+    _annualResults = null;
+    notifyListeners();
+  }
+
+  void toggleStudentSelection(int index) {
+    if (index < 0 || index >= _students.length) return;
+
+    _students[index] = _students[index].copyWith(
+      isSelected: !_students[index].isSelected,
+    );
+    _updateSelectAllStatus();
+    notifyListeners();
+  }
+
+  void toggleSelectAll() {
+    _selectAll = !_selectAll;
+    for (int i = 0; i < _students.length; i++) {
+      _students[i] = _students[i].copyWith(
+        isSelected: _selectAll,
+        hasAttended: _selectAll ? _students[i].hasAttended : false,
+      );
+    }
+    notifyListeners();
+  }
+
+  void _updateSelectAllStatus() {
+    _selectAll = _students.isNotEmpty &&
+        _students.every((student) => student.isSelected);
+  }
+
+  Future<void> fetchStudentTermResults({
+    required int studentId,
+    required int termId,
+    required String classId,
+    required String year,
+    required String levelId,
+  }) async {
+    try {
+      // Validate parameters
+      if (classId.isEmpty || levelId.isEmpty || year.isEmpty) {
+        _isLoading = false;
+        _errorMessage =
+            'Invalid parameters: classId, levelId, or year is empty';
+        notifyListeners();
+        return;
+      }
+
+      _isLoading = true;
+      _errorMessage = '';
+      notifyListeners();
+
+      final result = await _studentService.getStudentTermResults(
+        studentId: studentId,
+        termId: termId,
+        classId: classId,
+        year: year,
+        levelId: levelId,
+      );
+
+      _studentTermResult = result;
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _isLoading = false;
+      _errorMessage = 'Error fetching term results: $e';
+      notifyListeners();
+    }
+  }
+}

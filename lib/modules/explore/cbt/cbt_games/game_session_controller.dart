@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:linkschool/modules/model/explore/study/studies_questions_model.dart';
-import 'package:linkschool/modules/services/explore/offline_game_question_service.dart';
+import 'package:linkschool/modules/explore/services/offline_game_question_service.dart';
 
 class GameSessionController extends ChangeNotifier {
   GameSessionController({

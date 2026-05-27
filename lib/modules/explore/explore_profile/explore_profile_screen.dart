@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/auth/provider/auth_provider.dart';
-import 'package:linkschool/modules/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 // Add this import for the payment dialog
 // import 'package:linkschool/modules/common/cbt_settings_helper.dart';
-import 'package:linkschool/modules/providers/create_user_profile_provider.dart';
+import 'package:linkschool/modules/explore/providers/create_user_profile_provider.dart';
 import 'package:linkschool/modules/model/cbt_user_model.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_plans_screen.dart';
 import 'package:linkschool/modules/explore/cbt/widgets/cbt_auth_dialog.dart';
@@ -237,8 +237,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen>
     await cbtUserProvider.syncLicenseStatus(forceRefresh: false);
     if (!mounted) return;
 
-    if (cbtUserProvider.hasPaid ||
-        (authProvider.isLoggedIn && !authProvider.isDemoLogin)) {
+    if (cbtUserProvider.hasPaid || authProvider.isLoggedIn) {
       return;
     }
 
@@ -943,7 +942,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen>
 }
 
 // import 'package:flutter/material.dart';
-// import 'package:linkschool/modules/providers/cbt_user_provider.dart';
+// import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
 // import 'package:provider/provider.dart';
 // import 'package:linkschool/modules/common/app_colors.dart';
 // import 'package:linkschool/modules/common/text_styles.dart';

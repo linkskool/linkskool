@@ -7,7 +7,7 @@
 // import 'package:linkschool/modules/model/explore/home/video_model.dart';
 // import 'package:skeletonizer/skeletonizer.dart';
 // // import 'package:linkschool/modules/explore/e_library/cbt.details.dart';
-// // import 'package:linkschool/modules/providers/explore/subject_provider.dart';
+// // import 'package:linkschool/modules/explore/providers/subject_provider.dart';
 
 // class ELibSubjectDetail extends StatefulWidget {
 //   const ELibSubjectDetail({super.key, this.subject});

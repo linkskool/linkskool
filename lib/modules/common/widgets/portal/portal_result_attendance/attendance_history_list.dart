@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:linkschool/modules/admin/result/class_detail/attendance/attendance_history.dart';
+import 'package:linkschool/modules/portal/admin/result/class_detail/attendance/attendance_history.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 
 class AttendanceHistoryList extends StatelessWidget {

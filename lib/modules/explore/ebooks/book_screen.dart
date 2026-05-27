@@ -7,7 +7,7 @@
 // import 'package:percent_indicator/linear_percent_indicator.dart';
 
 // // import '../../model/explore/home/news/ebook_model.dart';
-// // import 'package:linkschool/modules/providers/explore/home/ebook_provider.dart';
+// // import 'package:linkschool/modules/explore/providers/home/ebook_provider.dart';
 // // import 'package:linkschool/modules/model/explore/home/news/ebook_model.dart';
 // // import 'package:provider/provider.dart';
 

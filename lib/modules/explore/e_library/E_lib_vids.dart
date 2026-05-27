@@ -6,7 +6,7 @@ import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/model/explore/home/video_model.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:provider/provider.dart';
-import 'package:linkschool/modules/providers/explore/subject_provider.dart';
+import 'package:linkschool/modules/explore/providers/subject_provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 

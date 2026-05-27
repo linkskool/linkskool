@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:linkschool/modules/explore/courses/discussions/discusssion_modal.dart';
 import 'package:linkschool/modules/model/explore/cohorts/discussion_model.dart';
-import 'package:linkschool/modules/providers/explore/courses/discussion_provider.dart';
+import 'package:linkschool/modules/explore/providers/courses/discussion_provider.dart';
 import 'package:linkschool/modules/explore/courses/forum/topic_detail_screen.dart';
 import 'package:provider/provider.dart';
 

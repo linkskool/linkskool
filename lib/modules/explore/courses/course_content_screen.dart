@@ -7,17 +7,17 @@ import 'package:linkschool/modules/explore/courses/course_leaderboard.dart';
 import 'package:provider/provider.dart';
 import 'course_lesson_screen.dart';
 import 'package:linkschool/modules/model/explore/courses/lesson_model.dart';
-import 'package:linkschool/modules/providers/explore/courses/lesson_provider.dart';
-import 'package:linkschool/modules/providers/explore/courses/enrollment_provider.dart';
-import 'package:linkschool/modules/providers/explore/courses/lesson_performance_provider.dart';
+import 'package:linkschool/modules/explore/providers/courses/lesson_provider.dart';
+import 'package:linkschool/modules/explore/providers/courses/enrollment_provider.dart';
+import 'package:linkschool/modules/explore/providers/courses/lesson_performance_provider.dart';
 import 'package:linkschool/modules/model/explore/courses/lesson_performance_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'course_payment_dialog.dart';
-import 'package:linkschool/modules/providers/explore/courses/cohort_provider.dart';
-import 'package:linkschool/modules/services/explore/courses/cohort_service.dart';
+import 'package:linkschool/modules/explore/providers/courses/cohort_provider.dart';
+import 'package:linkschool/modules/explore/services/courses/cohort_service.dart';
 import 'package:linkschool/modules/explore/courses/discussions/discussion_screen.dart';
-import 'package:linkschool/modules/providers/explore/courses/discussion_provider.dart';
-import 'package:linkschool/modules/services/explore/courses/discussion_service.dart';
+import 'package:linkschool/modules/explore/providers/courses/discussion_provider.dart';
+import 'package:linkschool/modules/explore/services/courses/discussion_service.dart';
 import 'package:linkschool/modules/widgets/network_dialog.dart';
 
 class CourseContentScreen extends StatefulWidget {

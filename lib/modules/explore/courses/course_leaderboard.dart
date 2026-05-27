@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/model/explore/courses/course_leaderboard_model.dart';
-import 'package:linkschool/modules/providers/explore/courses/leaderboard_provider.dart';
+import 'package:linkschool/modules/explore/providers/courses/leaderboard_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

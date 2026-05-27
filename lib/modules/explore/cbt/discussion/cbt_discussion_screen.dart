@@ -6,7 +6,7 @@ import 'package:linkschool/modules/explore/cbt/discussion/cbt_discussion_detail_
 import 'package:linkschool/modules/explore/cbt/discussion/discussion_ad_manager.dart';
 import 'package:linkschool/modules/explore/cbt/discussion/models/cbt_discussion_update_item.dart';
 import 'package:linkschool/modules/explore/cbt/discussion/widgets/discussion_ad_widgets.dart';
-import 'package:linkschool/modules/services/explore/cbt/cbt_updates_service.dart';
+import 'package:linkschool/modules/explore/services/cbt/cbt_updates_service.dart';
 
 class CbtDiscussionScreen extends StatefulWidget {
   final String boardName;

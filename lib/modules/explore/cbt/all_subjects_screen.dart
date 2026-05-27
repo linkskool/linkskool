@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:linkschool/modules/common/ads/ad_manager.dart';
-import 'package:linkschool/modules/providers/explore/cbt_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_provider.dart';
 import 'package:linkschool/modules/model/explore/home/subject_model.dart';
 import 'package:linkschool/modules/explore/components/year_picker_dialog.dart';
 import 'package:linkschool/modules/common/app_colors.dart';

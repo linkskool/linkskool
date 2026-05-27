@@ -6,10 +6,10 @@ import 'package:linkschool/modules/auth/provider/auth_provider.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/model/cbt_plan_model.dart';
-import 'package:linkschool/modules/providers/cbt_plan_provider.dart';
-import 'package:linkschool/modules/providers/cbt_user_provider.dart';
-import 'package:linkschool/modules/services/cbt_license_service.dart';
-import 'package:linkschool/modules/services/cbt_subscription_service.dart';
+import 'package:linkschool/modules/explore/providers/cbt_plan_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_user_provider.dart';
+import 'package:linkschool/modules/explore/services/cbt_license_service.dart';
+import 'package:linkschool/modules/explore/services/cbt_subscription_service.dart';
 import 'package:provider/provider.dart';
 
 enum _TrialActionState {
@@ -549,7 +549,7 @@ class _CbtPlansScreenState extends State<CbtPlansScreen> {
   }
 
   bool _isPortalSignedIn(AuthProvider authProvider) {
-    return authProvider.isLoggedIn && !authProvider.isDemoLogin;
+    return authProvider.isLoggedIn;
   }
 
   bool get _hasUsedTrial {

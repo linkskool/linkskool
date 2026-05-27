@@ -7,13 +7,6 @@ import 'package:linkschool/modules/services/api/service_locator.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-enum SilentLoginResult {
-  success,
-  invalidCredentials,
-  networkError,
-  unknownError,
-}
-
 enum LoginSource {
   none,
   manual,
@@ -27,39 +20,27 @@ class AuthProvider with ChangeNotifier {
   User? _user;
   String? _accessToken;
   bool _isLoggedIn = false;
-  bool _isDemoLogin = false;
   LoginSource _loginSource = LoginSource.none;
   Map<String, dynamic>? _settings;
-
-  bool _isSilentLoginInProgress = false;
 
   User? get user => _user;
   String? get token => _accessToken;
   bool get isLoggedIn => _isLoggedIn;
-  bool get isDemoLogin => _isDemoLogin;
   LoginSource get loginSource => _loginSource;
   Map<String, dynamic>? get settings => _settings;
-  bool get isSilentLoginInProgress => _isSilentLoginInProgress;
 
-  /// Main login method - saves credentials for future silent login
-  Future<void> login(String username, String password, String schoolCode,
-      {bool isDemoLogin = false}) async {
+  Future<void> login(
+    String username,
+    String password,
+    String schoolCode,
+  ) async {
     try {
       final response = await _authService.login(username, password, schoolCode);
       if (response.success && response.data != null) {
-        await _saveLoginCredentials(
-          username,
-          password,
-          schoolCode,
-          isDemoLogin: isDemoLogin,
-        );
-
         await _processLoginResponse(
           response.data!,
-          isDemoLogin: isDemoLogin,
           loginSource: LoginSource.manual,
         );
-
         notifyListeners();
       } else {
         throw Exception(response.message);
@@ -69,25 +50,8 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  Future<void> _saveLoginCredentials(
-      String username, String password, String schoolCode,
-      {required bool isDemoLogin}) async {
-    try {
-      await _secureStorage.write(key: 'saved_username', value: username);
-      await _secureStorage.write(key: 'saved_password', value: password);
-      await _secureStorage.write(key: 'saved_school_code', value: schoolCode);
-
-      final userBox = Hive.box('userData');
-      await userBox.put('has_saved_credentials', true);
-      await userBox.put('isDemoLogin', isDemoLogin);
-    } catch (e) {
-      // Intentionally ignored.
-    }
-  }
-
   Future<void> _processLoginResponse(
     Map<String, dynamic> responseData, {
-    required bool isDemoLogin,
     required LoginSource loginSource,
   }) async {
     final userBox = Hive.box('userData');
@@ -97,15 +61,14 @@ class AuthProvider with ChangeNotifier {
 
     final userData = convertedData['data'] as Map<String, dynamic>;
     _user = User.fromJson(userData);
-    _accessToken = convertedData['access_token']?.toString();
+    _accessToken = convertedData['access_token'].toString();
     _isLoggedIn = true;
-    _isDemoLogin = isDemoLogin;
     _loginSource = loginSource;
 
-    final rawRefreshToken = convertedData['refresh_token']?.toString();
-    if (rawRefreshToken != null) {
-      await _secureStorage.write(key: 'refresh_token', value: rawRefreshToken);
-    }
+    await _secureStorage.write(key: 'access_token', value: _accessToken);
+
+    final rawRefreshToken = convertedData['refresh_token'].toString();
+    await _secureStorage.write(key: 'refresh_token', value: rawRefreshToken);
 
     final db = convertedData['_db']?.toString();
     if (db == null || db.isEmpty) {
@@ -120,10 +83,6 @@ class AuthProvider with ChangeNotifier {
 
     await userBox.put('isLoggedIn', true);
     await userBox.put('role', _user!.role);
-    await userBox.put('access_token', _accessToken);
-    await userBox.put('sessionValid', true);
-    await userBox.put('lastLoginTime', DateTime.now().millisecondsSinceEpoch);
-    await userBox.put('isDemoLogin', _isDemoLogin);
 
     final apiService = locator<ApiService>();
     apiService.setAuthToken(_accessToken!);
@@ -132,7 +91,6 @@ class AuthProvider with ChangeNotifier {
     await _saveRoleSpecificData(userData, userBox);
   }
 
-  /// Save role-specific data based on user type
   Future<void> _saveRoleSpecificData(
       Map<String, dynamic> userData, Box userBox) async {
     if (_user!.role == 'admin') {
@@ -156,186 +114,101 @@ class AuthProvider with ChangeNotifier {
       }
     } else if (_user!.role == 'student') {
       final profile = userData['profile'] ?? {};
-      await userBox.put('student_profile', profile);
+      final studentId = profile['id']?.toString();
 
-      await userBox.put('student_id',
-          profile['id']?.toString() ?? profile['staff_id']?.toString());
+      debugPrint(
+        '[AuthProvider] student auth data: '
+        'userData=$userData, '
+        'profile=$profile, '
+        'settings=$_settings',
+      );
+
+      await userBox.put('student_profile', profile);
+      await userBox.put('student_id', studentId);
+      await userBox.put('student_name', profile['name']?.toString());
+      await userBox.put('student_picture_url', profile['picture_url']);
       await userBox.put('class_id', profile['class_id']?.toString());
       await userBox.put('level_id', profile['level_id']?.toString());
+      await userBox.put('class_name', profile['class_name']?.toString());
       await userBox.put('registration_no', profile['registration_no']);
 
-      if (_settings != null && _settings!.containsKey('year')) {
+      if (_settings != null) {
+        await userBox.put('school_name', _settings!['school_name']?.toString());
         await userBox.put('current_year', _settings!['year'].toString());
+        await userBox.put('current_term', _settings!['term']);
       }
     }
   }
 
+  /// On app start: restore session from the stored access_token + cached user data.
+  /// If the token is expired, ApiService will call _doRefreshToken on the first 401.
   Future<void> checkLoginStatus() async {
     try {
-      // Check if we have saved credentials in secure storage
-      final savedUsername = await _secureStorage.read(key: 'saved_username');
-      final savedPassword = await _secureStorage.read(key: 'saved_password');
-      final savedSchoolCode =
-          await _secureStorage.read(key: 'saved_school_code');
-      final hasSecureCredentials = savedUsername != null &&
-          savedPassword != null &&
-          savedSchoolCode != null;
+      final accessToken = await _secureStorage.read(key: 'access_token');
+      final refreshToken = await _secureStorage.read(key: 'refresh_token');
 
-      // If we have saved credentials, always attempt a fresh login
-      if (hasSecureCredentials) {
-        final result = await _attemptSilentLogin();
-
-        if (result == SilentLoginResult.success) {
-          return;
-        } else if (result == SilentLoginResult.networkError) {
-          await _restoreFromSavedSession();
-          return;
-        } else {
-          // Clear invalid credentials
-          await _clearSavedCredentials();
-        }
+      if (accessToken == null && refreshToken == null) {
+        _resetState();
+        notifyListeners();
+        return;
       }
 
-      // No valid credentials - user needs to log in manually
-      _isLoggedIn = false;
-      _user = null;
-      _accessToken = null;
-      _isDemoLogin = false;
-      _loginSource = LoginSource.none;
-      _settings = null;
-      notifyListeners();
+      final restored = await _restoreFromSavedSession(accessToken);
+      if (!restored) {
+        _resetState();
+        notifyListeners();
+      }
     } catch (e) {
       await _clearCorruptedSession();
     }
   }
 
-  Future<SilentLoginResult> _attemptSilentLogin() async {
-    try {
-      _isSilentLoginInProgress = true;
-      notifyListeners();
-
-      final username = await _secureStorage.read(key: 'saved_username');
-      final password = await _secureStorage.read(key: 'saved_password');
-      final schoolCode = await _secureStorage.read(key: 'saved_school_code');
-      final isDemoLogin =
-          Hive.box('userData').get('isDemoLogin', defaultValue: false) == true;
-
-      if (username == null || password == null || schoolCode == null) {
-        return SilentLoginResult.invalidCredentials;
-      }
-
-      final response = await _authService.login(username, password, schoolCode);
-
-      if (response.success && response.data != null) {
-        await _processLoginResponse(
-          response.data!,
-          isDemoLogin: isDemoLogin,
-          loginSource: LoginSource.silent,
-        );
-
-        _isSilentLoginInProgress = false;
-        notifyListeners();
-
-        return SilentLoginResult.success;
-      } else {
-        final message = response.message.toLowerCase();
-        if (message.contains('network') ||
-            message.contains('socketexception') ||
-            message.contains('failed host lookup')) {
-          return SilentLoginResult.networkError;
-        }
-        return SilentLoginResult.invalidCredentials;
-      }
-    } catch (e) {
-      final message = e.toString().toLowerCase();
-      if (message.contains('network') ||
-          message.contains('socketexception') ||
-          message.contains('failed host lookup')) {
-        return SilentLoginResult.networkError;
-      }
-      return SilentLoginResult.unknownError;
-    } finally {
-      _isSilentLoginInProgress = false;
-    }
-  }
-
-  Future<void> _restoreFromSavedSession() async {
+  Future<bool> _restoreFromSavedSession(String? accessToken) async {
     final userBox = Hive.box('userData');
-
     final isLoggedIn = userBox.get('isLoggedIn', defaultValue: false) == true;
-    final sessionValid =
-        userBox.get('sessionValid', defaultValue: false) == true;
     final userData = userBox.get('userData');
-    // Support both old 'token' key and new 'access_token' key
-    final token = userBox.get('access_token') ?? userBox.get('token');
-    final isDemoLogin = userBox.get('isDemoLogin', defaultValue: false) == true;
 
-    if (isLoggedIn && sessionValid && userData != null && token != null) {
-      final userDataMap = _deepConvertMap(userData);
+    if (!isLoggedIn || userData == null || accessToken == null) return false;
 
-      if (userDataMap == null || !userDataMap.containsKey('data')) {
-        await _clearCorruptedSession();
-        return;
-      }
-
-      final userDataContent = userDataMap['data'];
-      if (userDataContent == null || userDataContent is! Map<String, dynamic>) {
-        await _clearCorruptedSession();
-        return;
-      }
-
-      try {
-        _user = User.fromJson(userDataContent);
-        _accessToken = token.toString();
-
-        _isLoggedIn = true;
-        _isDemoLogin = isDemoLogin;
-        _loginSource = LoginSource.silent;
-
-        final apiService = locator<ApiService>();
-        apiService.setAuthToken(_accessToken!);
-        apiService.setTokenRefresher(_doRefreshToken);
-
-        final settings = userBox.get('settings');
-        if (settings != null) {
-          _settings = _deepConvertMap(settings);
-        }
-
-        await userBox.put(
-            'lastLoginTime', DateTime.now().millisecondsSinceEpoch);
-        notifyListeners();
-      } catch (e) {
-        await _clearCorruptedSession();
-      }
-    } else {
-      _isLoggedIn = false;
-      _user = null;
-      _accessToken = null;
-      _isDemoLogin = false;
-      _loginSource = LoginSource.none;
-      _settings = null;
-      notifyListeners();
+    final userDataMap = _deepConvertMap(userData);
+    if (userDataMap == null || !userDataMap.containsKey('data')) {
+      await _clearCorruptedSession();
+      return false;
     }
-  }
 
-  Future<void> _clearSavedCredentials() async {
+    final userDataContent = userDataMap['data'];
+    if (userDataContent is! Map<String, dynamic>) {
+      await _clearCorruptedSession();
+      return false;
+    }
+
     try {
-      await _secureStorage.delete(key: 'saved_username');
-      await _secureStorage.delete(key: 'saved_password');
-      await _secureStorage.delete(key: 'saved_school_code');
-      await _secureStorage.delete(key: 'refresh_token');
+      _user = User.fromJson(userDataContent);
+      _accessToken = accessToken;
+      _isLoggedIn = true;
+      _loginSource = LoginSource.silent;
 
-      final userBox = Hive.box('userData');
-      await userBox.delete('has_saved_credentials');
-      await userBox.delete('isDemoLogin');
+      final apiService = locator<ApiService>();
+      apiService.setAuthToken(_accessToken!);
+      apiService.setTokenRefresher(_doRefreshToken);
+
+      final settings = userBox.get('settings');
+      if (settings != null) {
+        _settings = _deepConvertMap(settings);
+      }
+
+      notifyListeners();
+      return true;
     } catch (e) {
-      // Intentionally ignored.
+      await _clearCorruptedSession();
+      return false;
     }
   }
 
   Future<void> logout() async {
     try {
-      await _clearSavedCredentials();
+      await _secureStorage.delete(key: 'access_token');
+      await _secureStorage.delete(key: 'refresh_token');
 
       final userBox = Hive.box('userData');
       await userBox.clear();
@@ -343,29 +216,22 @@ class AuthProvider with ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
 
-      final apiService = locator<ApiService>();
-      apiService.setAuthToken('');
-
-      _user = null;
-      _accessToken = null;
-      _isLoggedIn = false;
-      _isDemoLogin = false;
-      _loginSource = LoginSource.none;
-      _settings = null;
-
-      notifyListeners();
-    } catch (e) {
-      _user = null;
-      _accessToken = null;
-      _isLoggedIn = false;
-      _isDemoLogin = false;
-      _loginSource = LoginSource.none;
-      _settings = null;
+      locator<ApiService>().setAuthToken('');
+    } catch (_) {
+    } finally {
+      _resetState();
       notifyListeners();
     }
   }
 
-  /// Deep convert map helper
+  void _resetState() {
+    _user = null;
+    _accessToken = null;
+    _isLoggedIn = false;
+    _loginSource = LoginSource.none;
+    _settings = null;
+  }
+
   Map<String, dynamic>? _deepConvertMap(dynamic value) {
     if (value == null) return null;
 
@@ -396,22 +262,18 @@ class AuthProvider with ChangeNotifier {
 
   Future<void> _clearCorruptedSession() async {
     try {
+      await _secureStorage.delete(key: 'access_token');
+      await _secureStorage.delete(key: 'refresh_token');
+
       final userBox = Hive.box('userData');
       await userBox.clear();
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.clear();
-
-      _user = null;
-      _accessToken = null;
-      _isLoggedIn = false;
-      _isDemoLogin = false;
-      _loginSource = LoginSource.none;
-      _settings = null;
-
+    } catch (_) {
+    } finally {
+      _resetState();
       notifyListeners();
-    } catch (e) {
-      // Intentionally ignored.
     }
   }
 
@@ -468,9 +330,7 @@ class AuthProvider with ChangeNotifier {
         }
 
         _accessToken = newAccessToken;
-
-        final userBox = Hive.box('userData');
-        await userBox.put('access_token', newAccessToken);
+        await _secureStorage.write(key: 'access_token', value: newAccessToken);
         locator<ApiService>().setAuthToken(newAccessToken);
 
         if (newRefreshToken != null) {

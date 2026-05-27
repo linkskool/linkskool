@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/custom_toaster.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
-import 'package:linkschool/modules/providers/admin/e_learning/mark_assignment_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/e_learning/mark_assignment_provider.dart';
 import 'package:linkschool/modules/services/api/service_locator.dart';
 
 class QuizAttempt {
@@ -231,7 +231,6 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
             //await  markProvider.markQuiz(widget.quizId,_getTotalPossibleScore().toString());
             await markProvider.markQuiz(
                 widget.contentId, _getTotalPossibleScore().toString());
-
 
             CustomToaster.toastSuccess(
                 context, 'Returned', 'Grade shared with student');

@@ -26,9 +26,10 @@ class User {
   factory User.fromJson(Map<String, dynamic> json) {
     final profile = json['profile'] ?? {};
     final role = profile['role'] ?? '';
+    final id = role == 'staff' ? profile['staff_id'] : profile['id'];
 
     return User(
-      id: profile['staff_id']?.toString() ?? '',
+      id: id?.toString() ?? '',
       name: profile['name'] ?? '',
       email: profile['email'] ?? '',
       role: role,
@@ -72,7 +73,8 @@ class User {
   Map<String, dynamic> toJson() {
     return {
       'profile': {
-        'staff_id': id,
+        'id': id,
+        if (role == 'staff') 'staff_id': id,
         'name': name,
         'email': email,
         'role': role,
@@ -102,9 +104,9 @@ class Class {
 
   factory Class.fromJson(Map<String, dynamic> json) {
     return Class(
-      id: json['id'] ?? 0,
-      className: json['class_name'] ?? '',
-      levelId: json['level_id'] ?? 0,
+      id: json['id'],
+      className: json['class_name'],
+      levelId: json['level_id'],
       formTeacher: json['form_teacher']?.toString(),
     );
   }
@@ -130,8 +132,8 @@ class Level {
 
   factory Level.fromJson(Map<String, dynamic> json) {
     return Level(
-      id: json['id'] ?? 0,
-      levelName: json['level_name'] ?? '',
+      id: json['id'],
+      levelName: json['level_name'],
     );
   }
 

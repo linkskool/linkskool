@@ -6,7 +6,7 @@ import 'package:linkschool/modules/common/ads/cbt_scoped_ad_manager.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_actions_screen.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/study_ad_manager.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_study/models/study_session_stats.dart';
-import 'package:linkschool/modules/services/study_history_service.dart';
+import 'package:linkschool/modules/explore/services/study_history_service.dart';
 
 class StudyProgressDashboard extends StatefulWidget {
   final StudySessionStats sessionStats;

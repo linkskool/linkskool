@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:linkschool/config/env_config.dart';
-import 'package:linkschool/modules/admin/result/class_detail/student_result/comment_course_result_screen.dart';
-import 'package:linkschool/modules/admin/result/class_detail/student_result/course_result_screen.dart';
-import 'package:linkschool/modules/admin/result/class_detail/student_result/student_result.dart';
-import 'package:linkschool/modules/admin/result/class_detail/student_result/composite_result_screen.dart';
+import 'package:linkschool/modules/portal/admin/result/class_detail/student_result/comment_course_result_screen.dart';
+import 'package:linkschool/modules/portal/admin/result/class_detail/student_result/course_result_screen.dart';
+import 'package:linkschool/modules/portal/admin/result/class_detail/student_result/student_result.dart';
+import 'package:linkschool/modules/portal/admin/result/class_detail/student_result/composite_result_screen.dart';
 import 'package:linkschool/modules/common/app_colors.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 // import 'package:linkschool/modules/common/utils/term_comparison_utils.dart';
-import 'package:linkschool/modules/staff/e_learning/form_classes/admin_edit_staff_skill_behaviour_screen.dart';
-import 'package:linkschool/modules/staff/e_learning/form_classes/admin_skill_behaviour_screen.dart';
+import 'package:linkschool/modules/portal/staff/e_learning/form_classes/admin_edit_staff_skill_behaviour_screen.dart';
+import 'package:linkschool/modules/portal/staff/e_learning/form_classes/admin_skill_behaviour_screen.dart';
 import 'package:provider/provider.dart';
-import 'package:linkschool/modules/providers/admin/student_provider.dart';
+import 'package:linkschool/modules/portal/providers/admin/student_provider.dart';
 
 import '../../../utils/class_detail/term_comparison_utils.dart';
 

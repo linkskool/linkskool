@@ -4,7 +4,7 @@ import 'package:linkschool/config/env_config.dart';
 import 'package:linkschool/modules/explore/cbt/back_navigation_interstitial_helper.dart';
 import 'package:linkschool/modules/explore/cbt/cbt_games/gamify_ad_manager.dart';
 import 'package:linkschool/modules/model/explore/home/subject_model.dart';
-import 'package:linkschool/modules/services/explore/gamify_leaderboard_service.dart';
+import 'package:linkschool/modules/explore/services/gamify_leaderboard_service.dart';
 
 class LeaderboardScreen extends StatefulWidget {
   final bool? fromChallenge;

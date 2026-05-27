@@ -5,7 +5,7 @@ import 'package:linkschool/modules/common/constants.dart';
 import 'package:linkschool/modules/common/text_styles.dart';
 import 'package:linkschool/modules/explore/components/year_picker_dialog.dart';
 import 'package:linkschool/modules/explore/e_library/test_screen.dart';
-import 'package:linkschool/modules/providers/explore/cbt_provider.dart';
+import 'package:linkschool/modules/explore/providers/cbt_provider.dart';
 import 'package:provider/provider.dart';
 
 class CbtDetailScreen extends StatefulWidget {
@@ -416,7 +416,7 @@ class subjects extends StatelessWidget {
 // import 'package:linkschool/modules/explore/cbt/cbt_dashboard.dart';
 // import 'package:linkschool/modules/explore/components/year_picker_dialog.dart';
 // import 'package:linkschool/modules/explore/e_library/test_screen.dart';
-// import 'package:linkschool/modules/providers/explore/cbt_provider.dart';
+// import 'package:linkschool/modules/explore/providers/cbt_provider.dart';
 // import 'package:provider/provider.dart';
 
 // class CbtDetailScreen extends StatefulWidget {

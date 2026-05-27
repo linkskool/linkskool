@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:linkschool/modules/providers/explore/home/ebook_provider.dart';
+import 'package:linkschool/modules/explore/providers/home/ebook_provider.dart';
 import 'package:provider/provider.dart';
 // import 'ebook_provider.dart';
 import '../../common/app_colors.dart';

@@ -7,10 +7,10 @@ import 'package:linkschool/modules/explore/cbt/cbt_study/study_topic_actions_scr
 import 'package:linkschool/modules/explore/cbt/cbt_study/models/study_session_stats.dart';
 import 'package:linkschool/modules/model/explore/home/subject_model.dart';
 import 'package:linkschool/modules/model/explore/study/topic_model.dart';
-import 'package:linkschool/modules/providers/explore/subject_topic_provider.dart';
-import 'package:linkschool/modules/providers/explore/topic_content_provider.dart';
-import 'package:linkschool/modules/services/explore/study_topic_learning_store.dart';
-import 'package:linkschool/modules/services/study_history_service.dart';
+import 'package:linkschool/modules/explore/providers/subject_topic_provider.dart';
+import 'package:linkschool/modules/explore/providers/topic_content_provider.dart';
+import 'package:linkschool/modules/explore/services/study_topic_learning_store.dart';
+import 'package:linkschool/modules/explore/services/study_history_service.dart';
 import 'package:linkschool/modules/widgets/network_dialog.dart';
 import 'package:provider/provider.dart';
 
