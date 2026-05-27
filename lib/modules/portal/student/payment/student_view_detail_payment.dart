@@ -75,6 +75,9 @@ class _StudentViewDetailPaymentDialogState
   }
 
   void _showEmailSheet() {
+    final userBox = Hive.box('userData');
+    final cachedEmail = userBox.get('payment_email') as String?;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -83,6 +86,7 @@ class _StudentViewDetailPaymentDialogState
       ),
       builder: (ctx) => _EmailConfirmSheet(
         selectedTotal: _selectedTotal,
+        cachedEmail: cachedEmail,
         onConfirm: (email) => _startPayment(email),
       ),
     );
@@ -119,6 +123,9 @@ class _StudentViewDetailPaymentDialogState
         name: auth.user!.name,
       );
 
+      // Cache the email for future payments
+      userBox.put('payment_email', email);
+
       if (!mounted) return;
       Navigator.pop(context); // close email sheet
 
@@ -130,30 +137,22 @@ class _StudentViewDetailPaymentDialogState
         MaterialPageRoute(
           builder: (_) => PaystackWebView(
             checkoutUrl: result.checkoutUrl,
-            onComplete: () async {
-              await provider.initializePayment(
-                studentId: auth.user!.id,
-                invoiceId: widget.invoice.id.toString(),
-                reference: result.reference,
-                regNo: regNo,
-                name: auth.user!.name,
-                amount: _selectedTotal,
-                invoiceDetails: selectedItems,
-                classId: classId,
-                levelId: levelId,
-                year: year,
-                term: term,
-                email: email,
-              );
-              return provider.checkPaymentStatus(result.reference);
+            amount: _selectedTotal,
+            reference: result.reference,
+            onComplete: () => provider.checkPaymentStatus(result.reference),
+            onDone: (status) {
+              if (status == 'success' || status == 'pending') {
+                Navigator.popUntil(
+                  context,
+                  (route) =>
+                      route.settings.name ==
+                          StudentPaymentHomeScreen.routeName ||
+                      route.isFirst,
+                );
+              } else {
+                Navigator.pop(context);
+              }
             },
-            onDone: () => Navigator.popUntil(
-              context,
-              (route) =>
-                  route.settings.name ==
-                      StudentPaymentHomeScreen.routeName ||
-                  route.isFirst,
-            ),
           ),
         ),
       );
@@ -625,11 +624,13 @@ class _PaidItemsSheet extends StatelessWidget {
 // ─── email confirmation sheet ─────────────────────────────────────────────────
 class _EmailConfirmSheet extends StatefulWidget {
   final double selectedTotal;
+  final String? cachedEmail;
   final Future<void> Function(String email) onConfirm;
 
   const _EmailConfirmSheet({
     required this.selectedTotal,
     required this.onConfirm,
+    this.cachedEmail,
   });
 
   @override
@@ -640,6 +641,13 @@ class _EmailConfirmSheetState extends State<_EmailConfirmSheet> {
   final _emailCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
   bool _loading = false;
+  bool _showForm = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _showForm = widget.cachedEmail == null;
+  }
 
   @override
   void dispose() {
@@ -648,7 +656,16 @@ class _EmailConfirmSheetState extends State<_EmailConfirmSheet> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<void> _submitCached() async {
+    setState(() => _loading = true);
+    try {
+      await widget.onConfirm(widget.cachedEmail!);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _submitNew() async {
     final email = _emailCtrl.text.trim();
     if (email.isEmpty || email != _confirmCtrl.text.trim()) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -664,6 +681,17 @@ class _EmailConfirmSheetState extends State<_EmailConfirmSheet> {
     }
   }
 
+  Widget _dragHandle() => Center(
+        child: Container(
+          width: 42,
+          height: 4,
+          decoration: BoxDecoration(
+            color: const Color(0xFFD9E1EE),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -677,85 +705,174 @@ class _EmailConfirmSheetState extends State<_EmailConfirmSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Center(
-            child: Container(
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFD9E1EE),
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          ),
+          _dragHandle(),
           const SizedBox(height: 16),
-          Text('Confirm Identity',
-              style: AppTextStyles.normal700(
-                  fontSize: 18, color: AppColors.backgroundDark)),
-          const SizedBox(height: 4),
-          Text(
-            'You are paying ${formatPaymentAmount(widget.selectedTotal)}',
-            style: AppTextStyles.normal400(
-                fontSize: 13, color: AppColors.text10Light),
-          ),
-          const SizedBox(height: 16),
-          Text('Email address',
-              style: AppTextStyles.normal500(
-                  fontSize: 13, color: AppColors.backgroundDark)),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _emailCtrl,
-            keyboardType: TextInputType.emailAddress,
-            decoration: InputDecoration(
-              hintText: 'Enter your email',
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10)),
-              contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14, vertical: 12),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text('Confirm email address',
-              style: AppTextStyles.normal500(
-                  fontSize: 13, color: AppColors.backgroundDark)),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _confirmCtrl,
-            keyboardType: TextInputType.emailAddress,
-            decoration: InputDecoration(
-              hintText: 'Re-enter your email',
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10)),
-              contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14, vertical: 12),
-            ),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _loading ? null : _submit,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2F55DD),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: _loading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                          color: Colors.white, strokeWidth: 2),
-                    )
-                  : Text('Proceed to Pay',
-                      style: AppTextStyles.normal600(fontSize: 16, color: Colors.white)),
-            ),
-          ),
+          if (!_showForm) ..._cachedView() else ..._formView(),
         ],
       ),
     );
   }
+
+  List<Widget> _cachedView() => [
+        Text('Ready to Pay',
+            style: AppTextStyles.normal700(
+                fontSize: 18, color: AppColors.backgroundDark)),
+        const SizedBox(height: 4),
+        Text(
+          'Paying ${formatPaymentAmount(widget.selectedTotal)}',
+          style: AppTextStyles.normal400(
+              fontSize: 13, color: AppColors.text10Light),
+        ),
+        const SizedBox(height: 20),
+        Text('Payment receipt will be sent to:',
+            style: AppTextStyles.normal500(
+                fontSize: 13, color: AppColors.text10Light)),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0F4FF),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFBFD0FF)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.email_outlined,
+                  size: 18, color: Color(0xFF2F55DD)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  widget.cachedEmail!,
+                  style: AppTextStyles.normal600(
+                      fontSize: 14, color: AppColors.backgroundDark),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _loading ? null : _submitCached,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF2F55DD),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              minimumSize: const Size(double.infinity, 50),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+            child: _loading
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2),
+                  )
+                : Text('Proceed to Pay',
+                    style: AppTextStyles.normal600(
+                        fontSize: 16, color: Colors.white)),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Center(
+          child: TextButton(
+            onPressed:
+                _loading ? null : () => setState(() => _showForm = true),
+            child: Text(
+              'Use a different email',
+              style: AppTextStyles.normal500(
+                  fontSize: 14, color: const Color(0xFF2F55DD)),
+            ),
+          ),
+        ),
+      ];
+
+  List<Widget> _formView() => [
+        Row(
+          children: [
+            if (widget.cachedEmail != null) ...[
+              GestureDetector(
+                onTap: () => setState(() => _showForm = false),
+                child: const Icon(Icons.arrow_back_rounded,
+                    size: 20, color: AppColors.backgroundDark),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Text(
+              widget.cachedEmail != null
+                  ? 'Change Email'
+                  : 'Confirm Identity',
+              style: AppTextStyles.normal700(
+                  fontSize: 18, color: AppColors.backgroundDark),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'You are paying ${formatPaymentAmount(widget.selectedTotal)}',
+          style: AppTextStyles.normal400(
+              fontSize: 13, color: AppColors.text10Light),
+        ),
+        const SizedBox(height: 16),
+        Text('Email address',
+            style: AppTextStyles.normal500(
+                fontSize: 13, color: AppColors.backgroundDark)),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _emailCtrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: InputDecoration(
+            hintText: 'Enter your email',
+            border:
+                OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14, vertical: 12),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text('Confirm email address',
+            style: AppTextStyles.normal500(
+                fontSize: 13, color: AppColors.backgroundDark)),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _confirmCtrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: InputDecoration(
+            hintText: 'Re-enter your email',
+            border:
+                OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14, vertical: 12),
+          ),
+        ),
+        const SizedBox(height: 20),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _loading ? null : _submitNew,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF2F55DD),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              minimumSize: const Size(double.infinity, 50),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+            child: _loading
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2),
+                  )
+                : Text('Save & Proceed',
+                    style: AppTextStyles.normal600(
+                        fontSize: 16, color: Colors.white)),
+          ),
+        ),
+      ];
 }

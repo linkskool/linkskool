@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:linkschool/modules/portal/model/student/payment_model.dart';
 import 'package:linkschool/modules/services/api/api_service.dart';
@@ -8,7 +7,6 @@ class InvoiceService {
 
   InvoiceService(this._apiService);
 
-
   Future<List<StudentInvoice>> fetchInvoices(String studentId) async {
     final db = Hive.box('userData').get('_db') as String;
 
@@ -16,17 +14,6 @@ class InvoiceService {
       endpoint: 'portal/students/$studentId/invoices',
       queryParams: {'_db': db},
     );
-
-    if (kDebugMode) {
-      debugPrint(
-        '[InvoiceService] invoices response: '
-        'studentId=$studentId, '
-        'statusCode=${response.statusCode}, '
-        'success=${response.success}, '
-        'message=${response.message}, '
-        'rawData=${response.rawData}',
-      );
-    }
 
     if (!response.success) {
       throw Exception('Failed to load invoices: ${response.message}');
@@ -55,17 +42,6 @@ class PaymentHistoryService {
       queryParams: {'_db': db},
     );
 
-    if (kDebugMode) {
-      debugPrint(
-        '[PaymentHistoryService] receipt response: '
-        'paymentId=$paymentId, '
-        'statusCode=${response.statusCode}, '
-        'success=${response.success}, '
-        'message=${response.message}, '
-        'rawData=${response.rawData}',
-      );
-    }
-
     if (!response.success) return null;
     return response.rawData;
   }
@@ -89,17 +65,6 @@ class PaymentHistoryService {
         'limit': limit.toString(),
       },
     );
-
-    if (kDebugMode) {
-      debugPrint(
-        '[PaymentHistoryService] response: '
-        'studentId=$studentId, year=$year, term=$term, page=$page, '
-        'statusCode=${response.statusCode}, '
-        'success=${response.success}, '
-        'message=${response.message}, '
-        'rawData=${response.rawData}',
-      );
-    }
 
     if (!response.success) {
       throw Exception('Failed to load payment history: ${response.message}');
