@@ -10,7 +10,6 @@ import 'package:linkschool/modules/portal/student/payment/paystack_webview.dart'
 import 'package:linkschool/modules/portal/student/payment/student_payment_home_screen.dart';
 import 'package:provider/provider.dart';
 
-// ─── screen ──────────────────────────────────────────────────────────────────
 class StudentViewDetailPaymentDialog extends StatefulWidget {
   final StudentInvoice invoice;
 
