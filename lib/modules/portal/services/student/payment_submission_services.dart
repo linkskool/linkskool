@@ -107,4 +107,14 @@ class PaymentSubmissionService {
       throw Exception('Failed to submit payment: ${response.message}');
     }
   }
+
+  Future<String?> checkPaymentStatus(String reference) async {
+    final response = await _apiService.get<dynamic>(
+      endpoint: 'students/payment/status/$reference',
+    );
+
+    if (!response.success) return null;
+
+    return (response.rawData?['data'] as Map?)?['status']?.toString();
+  }
 }

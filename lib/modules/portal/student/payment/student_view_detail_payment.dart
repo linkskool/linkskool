@@ -7,6 +7,7 @@ import 'package:linkschool/modules/common/utils/payment_amount_formatter.dart';
 import 'package:linkschool/modules/portal/model/student/payment_model.dart';
 import 'package:linkschool/modules/portal/providers/student/payment_submission_provider.dart';
 import 'package:linkschool/modules/portal/student/payment/paystack_webview.dart';
+import 'package:linkschool/modules/portal/student/payment/student_payment_home_screen.dart';
 import 'package:provider/provider.dart';
 
 // ─── screen ──────────────────────────────────────────────────────────────────
@@ -130,19 +131,29 @@ class _StudentViewDetailPaymentDialogState
         MaterialPageRoute(
           builder: (_) => PaystackWebView(
             checkoutUrl: result.checkoutUrl,
-            onComplete: () => provider.initializePayment(
-              studentId: auth.user!.id,
-              invoiceId: widget.invoice.id.toString(),
-              reference: result.reference,
-              regNo: regNo,
-              name: auth.user!.name,
-              amount: _selectedTotal,
-              invoiceDetails: selectedItems,
-              classId: classId,
-              levelId: levelId,
-              year: year,
-              term: term,
-              email: email,
+            onComplete: () async {
+              await provider.initializePayment(
+                studentId: auth.user!.id,
+                invoiceId: widget.invoice.id.toString(),
+                reference: result.reference,
+                regNo: regNo,
+                name: auth.user!.name,
+                amount: _selectedTotal,
+                invoiceDetails: selectedItems,
+                classId: classId,
+                levelId: levelId,
+                year: year,
+                term: term,
+                email: email,
+              );
+              return provider.checkPaymentStatus(result.reference);
+            },
+            onDone: () => Navigator.popUntil(
+              context,
+              (route) =>
+                  route.settings.name ==
+                      StudentPaymentHomeScreen.routeName ||
+                  route.isFirst,
             ),
           ),
         ),

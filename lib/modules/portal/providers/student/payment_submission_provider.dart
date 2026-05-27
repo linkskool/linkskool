@@ -101,6 +101,10 @@ class PaymentProvider with ChangeNotifier {
     }
   }
 
+  Future<String?> checkPaymentStatus(String reference) {
+    return _paymentService.checkPaymentStatus(reference);
+  }
+
   void reset() {
     _isLoading = false;
     _errorMessage = null;
